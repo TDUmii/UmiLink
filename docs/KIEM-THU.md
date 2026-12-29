@@ -1,4 +1,13 @@
-# Kiểm thử Umi Link 1.9.2
+# Kiểm thử Umi Link 1.10.0
+
+## Phiên bản 1.10.0
+
+- Thử bộ đọc Win32 thật qua DLL Rust và .NET x64. Đối chiếu tổng RAM, dung lượng ổ hệ thống, chiều biến thiên bộ đếm CPU, giá trị không có pin, lần đọc đầu, ngắt mạng và khoảng ngừng dài. Kiểm tra ABI, Cargo test, định dạng và Clippy. Kiểm tra lại mã băm của DLL sau khi giải nén từ bản Windows một tệp.
+- Đo riêng bước lấy số liệu trên một PC Windows. Đổi thứ tự 6 lượt, mỗi lượt 125 lần gọi cho mỗi cách, sau khởi động nóng. Trung vị thời gian trung bình của các lượt là **0,85 ms** với Rust gồm cả lần gọi từ .NET, **11,19 ms** với đường dự phòng C#. Phần cấp phát đo trên luồng .NET của bộ đọc Rust là 0 byte, chưa tính bộ nhớ bên Win32. Bản C# dùng NetworkInterface, Rust đọc trực tiếp bảng giao tiếp và ưu tiên card vật lý để tránh cộng trùng VPN. Không suy rộng kết quả sang tốc độ Codex hay độ trễ qua mạng.
+- Chạy lại phép đo bằng cách đặt biến môi trường `UMI_MEASURE_SENSORS=1` trước khi chạy `dotnet test` với bộ lọc `FullyQualifiedName~MonitorTests` và tùy chọn `--logger "console;verbosity=detailed"`. Biên dịch thư viện Rust trước khi đo.
+- Thử tải từ đầu trong thư mục tạm, kiểm tra mã băm 56.006.800 byte của bản Cloudflare Tunnel được chỉ định. Bật riêng bài thử này bằng `UMI_CHECK_CONNECTOR_DOWNLOAD=1`. Bài thử tải không mở đường hầm.
+- Kiểm tra TLS trên loopback bằng danh tính thử nghiệm cho nhánh cục bộ và nhánh Internet. Xác minh việc bật Internet chỉ từ PC, xác nhận lưu khóa, thay đổi quyền, tách quyền âm thanh khỏi Terminal, nguồn và Codex. Đọc được cả hai thiết bị âm thanh mặc định thật. Bài kiểm thử điều chỉnh dùng thiết bị thay thế, từ chối trước thao tác ghi khi thử đường đi trên thiết bị thật.
+- Giao diện chạy bằng dữ liệu mẫu trong bộ kiểm thử web. Kiểm tra 5 kiểu, 6 bảng màu, lưu và hủy, HEX sai, màn hình 320 × 528 đến 860 × 393, Quay lại, tạm dừng, đổi mạng tính phí, lệnh âm lượng khi thả, xác nhận mic, đổi PC và kết quả trễ. Ảnh trong hướng dẫn được tạo bằng `node scripts/preview-monitor.mjs` với dữ liệu mẫu.
 
 ## Phiên bản 1.9.2
 

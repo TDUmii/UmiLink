@@ -58,12 +58,26 @@ Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.
 
 ![Quét QR bằng PC](docs/preview/windows-qr.png)
 
+## Theo dõi PC trên Android
+
+Sau khi kết nối, vuốt mở thanh bên Codex rồi chạm **Theo dõi PC**, hoặc chọn **Theo dõi** ở thanh dưới. Bật toàn màn hình nếu muốn đặt điện thoại cạnh bàn phím. Chạm vào hạn mức để xem giờ hồi, kể cả khi có nhiều tài khoản. Không cần cài trình điều khiển màn hình, root hay cấp Trợ năng.
+
+![Màn hình theo dõi khi đặt ngang](docs/preview/android-monitor-wide.png)
+
+- **Trên PC**, chọn **Tổng quan → Giao diện Theo dõi**. Xem trước ngang hoặc dọc, chọn một trong năm kiểu và sáu bảng màu hoặc tự chỉnh RGB, HEX. Bấm **Áp dụng** để cập nhật điện thoại đang kết nối. Mỗi PC lưu lựa chọn riêng.
+- **Âm thanh** mặc định tắt quyền điều khiển. Vào **Thiết bị → Âm thanh PC** cho đúng điện thoại. Thanh kéo đặt âm lượng khi thả tay, hai nút điều khiển loa và mic mặc định trên Windows.
+- **Dữ liệu** chỉ cập nhật khi mở trang. Trên mạng tính phí, ứng dụng xin phép riêng cho lần xem. Có thể tắt chia sẻ thông số máy và hạn mức độc lập trên PC.
+
+[Xem đủ năm kiểu và cách sử dụng](docs/HUONG-DAN.md#theo-dõi-pc) · [Bộ chỉnh màu trên Windows](docs/preview/windows-monitor.png)
+
 ## Kết nối khi ở xa
 
-1. Trên Windows, mở **Thiết bị**. Bật **Internet** cho đúng điện thoại. Muốn khóa, ngủ, khởi động lại hoặc tắt PC, bật thêm **Nguồn PC**.
-2. Trong **Đường truyền**, bật **Internet**. Chọn **Tự bật khi mở Umi Link** và **Tự tìm địa chỉ mới**, rồi bấm **Lưu**. Kết nối điện thoại qua USB hoặc Wi-Fi một lần để nhận cấu hình. Đợi **Đã đăng ký** nếu dùng Nguồn PC.
-3. Khi Internet báo **Sẵn sàng**, chọn **Tự động** trên Android. Điện thoại ưu tiên USB, Wi-Fi, rồi mới dùng Internet. Chọn **Internet** để thử riêng đường hầm.
-4. Vuốt mở thanh bên. Biểu tượng nguồn nằm cạnh **Cài đặt**. Chọn lệnh rồi xác thực trên Android. Trong thời gian đếm ngược, bấm **Hủy lệnh** trên PC hoặc điện thoại vừa gửi lệnh.
+1. Trên PC mới, mở **Tổng quan → Đường truyền → Dùng từ xa**. Ghép điện thoại qua USB hoặc Wi-Fi và đối chiếu mã trên cả hai máy.
+2. Chọn đúng điện thoại đang kết nối, bấm **Bật Internet cho máy này**. Đợi **Đã lưu khóa trên điện thoại**, sau đó **Đường truyền đã xác minh**. Không cần cấu hình NAT hoặc mở cổng đến trên router.
+3. Trên Android thử **Kết nối → Internet** trước khi ra ngoài. Chuyển lại **Tự động** để ưu tiên USB, Wi-Fi rồi đến Internet.
+4. Muốn khóa, ngủ, khởi động lại hoặc tắt PC, bật thêm **Nguồn PC** trong **Thiết bị**. Trên điện thoại, mở thanh bên, chạm biểu tượng nguồn và xác thực trên Android.
+
+![Đăng ký điện thoại để dùng từ xa](docs/preview/windows-remote-guide.png)
 
 Đường hầm tự mở cùng ứng dụng PC. Nút **X** giữ đường hầm nếu bật thu nhỏ xuống khay. **Cài đặt → Thoát ứng dụng** ngắt đường hầm. PC phải đang bật và có mạng. Không thể đánh thức hoặc bật lại PC qua đường hầm đã ngắt.
 
@@ -125,11 +139,13 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 
 ## Dành cho người phát triển
 
-Mã nguồn gồm ứng dụng WPF và WebView2 trong `host/`, giao diện React và TypeScript trong `ui/`, ứng dụng Java Android trong `android/`. Trình đóng gói sử dụng PowerShell 7.2 trở lên trên Windows x64, .NET 10 SDK, Node.js 22 trở lên, JDK 17, Android SDK Platform 35, Build Tools 35.0.0 và [Inno Setup 6](https://jrsoftware.org/isdl.php). Nếu trình biên dịch ở vị trí khác, đặt biến môi trường `UMI_ISCC` đến `ISCC.exe` chính thức. Đặt `ANDROID_SDK_ROOT` và `JAVA_HOME` theo máy. Kịch bản Android tải Java-WebSocket cùng SLF4J từ Maven Central và kiểm tra SHA-256 trước khi dùng. Các lệnh bên dưới chạy từ gốc dự án.
+Mã nguồn gồm ứng dụng WPF và WebView2 trong `host/`, giao diện React và TypeScript trong `ui/`, ứng dụng Java Android trong `android/`. Trình đóng gói sử dụng PowerShell 7.2 trở lên trên Windows x64, .NET 10 SDK, Node.js 22 trở lên, Rust ổn định từ 1.85 và Cargo cho Windows x64, JDK 17, Android SDK Platform 35, Build Tools 35.0.0 và [Inno Setup 6](https://jrsoftware.org/isdl.php). Nếu trình biên dịch ở vị trí khác, đặt biến môi trường `UMI_ISCC` đến `ISCC.exe` chính thức. Đặt `ANDROID_SDK_ROOT` và `JAVA_HOME` theo máy. Kịch bản Android tải Java-WebSocket cùng SLF4J từ Maven Central và kiểm tra SHA-256 trước khi dùng. Các lệnh bên dưới chạy từ gốc dự án.
 
 ```powershell
 npm ci --ignore-scripts
 npm run build
+cargo test --release --locked --manifest-path native/Cargo.toml
+cargo build --release --locked --manifest-path native/Cargo.toml
 dotnet restore .\tests\UmiLink.Tests.csproj --locked-mode
 dotnet test .\tests\UmiLink.Tests.csproj -c Release --no-restore
 npm test

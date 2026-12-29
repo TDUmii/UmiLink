@@ -170,7 +170,7 @@ test('Android reply preference, permission recovery and PC Desktop form switch a
  await p.evaluate(()=>window.qa.message({kind:'alertSettings',enabled:true,granted:false,running:false}))
  await p.getByText('Cấp quyền thông báo',{exact:true}).click()
  assert.equal(await p.evaluate(()=>window.qa.tasks.at(-1).op),'alertPermission')
- assert.equal(await p.locator('.mobile-nav button').count(),3)
+ assert.deepEqual(await p.locator('.mobile-nav button').allTextContents(),['Hội thoại','Theo dõi','Kết nối','Cài đặt'])
  const pc=await testPage(t,1150,800,false)
  await pc.getByRole('switch',{name:'Câu hỏi từ Codex Desktop'}).click()
  assert.equal(await pc.evaluate(()=>window.qa.tasks.at(-1).key),'desktopQuestions')

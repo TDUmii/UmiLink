@@ -1,5 +1,13 @@
 # Lịch sử phiên bản
 
+## 1.10.0 · 30/12/2026
+
+- **Theo dõi PC** ngay trong ứng dụng Android. Xem CPU, RAM, lưu lượng mạng, ổ hệ thống, pin, hạn mức Codex và giờ hồi. Có toàn màn hình ngang hoặc dọc, tự ngừng cập nhật khi ẩn.
+- **Giao diện Theo dõi** trên Windows có năm kiểu, sáu bảng màu, tùy chỉnh RGB và HEX, xem trước và áp dụng cho các điện thoại đang kết nối.
+- **Âm thanh PC** là quyền riêng cho từng điện thoại. Chỉnh âm lượng, bật hoặc tắt loa và mic mặc định. Yêu cầu xác nhận khi bật mic. Không thu hay gửi âm thanh.
+- **Dùng từ xa** trên PC mới hướng dẫn ghép cục bộ, cấp Internet và xác minh đường truyền. Giữ cấu hình tên miền hiện có. Tự mở lại đường hầm khi Umi Link khởi động nếu đã kích hoạt.
+- Bộ đọc thông số Windows bằng Rust được đóng gói sẵn. Giữ lịch sử biểu đồ trong RAM, yêu cầu cho phép riêng trên mạng tính phí.
+
 ## 1.9.2 · 30/12/2026
 
 - Sửa việc tìm PC qua Wi-Fi sau thời gian chờ hoặc khi vừa chuyển từ cáp. PC duy trì tín hiệu tìm máy kể cả khi không có điện thoại trả lời. Tự khôi phục khi thay đổi mạng.

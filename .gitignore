@@ -25,3 +25,5 @@
 *.exe
 *.zip
 .env*
+
+/native/target/

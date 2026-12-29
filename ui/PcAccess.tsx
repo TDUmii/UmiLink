@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {Check,Globe2,LoaderCircle,Power,ShieldCheck,SquareTerminal} from 'lucide-react'
+import {Check,Globe2,LoaderCircle,Power,ShieldCheck,SquareTerminal,Volume2} from 'lucide-react'
 import {Button,ErrorBox,ProgressLine,Row,Sheet,Switch} from './Shared'
 import {send,senderForPc,transport,uid,usePackets,type AccessKey,type Controls,type PC,type Phone} from './link'
 
@@ -7,6 +7,7 @@ const definitions={
  desktopChat:{icon:ShieldCheck,name:'Toàn quyền Codex',note:'Dùng phiên Codex đang mở trên PC, kể cả sửa tệp, hẹn gửi và xóa hội thoại. Lệnh có thể vượt phạm vi thư mục khi phiên PC có toàn quyền.'},
  terminal:{icon:SquareTerminal,name:'Terminal',note:'Yêu cầu chạy lệnh trên thiết bị kia. Mỗi lệnh vẫn cần được chấp thuận trên máy nhận.'},
  power:{icon:Power,name:'Nguồn PC',note:'Cho phép yêu cầu khóa, ngủ, khởi động lại hoặc tắt PC. Vẫn cần xác thực trên điện thoại.'},
+ audio:{icon:Volume2,name:'Âm thanh PC',note:'Xem và điều chỉnh âm lượng, tắt hoặc bật loa và mic mặc định của Windows. Không truyền âm thanh về điện thoại.'},
  internet:{icon:Globe2,name:'Internet',note:'Kết nối từ xa với máy đã ghép. Đăng ký đường truyền qua USB hoặc Wi-Fi.'}
 }
 const order=Object.keys(definitions) as AccessKey[]
@@ -61,6 +62,7 @@ export function PcAccess({phone,controls,close}:{phone:Phone;controls?:Controls;
    <p>{asking?definitions[action.key].note:disconnect?'Bạn sẽ mất kết nối từ xa với PC này. Để bật lại, hãy kết nối qua USB hoặc Wi-Fi nội bộ.':
      action.key==='desktopChat'?'Điện thoại chuyển sang chat cơ bản. Lịch chờ và tác vụ quản lý chat có thể dừng. Bạn có thể bật lại quyền đã cấp.':
      action.key==='terminal'?'Lệnh đang chờ hoặc đang chạy sẽ bị hủy. Bạn có thể bật lại quyền đã cấp.':
+     action.key==='audio'?'Dừng điều khiển loa và mic. Giữ nguyên mức âm lượng hiện tại trên PC.':
      action.key==='internet'?'Điện thoại sẽ chỉ kết nối qua USB và Wi-Fi nội bộ. Các lịch gửi từ Internet có thể dừng.':
      'Hủy yêu cầu nguồn đang chờ của điện thoại này. Bạn có thể bật lại quyền đã cấp.'}</p>
    {asking&&<p>Chờ xác nhận trên máy {target}.</p>}
@@ -72,7 +74,7 @@ export function PcAccess({phone,controls,close}:{phone:Phone;controls?:Controls;
    </div>
   </div>:<>
     <div className="permission-list">
-     {order.map(key=>{
+     {order.filter(key=>key!=='audio'||!!controls?.monitor).map(key=>{
        const def=definitions[key],active=access.enabled.includes(key),held=access.held.includes(key)
        const pending=access.waiting===key,disabled=!!busy||!!access.waiting
        const note=pending?'Chờ PC xác nhận':held?'Đã tạm tắt':!active?'Chưa được cấp':key==='internet'&&!access.internetOn?'Internet trên PC đang tắt':

@@ -4,7 +4,7 @@ import {Button,IconButton,Row,Sheet,Switch} from './Shared'
 import {date,send,usePackets} from './link'
 import './data-usage.css'
 
-export type Usage={used:number;limitMb:number;period:string;resetAt:number;metered:boolean;paused:boolean;warning:boolean}
+export type Usage={networkRevision?:number;used:number;limitMb:number;period:string;resetAt:number;metered:boolean;paused:boolean;warning:boolean}
 export const DataAllowance=createContext<Usage|undefined>(undefined)
 const presets=[100,500,1000,2000]
 const number=(value:number)=>value.toLocaleString('vi-VN',{maximumFractionDigits:2})

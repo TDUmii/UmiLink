@@ -1,8 +1,9 @@
 import {useContext,useEffect,useRef,type ReactNode} from 'react'
 import {AlarmClock,Check,ChevronDown,ChevronRight,FolderClosed,FolderOpen,MessageSquare,MoreHorizontal,Search,Settings2,SquarePen,SquareTerminal,Usb,Wifi,X} from 'lucide-react'
+import {MonitorMenu} from './Monitor'
 import {PowerShortcut} from './Computer'
 import {PcPicker} from './HostPicker'
-import {ArrowLeftRight,Globe2} from 'lucide-react'
+import {ArrowLeftRight,Globe2,MonitorDot} from 'lucide-react'
 import {IconButton,Dot} from './Shared'
 import {ms,transport,type Phone,type Project} from './link'
 
@@ -12,7 +13,7 @@ type DrawerProps={
 }
 type Gesture={x:number;y:number;time:number;dragging:boolean;start:number;fraction:number}
 export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,connection,replies,create,pending,schedules,scheduled}:DrawerProps){
- const switcher=useContext(PcPicker)
+ const switcher=useContext(PcPicker),monitor=useContext(MonitorMenu)
  const ref=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null),shade=useRef<HTMLButtonElement>(null)
  const action=useRef(setOpen);action.current=setOpen
  useEffect(()=>{
@@ -88,6 +89,7 @@ export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,c
         <span className="drawer-avatar">{phone.via==='usb'?<Usb/>:phone.via==='remote'?<Globe2/>:<Wifi/>}<Dot on/></span>
         <span><b>{phone.alias||phone.host||'Máy tính'}</b><small>{transport(phone.via)}{phone.stats?.rtt!=null?' · '+ms(phone.stats.rtt)+' ms':''}</small></span>
        </button>
+       {monitor&&<IconButton label="Theo dõi PC" onClick={()=>choose(monitor)}><MonitorDot/></IconButton>}
        <PowerShortcut/>
        <IconButton label="Cài đặt" onClick={()=>choose(settings)}><Settings2/></IconButton>
       </div>

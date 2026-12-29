@@ -48,7 +48,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var d=prefs.Paired.FirstOrDefault(a=>a.Kid==wire.Kid);
         if(d==null||!Allowed(wire))return;
         var granted=d.Internet&&prefs.Internet;
-        wire.Send(new {kind="controls",terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted,access=AccessView(wire)});
+        wire.Send(new {kind="controls",monitor=wire.SupportsMonitor?new{scope=wire.Monitor.Scope,design=DeskDesign.Safe(prefs.MonitorDesign),metrics=prefs.ShareMonitor,audio=d.Audio}:null,terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted,access=AccessView(wire)});
         // Never provision or rotate a discovery key through a public route.
         if(wire.Via!="remote"&&wire.SupportsBoundInternet)wire.Send(new {kind="routeConfig",enabled=granted,
             internetKey=granted?d.InternetKey:"",receipt=granted&&!d.Provisioned,
@@ -122,7 +122,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var pair=request;
         return new {host=Id,lanError,usbError,until=window,
             addresses=adapters.Select(a=>new {ip=a.Ip.ToString(),name=a.Name}).ToArray(),
-            request=pair==null?null:new {pair.Ticket, pair.Name, pair.Code, pair.Via, pair.Expires,confirmed=pair.Tcs.Task.IsCompletedSuccessfully&&pair.Tcs.Task.Result},
+            request=pair==null?null:new {pair.Kid,pair.Ticket, pair.Name, pair.Code, pair.Via, pair.Expires,confirmed=pair.Tcs.Task.IsCompletedSuccessfully&&pair.Tcs.Task.Result},
             links=peers.Values.Where(x=>x.Open).Select(x=>x.View()).ToArray()};
     }
     public void Start()
@@ -493,7 +493,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             {
                 var trusted=storage.Current.Paired.FirstOrDefault(d=>d.Kid==kid);
                 if(trusted==null||!Enabled(via)||remote&&(!trusted.Internet||!trusted.Provisioned||trusted.InternetKey!=authenticatedKey))return;
-                wire=new Wire(client,ssl,kid,trusted.Name,via){SupportsControls=intro.Is("controls"),SupportsTerminal=intro.Is("terminal"),SupportsBoundInternet=intro.Is("boundInternet")};
+                wire=new Wire(client,ssl,kid,trusted.Name,via){SupportsControls=intro.Is("controls"),SupportsMonitor=intro.Is("monitor"),SupportsTerminal=intro.Is("terminal"),SupportsBoundInternet=intro.Is("boundInternet")};
                 if (peers.TryGetValue(kid,out var old)){CancelDeviceAccessLocked(kid);old.Dispose();}
                 peers[kid]=wire;
             }
@@ -511,8 +511,9 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             await wire.Run(p=>
             {
                 if(!Allowed(wire))return Task.CompletedTask;
+                if(p.Str("op") is "monitorRead" or "audioSet"){MonitorMessage(wire,p);return Task.CompletedTask;}
                 if(p.Str("op")=="accessChange"){AccessMessage(wire,p);return Task.CompletedTask;}
-                if(p.Str("op") is "accessDecision" or "devicePolicy")return Task.CompletedTask;
+                if(p.Str("op") is "accessDecision" or "devicePolicy" or "setupInternet" or "monitorDesign")return Task.CompletedTask;
                 if(p.Str("op")=="terminalRun"){Terminal.Request(wire,p,true);return Task.CompletedTask;}
                 if(p.Str("op")=="terminalResult"){Terminal.Returned(wire,p);return Task.CompletedTask;}
                 if(p.Str("op").StartsWith("terminal",StringComparison.Ordinal))return Task.CompletedTask;

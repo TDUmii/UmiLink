@@ -4,6 +4,8 @@ Umi Link là công cụ độc lập, không đại diện cho OpenAI, Xiaomi, G
 
 ## Thành phần trong gói
 
+- Bộ đọc thông số trên Windows dùng Rust và các liên kết Windows API từ [windows-rs](https://github.com/microsoft/windows-rs). Phiên bản được khóa trong [Cargo.lock](native/Cargo.lock). Bản Windows x64 đóng gói thư viện vào ứng dụng, không yêu cầu người dùng cài công cụ lập trình.
+
 - Mã QR do [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) tạo theo giấy phép MIT. Đọc ảnh và khung camera bằng [jsQR](https://github.com/cozmo/jsQR), giấy phép Apache-2.0. Các thành phần chạy cục bộ. Văn bản giấy phép nằm trong phần thông báo của ứng dụng.
 
 - Android sử dụng [Java-WebSocket 1.6.1](https://github.com/TooTallNate/Java-WebSocket/tree/v1.6.1) và [SLF4J 2.0.17](https://www.slf4j.org/) gồm API và NOP, đều dùng giấy phép MIT. Xem [thông báo bản quyền](android/NOTICES.txt) hoặc mục giấy phép trong ứng dụng.
@@ -24,3 +26,29 @@ Bộ cài dùng [Inno Setup](https://jrsoftware.org/isinfo.php) của Jordan Rus
 - [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) được dùng nếu có sẵn hoặc tải theo yêu cầu từ Google. Xem [điều khoản Android SDK](https://developer.android.com/studio/terms).
 - [scrcpy 5.2](https://github.com/Genymobile/scrcpy/releases/tag/v5.2) được tải theo yêu cầu từ dự án chính thức. Xem [giấy phép scrcpy](https://github.com/Genymobile/scrcpy/blob/v5.2/LICENSE). Gói tải ngoài được giữ riêng trong thư mục người dùng.
 - [Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) phải có trên Windows. Android dùng WebView và hộp thoại chia sẻ màn hình của hệ điều hành.
+
+## Rust và windows-rs
+
+Rust standard library (MIT), copyright The Rust Project Developers and contributors.
+[Project notices](https://github.com/rust-lang/rust/tree/master/library).
+
+windows-sys 0.59.0, windows-targets 0.52.6 and the target import library 0.52.6 (MIT).
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

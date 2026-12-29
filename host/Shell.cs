@@ -67,10 +67,10 @@ internal sealed class Shell : IDisposable
         var s=data.Current;
         object[] entries;lock(sync) entries=log.Reverse().ToArray();
         ui(new {kind="local",name=s.Name,version=ReleaseManifest.Current,lan=s.Lan,usb=s.Usb,paused=s.Paused,minimize=s.Minimize,
-            folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,held=DeviceAccess.Held(d),registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
+            folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,d.Audio,held=DeviceAccess.Held(d),registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
             accessRequest=server.AccessRequest,
             remote=new{s.Internet,s.FixedHost,s.Locate,tunnel=server.Tunnel},power=server.Power.View(),device=usb.Info,log=entries,
-            mirror=mirror.View(),cast=server.Cast.View(),desktopQuestions=s.DesktopQuestions,shareQuota=s.ShareQuota});
+            mirror=mirror.View(),cast=server.Cast.View(),desktopQuestions=s.DesktopQuestions,shareQuota=s.ShareQuota,shareMonitor=s.ShareMonitor,monitorDesign=DeskDesign.Safe(s.MonitorDesign)});
     }
     private void Toast(string message) => ui(new {kind="toast",message});
     public async Task Handle(JsonElement p)
@@ -120,6 +120,7 @@ internal sealed class Shell : IDisposable
                         "paused"=>s with {Paused=val},"minimize"=>s with {Minimize=val},
                         "desktopQuestions"=>s with {DesktopQuestions=val},
                         "shareQuota"=>s with {ShareQuota=val},
+                        "shareMonitor"=>s with {ShareMonitor=val},
                         _=>s
                     });
                     if(key=="desktopQuestions")codex.RefreshQuestions();
@@ -127,6 +128,13 @@ internal sealed class Shell : IDisposable
                 case "devicePolicy":server.DevicePolicy(p.Str("kid",80),p.Str("key",22),p.Is("value"));break;
                 case "cancelPower":server.Power.Cancel();break;
                 case "retryTunnel":server.ApplyRemote(true);break;
+                case "monitorDesign":
+                    var design=DeskDesign.Parse(p.Get("design"));
+                    data.Change(s=>s with{MonitorDesign=design});
+                    server.SettingsChanged();Local();break;
+                case "setupInternet":
+                    server.SetupInternet(p.Str("kid",80),p.Values("alsoOnline").Select(id=>id.GetString()??"").ToArray());
+                    Local();break;
                 case "internet":
                     var fixedName=p.Str("fixedHost",300).Trim();
                     if(fixedName!="")fixedName=RouteDirectory.Domain(fixedName);

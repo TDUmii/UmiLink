@@ -60,6 +60,7 @@ Khi đã kết nối, vào **Cài đặt → Quyền trên PC** trên Android ho
 | Quyền | Ảnh hưởng khi tạm tắt |
 | --- | --- |
 | Toàn quyền Codex | Quay về chế độ chat cơ bản. Lịch hẹn và tác vụ quản lý chat có thể dừng. |
+| Âm thanh PC | Dừng gửi lệnh loa, mic và âm lượng. Giữ nguyên trạng thái Windows. |
 | Terminal | Hủy lệnh đang chờ hoặc đang chạy của điện thoại. |
 | Nguồn PC | Hủy thao tác nguồn đang chờ của điện thoại. |
 | Internet | Ngắt đường từ xa sau khi xác nhận. Bật lại qua USB hoặc Wi-Fi nội bộ. |
@@ -203,11 +204,23 @@ Trong **Thiết bị** trên Windows, bật **Terminal** cho đúng điện tho�
 
 ### Thiết lập một lần gần PC
 
-1. Cài bản 1.4.0 trở lên ở cả hai đầu. Trên Windows, chọn **Thiết bị**. Nếu chưa ghép, chọn **Ghép thiết bị**, dùng USB hoặc Wi-Fi nội bộ rồi đối chiếu mã trên hai màn hình.
-2. Bật **Internet** bên dưới tên điện thoại cần truy cập. Công tắc **Nguồn PC** bên cạnh là một quyền riêng. Bạn có thể chỉ cấp quyền Internet để sử dụng chat từ xa.
-3. Trong **Đường truyền → Internet → ⋯**, bật **Tự bật khi mở Umi Link**. Dùng **Địa chỉ nhanh** và **Tự tìm địa chỉ mới** nếu bạn không có tên miền. Bấm **Lưu**. Lần đầu, PC cần tải chương trình kết nối của Cloudflare.
-4. Mở ứng dụng điện thoại qua USB hoặc Wi-Fi để nhận cấu hình riêng của thiết bị. Vào **Kết nối → Truy cập từ xa**. Khi hiện **Đã đăng ký Internet**, ứng dụng đã có thông tin cần thiết để liên lạc. Nếu chọn địa chỉ nhanh và tắt tự tìm, cần chờ PC có địa chỉ.
-5. Trên PC, đợi **Internet → Sẵn sàng**. Để thử trước khi ra ngoài, chọn riêng **Internet** trong **Đường truyền** trên điện thoại. Xem đèn **Trực tuyến**, kiểm tra đúng chữ **Internet** trên thẻ máy tính và nhấn **Đo tốc độ**. Chọn lại **Tự động** để ưu tiên USB hoặc Wi-Fi.
+1. Mở **Umi Link → Tổng quan → Đường truyền → Dùng từ xa**. Nếu chưa cài Android, chọn **Tải app Android** trên PC và quét mã tải.
+2. Ghép khi hai máy cùng mạng nội bộ. PC có thể dùng dây Ethernet và điện thoại dùng Wi-Fi. Trên điện thoại chọn **Mã ghép và QR**. Trên PC quét QR hoặc nhập 6 số. Chỉ đồng ý khi hai mã kiểm tra khớp nhau. Có thể dùng USB nếu đã cho phép gỡ lỗi.
+3. Chọn đúng điện thoại đang kết nối cục bộ, bấm **Bật Internet cho máy này**. Nếu PC từng có thiết bị khác được cấp Internet, xem danh sách các thiết bị cũng sẽ được kích hoạt lại. Nếu không còn dùng, hãy tắt quyền ở **Thiết bị** trước.
+4. Giữ kết nối đến khi thấy **Đã lưu khóa trên điện thoại**. Trên PC mới, ứng dụng tự tải chương trình đường hầm, kiểm tra SHA-256 và mở kết nối đi ra. Đợi **Đường truyền đã xác minh**. Khi DNS chưa cập nhật, vẫn có thể dùng USB hoặc Wi-Fi. Tránh bấm tạo lại liên tục vì địa chỉ mới cần được kiểm tra từ đầu.
+5. Trên điện thoại, mở **Kết nối → Internet**. Kiểm tra đúng tên PC và chữ **Internet**, thử **Đo tốc độ**, rồi chuyển lại **Tự động**. Sau đó có thể rời mạng nội bộ. PC cần thức, có mạng và còn chạy Umi Link. Thu nhỏ xuống khay vẫn giữ kết nối. Thoát hẳn ứng dụng sẽ ngắt đường truyền.
+
+![Thiết lập từ xa trên máy mới](preview/windows-remote-guide.png)
+
+Dùng **Tùy chọn Internet** để xem địa chỉ, chọn tên miền riêng hoặc thay đổi việc tự tìm địa chỉ. Trên bản cài mới, địa chỉ nhanh và tự tìm địa chỉ mới đã được chọn sẵn. PC đã cấu hình sẽ giữ nguyên lựa chọn. Khi không dùng tự tìm, cần chuyển địa chỉ mới tới điện thoại sau khi khởi động lại.
+
+| Tình trạng | Cách xử lý |
+| --- | --- |
+| Không thấy điện thoại | Mở ứng dụng Android, kiểm tra hai máy dùng chung mạng riêng. Nếu mạng khách cách ly thiết bị, chuyển sang mạng tin cậy hoặc dùng USB. |
+| Chưa lưu được khóa | Kết nối tại chỗ, mở ứng dụng ở cả hai đầu. Nếu trước đó đã tạm tắt, bật lại Internet ở **Quyền trên PC** trên điện thoại. |
+| Chưa tải được đường hầm | Kiểm tra kết nối Internet của PC và quyền truy cập GitHub. Không tải tệp thay thế từ trang lạ. |
+| Mạng công ty chặn kết nối | Nhờ quản trị mạng kiểm tra [kết nối đi ra của Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/). Chế độ nhanh dùng HTTP/2 qua TCP 7844. Giữ tường lửa hoạt động và không chuyển tiếp cổng từ Internet vào PC. |
+| Đã xác minh nhưng chưa đồng bộ được địa chỉ | Kiểm tra cảnh báo, giữ kết nối cục bộ để nhận địa chỉ hoặc nhập tên miền thủ công trên điện thoại. Thử chuyển hẳn sang Internet để xác nhận. |
 
 ![Tùy chọn Internet](preview/windows-internet.png)
 
@@ -231,6 +244,34 @@ Trong chế độ này, Umi Link chỉ mở bộ nhận trên địa chỉ vòng
 - Bên trong WebSocket bảo mật, PC và điện thoại thiết lập TLS có xác thực hai chiều. Cả hai đối chiếu chứng chỉ với lần ghép cục bộ. PC còn yêu cầu điện thoại chứng minh có khóa Internet riêng bằng thử thách mới cho từng phiên. Địa chỉ Internet không phải thông tin đủ để đăng nhập. Nội dung trò chuyện, ảnh và phiên chiếu đi trong lớp TLS này. Các dịch vụ mạng vẫn có thể thấy địa chỉ kết nối, thời điểm và lưu lượng.
 - Với địa chỉ nhanh và tự tìm, mỗi điện thoại có một kênh ngẫu nhiên và khóa riêng. PC mã hóa địa chỉ cùng thời gian phát hành, hết hạn bằng AES-256-GCM trước khi gửi tới [ntfy.sh](https://docs.ntfy.sh/subscribe/api/). Bản tin có hiệu lực 6 giờ và được làm mới định kỳ khi ứng dụng chạy. Khóa nhận không gửi cho bên trung gian. Ứng dụng không đưa nội dung Codex, mã ghép, câu hỏi hoặc thông báo trò chuyện lên dịch vụ tìm địa chỉ.
 - [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) là dịch vụ dùng thử. Kết nối phụ thuộc nhà mạng, DNS và khả năng cung cấp dịch vụ của bên trung gian. Ứng dụng chỉ báo sẵn sàng khi kiểm tra được đường truyền hoặc đang có phiên Internet đã xác thực.
+
+## Theo dõi PC
+
+Sau khi kết nối, mở thanh bên Codex và chạm biểu tượng **Theo dõi PC** bên cạnh nút nguồn. Nếu đang ở Kết nối hoặc Cài đặt, chọn tab **Theo dõi**. Trang này dùng cùng phiên với chat, không chiếu hình ảnh màn hình, không tạo màn hình ảo.
+
+![Trang Theo dõi](preview/android-monitor.png)
+
+- Chạm biểu tượng bốn góc để vào toàn màn hình. Đặt ngang hoặc dùng nút xoay. Nhấn Quay lại lần đầu để thoát toàn màn hình. Chế độ này giữ màn hình sáng khi đang xem. Đưa ứng dụng xuống nền, khóa hoặc ngắt kết nối sẽ dừng việc giữ sáng.
+- Theo dõi tải CPU, RAM đã dùng và tổng RAM, thời gian chạy, tốc độ tải xuống và tải lên toàn PC, chỗ trống trên ổ Windows và pin nếu có. Tốc độ mạng là lưu lượng quan sát, không phải phép đo băng thông tối đa. Dấu gạch ngang xuất hiện khi chưa đủ hai mẫu hoặc thiết bị không có số liệu.
+- Chạm **Codex** để mở hạn mức và giờ hồi từng tài khoản. Tổng có thể vượt 100%. Nếu tắt **Chia sẻ hạn mức** hoặc **Chia sẻ thông số máy** trên PC, phần tương ứng sẽ ẩn.
+- Mở **Thiết bị** trên PC và cấp **Âm thanh PC** cho đúng điện thoại, hoặc yêu cầu từ **Quản lý quyền** rồi duyệt trên Windows. Kéo để chỉnh âm lượng và thả tay để gửi. Chạm **Loa** hoặc **Mic** để tắt hay bật, xác nhận thêm khi bật mic. Nếu đổi tai nghe hoặc Windows chưa xác nhận, hãy kiểm tra trạng thái mới. Ứng dụng họp có thể dùng thiết bị riêng hoặc có nút tắt tiếng độc lập.
+- Biểu đồ chỉ giữ tối đa 60 mẫu trong bộ nhớ khi xem. Nhịp hỏi khoảng 1 giây qua USB hoặc Wi-Fi, 2,2 giây qua Internet, 5 giây trên mạng tính phí sau khi chọn **Cho phép lần này**. Đổi mạng, rời trang hoặc đưa ứng dụng xuống nền sẽ kết thúc lần cho phép đó. Ngân sách dữ liệu chung vẫn có hiệu lực.
+
+### Tùy chỉnh trên Windows
+
+Vào **Tổng quan → Giao diện Theo dõi** hoặc tìm cùng mục trong **Cài đặt**. Xem thử dữ liệu mẫu ở hai hướng. Chọn bảng màu hoặc sửa từng màu nền, CPU và RAM bằng thanh RGB hay mã HEX sáu chữ số. Màu CPU cũng dùng cho hạn mức 5 giờ, màu RAM dùng cho tuần. Bấm **Áp dụng** để lưu trên PC và đồng bộ. **Mặc định** đưa bản xem trước về kiểu gốc, bấm **Áp dụng** để lưu. Đóng bảng trước khi áp dụng sẽ bỏ thay đổi.
+
+![Đổi kiểu và màu trên Windows](preview/windows-monitor.png)
+
+| Quỹ đạo | Sóng |
+| --- | --- |
+| ![Quỹ đạo](preview/android-monitor-wide.png) | ![Sóng](preview/android-monitor-wave.png) |
+| **LED** | **Tối giản** |
+| ![LED](preview/android-monitor-led.png) | ![Tối giản](preview/android-monitor-type.png) |
+
+**Đồng hồ** dành phần lớn diện tích cho giờ địa phương của điện thoại.
+
+![Đồng hồ](preview/android-monitor-clock.png)
 
 ## Nguồn PC
 

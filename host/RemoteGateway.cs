@@ -104,11 +104,7 @@ internal sealed class RemoteGateway(Storage data,Func<TcpClient,CancellationToke
             }
             catch(OperationCanceledException)when(stop.IsCancellationRequested){return;}
             catch(Exception ex){
-                Status(token,"retry",ex switch{
-                    SocketException=>"Cổng nội bộ đang bận.",
-                    InvalidDataException=>"Tệp đường hầm không khớp bản phát hành.",
-                    _=>"Đang thử kết nối lại."
-                },target:"",lookup:"off");
+                Status(token,"retry",Failure(ex,managed),target:"",lookup:"off");
             }
             finally{
                 instance.Cancel();
@@ -121,6 +117,17 @@ internal sealed class RemoteGateway(Storage data,Func<TcpClient,CancellationToke
             await Task.Delay(TimeSpan.FromSeconds(backoff),token);backoff=Math.Min(90,backoff*2);
         }
     }
+    // Only local, actionable hints. Raw connector logs and exception details
+    // may contain the public address or a private Windows path.
+    internal static string Failure(Exception ex,bool managed)=>ex switch{
+        SocketException socket when socket.SocketErrorCode==SocketError.AddressAlreadyInUse=>"Cổng nội bộ đang bận. Đóng bản Umi Link khác rồi thử lại.",
+        InvalidDataException=>"Tệp đường hầm không khớp bản phát hành. Kiểm tra cập nhật Umi Link.",
+        UnauthorizedAccessException=>"Windows chưa cho phép lưu hoặc mở chương trình đường hầm.",
+        System.Net.Http.HttpRequestException=>"Chưa tải được Cloudflare Tunnel. Kiểm tra mạng và quyền truy cập GitHub.",
+        System.ComponentModel.Win32Exception=>"Windows chưa khởi động được Cloudflare Tunnel. Kiểm tra chính sách ứng dụng của PC.",
+        _ when managed=>"Kiểm tra đường hầm và tên miền riêng. Umi Link sẽ thử lại.",
+        _=>"Chưa kết nối được Cloudflare. Kiểm tra Internet và kết nối đi ra TCP 7844. Umi Link sẽ thử lại."
+    };
     private async Task Announce(string address,bool managed,CancellationToken token,CancellationToken stop)
     {
         if(managed||!data.Current.Locate){await Task.Delay(Timeout.Infinite,stop);return;}

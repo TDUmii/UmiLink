@@ -7,24 +7,27 @@ export interface Question {id:string;text:string;secret:boolean;options:string[]
 export interface Approval {thread:string;project:string;ticket:string;type:string;reason:string;detail:string;canAccept:boolean;questions:Question[];title?:string;source?:"desktop"|"link";created?:number;next?:boolean}
 export interface State {turnModes?:boolean;desktopModes?:boolean;threadJobs?:boolean;desktopRuntime?:boolean;desktopActive?:string[];library?:boolean;libraryReady?:boolean;revision?:number;status:string;error:string;models:Model[];active:{thread:string;turn:string;project:string;started:number}[];projects:Project[];pending:Approval[]}
 export interface Sample {n:number;avg:number;min:number;max:number;p50:number;p95:number;at:number;via:string}
-export interface Peer {terminal?:boolean;name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
+export interface Peer {boundInternet?:boolean;terminal?:boolean;name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
 export type PowerAction='lock'|'sleep'|'restart'|'shutdown'
 export interface Countdown {action:PowerAction;name:string;remain:number;seconds:number;mine?:boolean}
-export type AccessKey='desktopChat'|'terminal'|'power'|'internet'
+export type AccessKey='desktopChat'|'terminal'|'power'|'internet'|'audio'
 export interface AccessView {revision:string;enabled:AccessKey[];held:AccessKey[];internetOn:boolean;waiting:AccessKey|'';expires:number}
-export interface Controls {access?:AccessView;terminal?:boolean;desktopChat?:boolean;power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
+export type DeskLayout='orbit'|'wave'|'led'|'type'|'clock'
+export type DeskDesign={layout:DeskLayout;base:string;primary:string;secondary:string}
+export interface MonitorOptions {design?:DeskDesign;scope:string;metrics:boolean;audio:boolean}
+export interface Controls {monitor?:MonitorOptions;access?:AccessView;terminal?:boolean;desktopChat?:boolean;power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
 export interface Tunnel {phase:string;problem:string;directory:string;domain:string;managedPort:number}
 export interface Remote {internet:boolean;fixedHost:string;locate:boolean;tunnel:Tunnel}
-export interface Trusted {held?:AccessKey[];terminal?:boolean;desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
+export interface Trusted {audio?:boolean;held?:AccessKey[];terminal?:boolean;desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
 export interface PC {
   accessRequest?:{ticket:string;key:AccessKey;name:string;via:string;expires:number}
   remote?:Remote;power?:Countdown
   cast:{state:string;name?:string;via?:string;control:boolean;width:number;height:number;message:string}
-  mirror:Mirror;desktopQuestions:boolean;shareQuota:boolean;library:boolean
+  mirror:Mirror;desktopQuestions:boolean;monitorDesign?:DeskDesign;shareMonitor?:boolean;shareQuota:boolean;library:boolean
   name:string;version:string;lan:boolean;usb:boolean;paused:boolean;minimize:boolean;folders:Project[];recent:string[]
   paired:Trusted[]
   network:{host:string;until:number;addresses:{ip:string;name:string}[];links:Peer[];lanError:string;usbError:string
-    request?:{name:string;ticket:string;code:string;via:string;expires:number;confirmed?:boolean}}
+    request?:{kid?:string;name:string;ticket:string;code:string;via:string;expires:number;confirmed?:boolean}}
   device:{status:string;name:string;installed:boolean;error:string}
   log:{text:string;at:number}[]
 }
@@ -110,7 +113,7 @@ export const splitCode=(code:string)=>code.substring(0,4)+'  '+code.substring(4)
 export const empty:State={status:'starting',error:'',models:[],active:[],projects:[],pending:[]}
 export const modelName=(name:string)=>name.replace(/^gpt-/i,'GPT-').replace(/-(\D\w*)$/,(_m,s)=>' '+s[0].toUpperCase()+s.slice(1))
 export const efforts:Record<string,string>={low:'Thấp',medium:'Vừa',high:'Cao',xhigh:'Rất cao',max:'Tối đa',ultra:'Ultra',persistent:'Liên tục'}
-export type Page='home'|'chats'|'projects'|'devices'|'settings'|'mirror'
+export type Page='home'|'chats'|'projects'|'devices'|'settings'|'mirror'|'monitor'
 export interface Alerts {jobs?:boolean;enabled:boolean;granted:boolean;running:boolean;background?:boolean}
 export interface Mirror {installed:boolean;state:string;version:string;problem:string;via:string;readOnly:boolean;quality:string;wifi:string}
 export interface Quota {available:boolean;fiveReset?:number;weekReset?:number;source:string;members:number;loaded:number;five:number|null;week:number|null;speed:number|null;speedAt:number;updated:number;message:string;accounts:{position:number;five:number|null;week:number|null;at:number;fiveReset?:number;weekReset?:number}[]}

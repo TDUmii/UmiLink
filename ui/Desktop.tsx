@@ -7,6 +7,10 @@ import {
   SquareTerminal, Sun, Trash2, Unlink, Usb, Wifi
 } from 'lucide-react'
 import {Globe2} from 'lucide-react'
+import {MonitorDesigner} from './MonitorDesigner'
+import {faces,safeDesign} from './deskTheme'
+import {MonitorDot} from 'lucide-react'
+import {RemoteGuide} from './RemoteGuide'
 import {InternetRow,InternetSheet,DeviceRights,PowerBanner} from './Computer'
 import {AndroidDownload,PairComputer} from './Pairing'
 import {Landscape} from './Artwork'
@@ -25,6 +29,8 @@ const setting=(key:string,value:unknown)=>send('setting',{key,value})
 export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,openReply,quota}:Props){
  const {network,device}=pc
  const [overlay,modal]=useState('')
+ const [returnToRemote,resumeRemote]=useState(false)
+ const [guidePhone,setGuidePhone]=useState('')
  const update=useUpdates()
  const openUpdates=()=>modal('updates')
  const pendingTurn=state.pending.find(p=>p.source!=='desktop'&&state.active.some(a=>a.thread===p.thread&&a.project===p.project))
@@ -53,9 +59,22 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
   ({absent:'Chưa cắm điện thoại',unauthorized:'Chờ cho phép gỡ lỗi trên điện thoại',multiple:'Hãy cắm một điện thoại duy nhất',missing:'Cần Android Platform Tools',off:'Đang tắt',error:device.error} as Record<string,string>)[device.status]||'Đang kiểm tra…'
  const lanStatus=!pc.lan||pc.paused?'Đang tắt':network.lanError||network.addresses.map(a=>a.name+' · '+a.ip).join(', ')||'Chưa có mạng nội bộ'
  useEffect(()=>{if(!opened)return;const t=setInterval(()=>setAt(Date.now()),1000);return()=>clearInterval(t)},[opened])
- useEffect(()=>{if(waiting)modal('')},[waiting?.ticket])
+ useEffect(()=>{
+  if(waiting){
+   if(returnToRemote)setGuidePhone(waiting.kid||'')
+   modal('')
+  }else if(returnToRemote&&!overlay){
+   resumeRemote(false);modal('remoteGuide')
+  }
+ },[waiting?.ticket,returnToRemote,overlay])
  const pair=()=>{if(pc.paused)setting('paused',false);if(!opened)send('permit',{value:true});setAt(Date.now());modal('pair')}
- const close=()=>modal('')
+ const close=()=>{resumeRemote(false);modal('')}
+ const guide=()=>{
+   const joined=pc.network.links
+   setGuidePhone(joined.length===1?joined[0].kid:pc.paired.length===1?pc.paired[0].kid:'')
+   modal('remoteGuide')
+ }
+ const guidePair=()=>{resumeRemote(true);pair()}
  const open=(id:string)=>{choose(id);go('chats')}
  const forget=(kid:string)=>{setItem(kid);modal('forget')}
  const usbAction=(action:string)=>send('usbAction',{action})
@@ -73,7 +92,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    </aside>
  }
  const channels=<div className="panel channels">
-   <GroupTitle>Đường truyền</GroupTitle>
+   <GroupTitle extra={pc.remote&&<button type="button" onClick={guide} className="text-link remote-guide-open"><Globe2/>Dùng từ xa<ChevronRight/></button>}>Đường truyền</GroupTitle>
    <Row icon={<Usb/>} title="Cáp USB" sub={usbStatus} color="violet" end={<><IconButton label="Tùy chọn USB" onClick={showUSB}><Ellipsis/></IconButton><Switch label="Kết nối USB" disabled={pc.paused} value={isUSBon} set={v=>setting('usb',v)}/></>}/>
    <Row icon={<Wifi/>} title="Wi-Fi / LAN" sub={lanStatus} color="blue" end={<><IconButton label="Tùy chọn mạng" onClick={()=>modal('wifi')}><Ellipsis/></IconButton><Switch label="Phát hiện trong mạng LAN" disabled={pc.paused} value={pc.lan&&!pc.paused} set={v=>setting('lan',v)}/></>}/>
    <InternetRow pc={pc} open={start=>modal(start?'enableInternet':'internet')}/>
@@ -98,8 +117,10 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
      return <Row key={d.kid} icon={<Smartphone/>} color={l?'green':''} title={d.name} sub={l?'Đã kết nối qua '+transport(l.via):'Ngoại tuyến'} end={l?<span className="live-ms mono">{ms(l.rtt)} ms</span>:<ChevronRight size={16}/>} action={()=>go('devices')}/>
    })}
  </div>
+ const monitorDesign=<Row icon={<MonitorDot/>} color="green" title="Giao diện Theo dõi" action={()=>modal('monitorDesign')} end={<span className="remote-link-state">{faces[safeDesign(pc.monitorDesign).layout]}<ChevronRight/></span>}/>
  const control=<div className="panel control-panel">
   <GroupTitle>Codex trên điện thoại</GroupTitle>
+  {monitorDesign}
   <Row icon={<Conversation/>} color="violet" title="Hội thoại và dự án" action={()=>go('projects')}/>
   <Row icon={<MessageCircleQuestion/>} color="blue" title="Câu hỏi từ Codex Desktop" sub={pc.library?undefined:'Bật đồng bộ trong Dự án'} end={<Switch label="Câu hỏi từ Codex Desktop" disabled={!pc.library} value={pc.library&&pc.desktopQuestions} set={v=>setting('desktopQuestions',v)}/>}/>
   {state.pending.length>0&&<Button className="thin full" onClick={()=>openReply()}><MessageCircleQuestion/>{state.pending.length} yêu cầu chờ phản hồi<ChevronRight/></Button>}
@@ -170,6 +191,8 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
   <div className="panel"><GroupTitle>Máy tính này</GroupTitle>
     <Row icon={<Monitor/>} color="violet" title={pc.name} end={<Button className="thin" onClick={()=>{setName(pc.name);modal('name')}}><PenLine/>Đổi tên</Button>}/>
     <Row icon={<CirclePause/>} title="Tạm dừng kết nối" end={<Switch label="Tạm dừng kết nối" value={pc.paused} set={v=>setting('paused',v)}/>}/>
+    {monitorDesign}
+    <Row icon={<Monitor/>} title="Thông số máy trên điện thoại" end={<Switch label="Chia sẻ thông số máy" value={pc.shareMonitor!==false} set={v=>setting('shareMonitor',v)}/>}/>
     <Row icon={<Activity/>} title="Hạn mức Codex trên điện thoại" end={<Switch label="Chia sẻ hạn mức" value={pc.shareQuota} set={v=>setting('shareQuota',v)}/>}/>
     <Row icon={<Laptop/>} title="Thu nhỏ xuống khay hệ thống" end={<Switch label="Thu nhỏ xuống khay hệ thống" value={pc.minimize} set={v=>setting('minimize',v)}/>}/>
     <Row icon={light?<Sun/>:<Moon/>} title="Giao diện sáng" end={<Switch label="Giao diện sáng" value={light} set={theme}/>}/>
@@ -198,6 +221,8 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
     <Code value={waiting.code}/>
     <div className="sheet-buttons"><Button onClick={()=>send('confirm',{ticket:waiting.ticket,accept:false})}>Từ chối</Button><Button className="primary" disabled={waiting.confirmed} onClick={()=>send('confirm',{ticket:waiting.ticket,accept:true})}>{waiting.confirmed?<LoaderCircle className="spin"/>:<Check/>}{waiting.confirmed?'Chờ điện thoại':'Khớp mã, cho phép'}</Button></div>
   </Sheet>:overlay==='androidDownload'?<AndroidDownload close={close} pair={pc.paused?undefined:pair}/>:
+   overlay==='monitorDesign'?<MonitorDesigner design={pc.monitorDesign} close={close}/>:
+   overlay==='remoteGuide'&&pc.remote?<RemoteGuide pc={pc} initial={guidePhone} pair={guidePair} close={close} advanced={()=>modal('internet')}/>:
    overlay==='updates'?<UpdateSheet update={update} close={close} waitingFor={updateWait}/>:(overlay==='internet'||overlay==='enableInternet')&&pc.remote?<InternetSheet pc={pc} enableOnOpen={overlay==='enableInternet'} close={close} devices={()=>{close();go('devices')}}/>:overlay==='pair'?<PairComputer pc={pc} close={close} usb={showUSB} ip={()=>modal('wifi')}/>:overlay==='usb'?<Sheet title="Kết nối USB" close={close} icon={<Usb/>}>
     <Row icon={<Cable/>} title="Dùng cáp trực tiếp" sub={usbStatus} end={<Switch label="Dùng USB" value={pc.usb} set={v=>setting('usb',v)}/>}/>
     <ol><li>Cắm cáp dữ liệu và mở khóa điện thoại.</li><li>Bật gỡ lỗi USB trong Tùy chọn nhà phát triển. Chọn Cho phép khi Android hỏi.</li><li>Mở Umi Link trên điện thoại rồi chọn PC này.</li></ol>

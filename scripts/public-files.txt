@@ -54,6 +54,12 @@ docs/preview/android-drawer.png
 docs/preview/android-manage.png
 docs/preview/android-media.png
 docs/preview/android-modes.png
+docs/preview/android-monitor-clock.png
+docs/preview/android-monitor-led.png
+docs/preview/android-monitor-type.png
+docs/preview/android-monitor-wave.png
+docs/preview/android-monitor-wide.png
+docs/preview/android-monitor.png
 docs/preview/android-pair.png
 docs/preview/android-pins.png
 docs/preview/android-power.png
@@ -70,8 +76,10 @@ docs/preview/windows-android.png
 docs/preview/windows-available.png
 docs/preview/windows-devices.png
 docs/preview/windows-internet.png
+docs/preview/windows-monitor.png
 docs/preview/windows-pair.png
 docs/preview/windows-qr.png
+docs/preview/windows-remote-guide.png
 docs/preview/windows-updates.png
 docs/preview/windows.png
 global.json
@@ -105,6 +113,8 @@ host/MessageSchedule.cs
 host/ModelOptions.cs
 host/packages.lock.json
 host/PairInvites.cs
+host/PcMonitor.cs
+host/PcSensors.cs
 host/PersonalQuota.cs
 host/PhoneCast.cs
 host/PhoneMirror.cs
@@ -126,7 +136,11 @@ host/TunnelProcess.cs
 host/UmiLink.csproj
 host/UpdateInstaller.cs
 host/UsbTools.cs
+host/WindowsAudio.cs
 host/Wire.cs
+native/Cargo.lock
+native/Cargo.toml
+native/src/lib.rs
 package-lock.json
 package.json
 README.md
@@ -135,6 +149,7 @@ scripts/build-setup.ps1
 scripts/build-web.mjs
 scripts/export-public.ps1
 scripts/icon.mjs
+scripts/preview-monitor.mjs
 scripts/preview.mjs
 scripts/public-files.txt
 scripts/release.ps1
@@ -154,6 +169,8 @@ tests/MediaDataTest.java
 tests/MediaTests.cs
 tests/modes.test.mjs
 tests/ModesAndActivityTests.cs
+tests/monitor.test.mjs
+tests/MonitorTests.cs
 tests/MonthlyUsageTest.java
 tests/onboarding.test.mjs
 tests/packages.lock.json
@@ -186,6 +203,7 @@ ui/Computer.tsx
 ui/conversation.css
 ui/data-usage.css
 ui/DataUsage.tsx
+ui/deskTheme.ts
 ui/Desktop.tsx
 ui/DeviceAccess.tsx
 ui/drafts.ts
@@ -200,6 +218,10 @@ ui/media.css
 ui/Media.tsx
 ui/Mirror.tsx
 ui/Mobile.tsx
+ui/monitor-designer.css
+ui/monitor.css
+ui/Monitor.tsx
+ui/MonitorDesigner.tsx
 ui/onboarding.css
 ui/Pairing.tsx
 ui/PcAccess.tsx
@@ -208,6 +230,7 @@ ui/PhoneChat.tsx
 ui/photo.ts
 ui/pins.ts
 ui/Quota.tsx
+ui/RemoteGuide.tsx
 ui/replies.css
 ui/Replies.tsx
 ui/Schedule.tsx

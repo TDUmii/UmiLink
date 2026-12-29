@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useState,type ReactNode} from 'react'
 import {ChevronDown,Gauge,Zap} from 'lucide-react'
 import {clock,date,type Quota} from './link'
 import {GroupTitle,Sheet} from './Shared'
@@ -34,7 +34,7 @@ function ResetTable({q,now}:{q:Quota;now:number}){
    </table>
  </div>
 }
-export function QuotaBar({q,enabled=true}:{q?:Quota;enabled?:boolean}){
+export function QuotaBar({q,enabled=true,trigger}:{q?:Quota;enabled?:boolean;trigger?:(open:()=>void)=>ReactNode}){
  const [show,set]=useState(false)
  const [now,tick]=useState(Date.now)
  useEffect(()=>{
@@ -53,10 +53,10 @@ export function QuotaBar({q,enabled=true}:{q?:Quota;enabled?:boolean}){
  const personal=q.source==='personal'
  const label=personal?'Cá nhân':q.source==='all'?'Tổng tài khoản':'Tổng nhóm'
  return <>
-  <button className={'quota-strip'+(personal?' personal':'')} aria-label={personal?'Chi tiết hạn mức cá nhân':'Chi tiết hạn mức Cockpit'} onClick={()=>set(true)}>
+  {trigger?trigger(()=>set(true)):<button className={'quota-strip'+(personal?' personal':'')} aria-label={personal?'Chi tiết hạn mức cá nhân':'Chi tiết hạn mức Cockpit'} onClick={()=>set(true)}>
    <span className="quota-title"><i/>{label}</span><span>5 giờ <b className={five===0?'red':''}>{pct(five)}</b></span><span>Tuần <b className={week===0?'red':''}>{pct(week)}</b></span>
    {!personal&&<span className="rate"><Zap/>{rate==null?'—':rate.toFixed(1)} <em>tok/s</em></span>}<ChevronDown/>
-  </button>
+  </button>}
   {show&&<Sheet title={personal?'Hạn mức cá nhân':'Hạn mức Cockpit'} icon={<Gauge/>} close={()=>set(false)}>
     {personal?<><div className="quota-grid personal">
       <div><span>Còn lại · 5 giờ</span><b className="mono">{pct(five)}</b><Reset at={q.fiveReset} now={now} personal/></div>

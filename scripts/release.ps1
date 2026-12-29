@@ -24,6 +24,9 @@ $parts=$version.Split('.')
 if([int]$androidManifest.versionCode -ne ([int]$parts[0]*10000+[int]$parts[1]*100+[int]$parts[2])){throw 'Android versionCode mismatch'}
 if($hostVersion -ne $version -or $androidVersion -ne $version){throw 'Version mismatch'}
 if(!$PackageOnly){
+    Invoke-UmiTool cargo @('test','--release','--locked','--manifest-path','native/Cargo.toml')
+    Invoke-UmiTool cargo @('build','--release','--locked','--manifest-path','native/Cargo.toml')
+    if(!(Test-Path -LiteralPath 'native/target/release/umi_sensors.dll')){throw 'Missing x64 Windows sensor library'}
     Invoke-UmiTool npm @('run','build')
     & .\scripts\android.ps1 -Sdk $Sdk -Jdk $Jdk
     $apkHash=(Get-FileHash -LiteralPath 'dist/UmiLink.apk' -Algorithm SHA256).Hash
@@ -33,6 +36,7 @@ if(!$PackageOnly){
     Invoke-UmiTool dotnet @('publish','host/UmiLink.csproj','-c','Release','-r','win-x64','--self-contained','true',
         '-p:PublishSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true','-p:EnableCompressionInSingleFile=true',
         '-p:DebugType=None','-p:DebugSymbols=false','-p:RestoreLockedMode=true',"-p:UmiAndroidSha256=$apkHash",'-o','.local/publish','--nologo')
+    if(Test-Path -LiteralPath '.local/publish/umi_sensors.dll'){throw 'Sensor DLL was not bundled'}
     $apkHash |Set-Content -LiteralPath '.local/publish/app.digest' -Encoding ascii
 }
 if((Get-Content -LiteralPath '.local/publish/app.digest' -Raw).Trim() -ne (Get-FileHash -LiteralPath 'dist/UmiLink.apk' -Algorithm SHA256).Hash){throw 'APK/Windows pairing mismatch'}
@@ -47,6 +51,7 @@ Copy-Item -LiteralPath docs\HUONG-DAN.md,docs\KIEM-THU.md -Destination "$pkg\doc
 Copy-Item -LiteralPath docs\preview\android.png,docs\preview\android-reader.png,docs\preview\android-schedule.png,docs\preview\android-drawer.png,docs\preview\android-activity.png,docs\preview\android-terminal.png,docs\preview\android-modes.png,docs\preview\android-reply.png,docs\preview\android-request.png,docs\preview\android-connection.png,docs\preview\android-power.png,docs\preview\windows.png,docs\preview\windows-devices.png,docs\preview\windows-internet.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath docs\preview\android-connect.png,docs\preview\android-pair.png,docs\preview\android-security.png,docs\preview\android-storage.png,docs\preview\android-updates.png,docs\preview\windows-android.png,docs\preview\windows-pair.png,docs\preview\windows-qr.png,docs\preview\windows-updates.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath docs\preview\android-computers.png,docs\preview\android-pins.png,docs\preview\android-budget.png,docs\preview\android-media.png,docs\preview\android-manage.png,docs\preview\windows-available.png -Destination "$pkg\docs\preview"
+Copy-Item -LiteralPath docs\preview\windows-monitor.png,docs\preview\windows-remote-guide.png,docs\preview\android-monitor.png,docs\preview\android-monitor-wide.png,docs\preview\android-monitor-wave.png,docs\preview\android-monitor-type.png,docs\preview\android-monitor-clock.png,docs\preview\android-monitor-led.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath www\notices.txt -Destination "$legal\interface.txt"
 New-Item -ItemType Directory -Path "$pkg\android" -Force | Out-Null
 Copy-Item -LiteralPath android\NOTICES.txt -Destination "$pkg\android\NOTICES.txt"

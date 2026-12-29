@@ -269,4 +269,107 @@ public sealed class PairAndRemoteTests
         server.Forget(phone.Key);
         Assert.False(RemoteGateway.ShouldRun(pc.Current));Assert.False(server.Online);
     }
+
+    [Fact] public async Task FirstTimeSetupIsLocalTargetedAndWaitsForTheReceipt()
+    {
+        using var a=new Scratch();using var b=new Scratch();using var pc=new Storage(a.Path);using var phone=new Storage(b.Path);
+        var first=new Trust(phone.Key,"New",1);
+        var other=DeviceAccess.Set(new Trust("other","Other",1),"internet",true);
+        pc.Change(s=>s with{Paired=[first,other],Locate=false,FixedHost="desk.example.com"});
+        using var engine=new CodexEngine(pc);using var server=new LinkServer(pc,engine,transport:new Route());
+        Assert.Throws<InvalidOperationException>(()=>server.SetupInternet(phone.Key,["other"]));
+        using var wire=new Connection();await wire.Open(server,phone,pc);
+        await wire.Send(new{op="connect",host=server.Id,controls=true,boundInternet=true});
+        Assert.False((await wire.Next("routeConfig")).Is("enabled"));
+        await wire.Send(new{op="setupInternet",kid=phone.Key,alsoOnline=new[]{"other"}});
+        await wire.Send(new{op="sync"});
+        Assert.False((await wire.Next("routeConfig")).Is("enabled"));
+        Assert.Throws<InvalidOperationException>(()=>server.SetupInternet("other",[]));
+        Assert.Throws<InvalidOperationException>(()=>server.SetupInternet(phone.Key,[]));
+        Assert.False(pc.Current.Internet);
+        server.SetupInternet(phone.Key,["other"]);
+        Assert.Equal(other,pc.Current.Paired[1]);
+        Assert.False(pc.Current.Locate);Assert.Equal("desk.example.com",pc.Current.FixedHost);
+        var cfg=await wire.Next("routeConfig");
+        Assert.True(cfg.Is("enabled"));Assert.True(cfg.Is("receipt"));Assert.False(RemoteGateway.ShouldRun(pc.Current));
+        Assert.False(pc.Current.Paired[0].Audio);Assert.False(pc.Current.Paired[0].DesktopChat);
+        var nonce=InternetProof.NewKey();
+        await wire.Send(new{op="routeSaved",nonce,proof=Proof(cfg.Str("internetKey"),pc.Key,phone.Key,nonce)});
+        await wire.Send(new{op="sync"});
+        Assert.False((await wire.Next("routeConfig")).Is("receipt"));
+        Assert.True(RemoteGateway.ShouldRun(pc.Current));
+        Assert.DoesNotContain(cfg.Str("internetKey"),JsonSerializer.Serialize(server.Info()));
+    }
+
+    private sealed class DeskAudio:IWindowsAudio
+    {
+        internal AudioSnapshot Current=new(new("internal-speaker-id",false,60),new("internal-capture-id",true,0));
+        internal int Count;
+        public AudioSnapshot Read()=>Current;
+        public bool Apply(AudioChange c,AudioSnapshot previous,Func<Func<bool>,bool> authorized)
+        {
+            if(previous!=Current)return false;
+            return authorized(()=>{
+                Count++;
+                Current=c.Target switch{
+                    "mic"=>Current with{Mic=Current.Mic! with{Muted=c.Value==1}},
+                    "speaker"=>Current with{Speaker=Current.Speaker! with{Muted=c.Value==1}},
+                    _=>Current with{Speaker=Current.Speaker! with{Volume=c.Value}}};
+                return true;
+            });
+        }
+    }
+    [Theory]
+    [InlineData("usb")]
+    [InlineData("remote")]
+    public async Task MetricsAndAudioAreIsolatedFromOtherPrivilegesAndVerifyEndpointChanges(string via)
+    {
+        using var a=new Scratch();using var b=new Scratch();using var pc=new Storage(a.Path);using var phone=new Storage(b.Path);
+        var key=InternetProof.NewKey();var audio=new DeskAudio();
+        pc.Change(s=>s with{Internet=true,Paired=[new Trust(phone.Key,"Phone",1,Internet:true,InternetKey:key,Provisioned:true,DesktopChat:true,Terminal:true,Power:true)]});
+        using var engine=new CodexEngine(pc);using var server=new LinkServer(pc,engine,transport:new Route()){Audio=audio};
+        using var wire=new Connection();await wire.Open(server,phone,pc,via);
+        await wire.Send(new{op="connect",host=server.Id,controls=true,boundInternet=true,monitor=true});
+        if(via=="remote"){
+            var challenge=await wire.Next("remoteProof");
+            await wire.Send(new{op="remoteProof",proof=Proof(key,pc.Key,phone.Key,challenge.Str("nonce"))});
+        }
+        var options=(await wire.Next("controls")).Get("monitor");
+        var scope=options.Str("scope");
+        Assert.Equal(24,scope.Length);Assert.False(options.Is("audio"));Assert.True(options.Is("metrics"));
+        await wire.Send(new{op="monitorRead",scope,rid=Guid.NewGuid()});
+        var sample=await wire.Next("monitorSample");
+        Assert.Equal(JsonValueKind.Null,sample.Get("audio").ValueKind);
+        Assert.True(sample.Get("vitals").Num("memory")>0);
+        Assert.DoesNotContain("generation",sample.GetRawText());
+        await wire.Send(new{op="audioSet",scope,rid=Guid.NewGuid(),target="mic",value=false,ticket=Json.Id()});
+        Assert.Contains("quyền",(await wire.Next("monitorError")).Str("message"));
+        Assert.Equal(0,audio.Count);
+        server.DevicePolicy(phone.Key,"audio",true);
+        Assert.True((await wire.Next("controls")).Get("monitor").Is("audio"));
+        pc.Change(s=>s with{ShareMonitor=false});server.SettingsChanged();
+        Assert.False((await wire.Next("controls")).Get("monitor").Is("metrics"));
+        await Task.Delay(700);
+        await wire.Send(new{op="monitorRead",scope,rid=Guid.NewGuid()});
+        var fresh=await wire.Next("monitorSample");
+        Assert.Equal(JsonValueKind.Null,fresh.Get("vitals").ValueKind);
+        Assert.DoesNotContain("internal-",fresh.GetRawText());
+        var token=fresh.Get("audio").Str("ticket");
+        var rid=Guid.NewGuid();
+        await wire.Send(new{op="audioSet",scope,rid,target="volume",value=26,ticket=token});
+        var ack=await wire.Next("monitorSample");
+        Assert.Equal(rid.ToString(),ack.Str("rid"));
+        Assert.Equal(26,ack.Get("audio").Num("volume"));Assert.Equal(1,audio.Count);
+        Assert.True(ack.Get("audio").Is("mic"));
+        await Task.Delay(180);
+        await wire.Send(new{op="audioSet",scope,rid=Guid.NewGuid(),target="mic",value=false,ticket=token});
+        await wire.Next("monitorError");Assert.Equal(1,audio.Count);
+        audio.Current=audio.Current with{Mic=new("changed",true,0)};
+        await Task.Delay(180);
+        await wire.Send(new{op="audioSet",scope,rid=Guid.NewGuid(),target="mic",value=false,ticket=ack.Get("audio").Str("ticket")});
+        await wire.Next("monitorError");Assert.True(audio.Current.Mic!.Muted);Assert.Equal(1,audio.Count);
+        server.DevicePolicy(phone.Key,"audio",false);
+        Assert.False((await wire.Next("controls")).Get("monitor").Is("audio"));
+        Assert.True(pc.Current.Paired[0].DesktopChat);Assert.True(pc.Current.Paired[0].Internet);
+    }
 }

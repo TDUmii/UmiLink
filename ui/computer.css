@@ -101,3 +101,31 @@
 .sheet p.access-help{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font-size:13px;line-height:1.55;margin:13px 0 0}
 .access-help svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--mint)}
 @media(max-width:365px){.permission-list .row .row-icon{display:none}.permission-list .row{gap:7px}}
+
+.remote-guide-open{min-height:32px;margin:-3px 0;padding:0 5px;gap:6px}
+.remote-guide-open:hover,.guide-links button:hover{color:var(--text)}
+.remote-guide-open svg.lucide{width:15px;height:15px}
+.remote-guide{display:flex;flex-direction:column;gap:17px}
+.route-choice{display:flex;flex-direction:column;gap:7px}
+.route-choice button{gap:12px;padding:11px 14px;text-align:left;border-radius:12px;border:1px solid var(--line2);min-height:58px}
+.route-choice button:hover:not(:disabled){background:var(--surface2)}
+.route-choice button[aria-pressed=true]{border-color:var(--solid);background:var(--tint)}
+.route-choice button[aria-pressed=true]>svg{color:var(--primary)}
+.route-choice span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.route-choice b,.remote-guide .route-alert{overflow-wrap:anywhere}
+.route-choice button svg.lucide{width:20px;height:20px}
+.sheet .remote-guide ol{margin:0;padding:0;list-style:none}
+.remote-guide ol li{display:flex;align-items:flex-start;gap:13px;position:relative;padding:0 0 18px;margin:0}
+.remote-guide ol li:last-child{padding-bottom:0}
+.remote-guide ol li:not(:last-child):before{content:'';position:absolute;top:32px;bottom:0;left:15px;width:1px;background:var(--line2)}
+.remote-guide ol li.checked:before{background:var(--mint);opacity:.55}
+.remote-guide li>span{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;background:var(--surface2);border-radius:50%;color:var(--muted)}
+.remote-guide .current>span{color:var(--primary);background:var(--tint)}
+.remote-guide .checked>span{color:var(--mint);background:var(--green-bg)}
+.remote-guide li>div{padding-top:5px;min-width:0}
+.sheet .remote-guide li p{margin:3px 0 0;line-height:1.55;font-size:12.5px}
+.remote-guide .route-privacy,.remote-guide p.route-alert{color:var(--muted);font-size:12px;line-height:1.6;margin:0}
+.remote-guide p.route-alert{color:var(--gold)}
+.guide-links{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.guide-links .text-link{min-height:30px;gap:5px}
+.guide-links .text-link:last-child{margin-left:auto}

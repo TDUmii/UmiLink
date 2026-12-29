@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <SensorsPath>$(MSBuildThisFileDirectory)..\native\target\release\umi_sensors.dll</SensorsPath>
+    <DefineConstants Condition="Exists('$(SensorsPath)')">$(DefineConstants);UMI_NATIVE</DefineConstants>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -7,7 +9,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.9.2</Version>
+    <Version>1.10.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
@@ -24,6 +26,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <Content Include="$(SensorsPath)" Condition="Exists('$(SensorsPath)')" Link="umi_sensors.dll"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="false" />
     <EmbeddedResource Include="../www/*" LogicalName="www/%(Filename)%(Extension)" />
     <AssemblyMetadata Include="UmiAndroidSha256" Value="$(UmiAndroidSha256)" Condition="'$(UmiAndroidSha256)' != ''" />
     <Resource Include="../art/umi.ico" Link="umi.ico"/>

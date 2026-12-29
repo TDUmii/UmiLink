@@ -21,7 +21,9 @@ public final class MainActivity extends Activity {
     static final String ORIGIN = "https://umi.invalid/";
     private WebView view;
     private ReplyAlerts alerts;
-    private boolean visible;
+    private boolean visible,deskFull;
+    private volatile boolean resumed;
+    private int savedDecor,savedBars;
     private Link link;
     private PowerAuth powerAuth;
     private PhoneTerminal terminal;
@@ -167,6 +169,15 @@ public final class MainActivity extends Activity {
                     JSONObject p=new JSONObject(json);String op=p.optString("op");
                     if("ready".equals(op)){ready=true;link.ready();ui.post(()->{alerts.ready();deviceTools.state();});return;}
                     if(deviceTools.locked())return;
+                    if("monitorDisplay".equals(op)){
+                        ui.post(()->{
+                            if(dead)return;
+                            boolean enable=p.optBoolean("full")&&resumed&&isInteractive()&&link.monitorOwner(p.optString("_pc"),p.optString("scope"));
+                            deskDisplay(enable,p.optString("rotation"));
+                        });
+                        return;
+                    }
+                    if(("monitorRead".equals(op)||"audioSet".equals(op))&&!resumed)return;
                     if("storage".equals(op)){
                         String task=p.optString("action");
                         if("status".equals(task)||"clean".equals(task))ui.post(()->storage.request(task));
@@ -214,6 +225,39 @@ public final class MainActivity extends Activity {
             });
         }
     }
+    // This only changes the current Activity. No overlay, projection,
+    // accessibility or wake-lock permission is needed to display telemetry.
+    @SuppressWarnings("deprecation")
+    private void deskDisplay(boolean full,String rotation){
+        Window window=getWindow();
+        View decor=window.getDecorView();
+        if(full&&!deskFull){
+            savedDecor=decor.getSystemUiVisibility();
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if(Build.VERSION.SDK_INT>=30){
+                WindowInsetsController bars=window.getInsetsController();
+                if(bars!=null){
+                    savedBars=bars.getSystemBarsBehavior();
+                    bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    bars.hide(WindowInsets.Type.systemBars());
+                }
+            }else decor.setSystemUiVisibility(savedDecor|View.SYSTEM_UI_FLAG_FULLSCREEN|
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }else if(!full&&deskFull){
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if(Build.VERSION.SDK_INT>=30){
+                WindowInsetsController bars=window.getInsetsController();
+                if(bars!=null){bars.setSystemBarsBehavior(savedBars);bars.show(WindowInsets.Type.systemBars());}
+            }else decor.setSystemUiVisibility(savedDecor);
+        }else if(!full)return;
+        deskFull=full;
+        int orientation=!full||"portrait".equals(rotation)?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:
+            "landscape".equals(rotation)?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
+        try{if(getRequestedOrientation()!=orientation)setRequestedOrientation(orientation);}
+        catch(IllegalStateException ignored){} // Multi-window can constrain rotation.
+        decor.requestApplyInsets();
+    }
     @Override public void onBackPressed(){
         if(deviceTools!=null&&deviceTools.locked()){moveTaskToBack(true);return;}
         if(ready)emit("{\"kind\":\"back\"}");else super.onBackPressed();
@@ -223,18 +267,26 @@ public final class MainActivity extends Activity {
         if(deviceTools==null||dead)return;
         boolean interactive=visible&&!deviceTools.locked();
         if(!interactive&&terminal!=null)terminal.cancel();
+        if(!interactive)deskDisplay(false,"");
+        if(link!=null)link.monitorForeground=interactive&&resumed;
+        if(ready)emit(Link.obj("kind","monitorVisibility","visible",interactive&&resumed).toString());
         if(link!=null)link.visible(interactive);
         if(alerts!=null)alerts.visible(interactive);
         if(interactive&&ready&&link!=null){link.ready();if(updates!=null)updates.request("watch",false);}
     }
     @Override public void onResume(){
-        super.onResume();visible=true;ui.removeCallbacks(pause);if(view!=null)view.onResume();
+        super.onResume();visible=true;resumed=true;ui.removeCallbacks(pause);if(view!=null)view.onResume();
         if(storage!=null)storage.resume();
         if(link!=null)link.foreground(true);
         lockChanged();
         if(deviceTools!=null)deviceTools.resumed();
     }
-    @Override public void onPause(){if(view!=null)view.onPause();super.onPause();}
+    @Override public void onPause(){
+        resumed=false;if(link!=null)link.monitorForeground=false;
+        deskDisplay(false,"");
+        if(ready)emit(Link.obj("kind","monitorVisibility","visible",false).toString());
+        if(view!=null)view.onPause();super.onPause();
+    }
     @Override public void onStop(){
         if(terminal!=null)terminal.cancel();
         visible=false;if(deviceTools!=null)deviceTools.hidden();if(link!=null)link.visible(false);if(alerts!=null)alerts.visible(false);

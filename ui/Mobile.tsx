@@ -1,6 +1,7 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {HostPicker,PcPicker,changePc} from './HostPicker'
-import {ArrowLeftRight} from 'lucide-react'
+import {MonitorMenu,MonitorPage} from './Monitor'
+import {ArrowLeftRight,MonitorDot} from 'lucide-react'
 import './host-picker.css'
 import {ArrowRight,Check,ChevronRight,ChevronLeft,CircleHelp,Info,Link2,LoaderCircle,MessagesSquare,Monitor,MonitorSmartphone,Moon,Network,Radio,RefreshCw,Settings2,ShieldCheck,Smartphone,Sun,HardDrive,Unlink,Usb,Wifi} from 'lucide-react'
 import {DevicePanel,useDeviceStatus} from './DeviceAccess'
@@ -15,16 +16,18 @@ import {TerminalSheet} from './Terminal'
 import {forgetPhoneData} from './drafts'
 import {BellRing,Globe2,Power,QrCode} from 'lucide-react'
 import {PowerMenu,PowerPanel,PowerBanner} from './Computer'
-import type {Controls} from './link'
+import type {Controls,Quota} from './link'
 import {Landscape} from './Artwork'
 import {UpdateRow,UpdateSheet,useUpdates} from './Updates'
 import {Brand,Button,Code,CopyLine,Dot,ErrorBox,GroupTitle,IconButton,Latency,PageHeader,Row,Sheet,Switch} from './Shared'
 import {send,transport,type Phone,type State,type Found,type Page,type Alerts,usePackets} from './link'
 
-interface Props {phone:Phone;controls?:Controls;state:State;page:Page;go:(page:Page)=>void;light:boolean;theme:()=>void;children:ReactNode;inChat:boolean;back:()=>void;alerts:Alerts}
-const tabs=[['chats','Hội thoại',MessagesSquare],['home','Kết nối',Link2],['settings','Cài đặt',Settings2]] as const
-export function Mobile({phone:p,controls,state,page,go,light,theme,children,inChat,back,alerts}:Props){
+interface Props {quota?:Quota;shareQuota:boolean;phone:Phone;controls?:Controls;state:State;page:Page;go:(page:Page)=>void;light:boolean;theme:()=>void;children:ReactNode;inChat:boolean;back:()=>void;alerts:Alerts}
+const tabs=[['chats','Hội thoại',MessagesSquare],['monitor','Theo dõi',MonitorDot],['home','Kết nối',Link2],['settings','Cài đặt',Settings2]] as const
+export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,theme,children,inChat,back,alerts}:Props){
  const [sheet,show]=useState('')
+ const [immersive,expand]=useState(false)
+ useEffect(()=>{if(page!=='monitor'||p.status!=='online')expand(false)},[page,p.status,p.selected])
  const [usage,setUsage]=useState<Usage>()
  useEffect(()=>send("dataUsage"),[])
  const device=useDeviceStatus()
@@ -57,7 +60,8 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
    const scrim=Array.from(document.querySelectorAll<HTMLElement>('.scrim')).at(-1)
    if(scrim?.querySelector('.compact-control'))scrim.click()
    else scrim?.querySelector<HTMLButtonElement>('.sheet-head button')?.click()
-  }else if(document.querySelector('.end-selection'))document.querySelector<HTMLButtonElement>('.end-selection')?.click()
+  }else if(immersive&&page==='monitor')expand(false)
+  else if(document.querySelector('.end-selection'))document.querySelector<HTMLButtonElement>('.end-selection')?.click()
   else if(verify||p.manual)skip()
   else if(active&&page==='chats'&&!inChat)back()
   else if(active&&page==='chats'&&document.querySelector('.phone-find'))document.querySelector<HTMLButtonElement>('.phone-find .close-find')?.click()
@@ -119,7 +123,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
   <div className="connected-hero"><Landscape connected small/><div className="connected-host"><h2>{p.alias||p.host}</h2><span>{p.name}<ArrowRight size={13}/>{transport(p.via)}</span></div></div>
   <GroupTitle>Đường truyền</GroupTitle>{modes}
   <div className="panel phone-controls">
-   <Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" end={<span className="remote-link-state">{controls?.access?.waiting?'Chờ duyệt':controls?.access?controls.access.enabled.length+'/4':null}<ChevronRight/></span>} action={()=>show('access')}/>
+   <Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" end={<span className="remote-link-state">{controls?.access?.waiting?'Chờ duyệt':controls?.access?controls.access.enabled.length+(controls.monitor?'/5':'/4'):null}<ChevronRight/></span>} action={()=>show('access')}/>
    <Row title="Nguồn PC" icon={<Power/>} color="violet" action={()=>show('power')}/>
    <Row title="Terminal" icon={<SquareTerminal/>} color="green" action={()=>show('terminal')}/>
    <Row title="Truy cập từ xa" icon={<Globe2/>} color={p.remoteAvailable?'green':''} end={<span className="remote-link-state">{p.remoteAvailable?'Đã bật':p.remoteEnabled?'Đang chờ':'Đã tắt'}<ChevronRight/></span>} action={internet}/>
@@ -152,14 +156,15 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
  return <DataAllowance.Provider value={usage}><div className="phone-shell">
   {usage&&<UsageBanner u={usage} usb={active&&p.via==='usb'} open={()=>show('usage')}/>}
   {active&&controls?.pending&&<PowerBanner pending={controls.pending}/>}
-  <div className="mobile-scroll scroll" hidden={view==='chats'} key={view+(verify?'pair':active?'online':'scan')}>
+  {view==='monitor'&&<MonitorPage key={p.selected+':'+(controls?.monitor?.scope||'')} phone={p} options={controls?.monitor} quota={quota} shareQuota={shareQuota} full={immersive} expand={expand} access={()=>show('access')} pending={state.pending.length} chats={()=>go('chats')}/>}
+  <div className="mobile-scroll scroll" hidden={view==='chats'||view==='monitor'} key={view+(verify?'pair':active?'online':'scan')}>
    <div className={'mobile-page '+(view==='home'?(active?'connected-page':'scanning'):'')}>
     {view==='settings'?settings:verify?pairing:active?online:scanpage}
    </div>
   </div>
-  <PcPicker.Provider value={switcher}><PowerMenu.Provider value={()=>{back();show('power')}}>{children}</PowerMenu.Provider></PcPicker.Provider>
-  {!verify&&view!=='chats'&&<nav className="mobile-nav">
-   {tabs.map(([tab,name,Icon])=><button type="button" className={view===tab?'selected':''} disabled={!active&&tab==='chats'} key={tab} onClick={()=>go(tab)}><div><Icon/>{tab==='chats'&&state.pending.length>0&&<Dot/>}</div>{name}</button>)}
+  <MonitorMenu.Provider value={()=>{back();go('monitor')}}><PcPicker.Provider value={switcher}><PowerMenu.Provider value={()=>{back();show('power')}}>{children}</PowerMenu.Provider></PcPicker.Provider></MonitorMenu.Provider>
+  {!verify&&view!=='chats'&&!(view==='monitor'&&immersive)&&<nav className="mobile-nav">
+   {tabs.filter(([tab])=>active||tab!=='monitor').map(([tab,name,Icon])=><button type="button" className={view===tab?'selected':''} disabled={!active&&tab==='chats'} key={tab} onClick={()=>go(tab)}><div><Icon/>{tab==='chats'&&state.pending.length>0&&<Dot/>}</div>{name}</button>)}
   </nav>}
   {sheet==='access'&&active&&<PcAccess key={p.selected} phone={p} controls={controls} close={close}/>}
   {sheet==='usage'?<DataUsageSheet close={close}/>:sheet==='pcs'?<HostPicker phone={p} blocked={!!controls?.pending} close={close} add={addPc}/>:sheet==='terminal'&&active?<TerminalSheet name={p.host} enabled={!!controls?.terminal} close={close}/>:sheet==='media'?<MediaSettings close={close}/>:sheet==='storage'?<StoragePanel close={close}/>:sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
@@ -175,7 +180,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
      {p.remoteAvailable&&<Button className="primary full" onClick={()=>{send('mode',{value:'remote'});close()}}><Globe2/>Dùng Internet</Button>}
     </>:!p.selected&&p.saved.some(d=>d.available)?<>
      {p.saved.filter(d=>d.available).map(d=><Row key={d.id} icon={<Monitor/>} title={d.alias||d.name} action={()=>{if(changePc(d.id,'remote'))close()}}/>)}
-    </>:<><p>Trên PC, mở <b>Thiết bị</b> và bật <b>Internet</b> cho điện thoại này. Bật đường truyền Internet rồi kết nối một lần bằng USB hoặc Wi-Fi.</p>
+    </>:<><p>Trên PC, mở <b>Tổng quan → Dùng từ xa</b>. Kết nối điện thoại qua USB hoặc Wi-Fi, chọn đúng máy rồi bật Internet.</p>
      <Button className="primary full" onClick={close}>Đã hiểu</Button></>}
    </Sheet>:p.invite?<PhoneInvite key={p.invite.qr} offer={p.invite} close={skip}/>:p.manual?<Sheet title="Kết nối bằng IP" close={skip} icon={<Network/>}>
     {p.ip?<><p>Trên PC, mở <b>Thiết bị → Kết nối bằng IP</b>, sau đó nhập địa chỉ điện thoại bên dưới.</p>
@@ -185,7 +190,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
     <p>Trên PC, nhấn <b>Ghép thiết bị</b>. Trên điện thoại, chọn <b>Mã ghép và QR</b>.</p>
     <Row icon={<QrCode/>} color="violet" title="Cùng mạng Wi-Fi" sub="Dùng PC quét QR hoặc nhập 6 số. PC có thể cắm Ethernet."/>
     <Row icon={<Usb/>} color="blue" title="Cáp USB" sub="Nếu đã bật gỡ lỗi USB, cắm cáp rồi chọn PC."/>
-    <Row icon={<Globe2/>} color="green" title="Qua Internet" sub="Bật Internet trong Thiết bị trên PC. Giữ Umi Link đang chạy."/>
+    <Row icon={<Globe2/>} color="green" title="Qua Internet" sub="Trên PC chọn Tổng quan → Dùng từ xa. Giữ Umi Link đang chạy."/>
     <p>Chỉ xác nhận khi mã kiểm tra trên cả hai màn hình giống nhau. Để chia sẻ thư mục, mở <b>Dự án</b> trên PC.</p>
     <Button className="primary full" onClick={close}>Đã hiểu</Button>
   </Sheet>:sheet==='touch'?<Sheet title="Điều khiển từ PC" close={close} icon={<MonitorSmartphone/>}>

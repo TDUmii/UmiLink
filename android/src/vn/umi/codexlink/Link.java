@@ -31,6 +31,7 @@ final class Link {
     private long powerDeadline,remoteRetry,localUntil=now()+3200;
     private int remoteFailures;
     private volatile boolean uiVisible;
+    volatile boolean monitorForeground;
     private final SharedPreferences prefs;
     private final ScheduledExecutorService pool=Executors.newScheduledThreadPool(7);
     private final ExecutorService writer=Executors.newSingleThreadExecutor();
@@ -83,7 +84,8 @@ final class Link {
         final int gen;
         private final DataBudget budget;
         boolean power,registered,enrolling;
-        volatile boolean terminal;
+        volatile boolean terminal,audio,metrics;
+        volatile String monitorScope="";
         volatile boolean countdown;
         Session(Identity identity,Socket tcp,String via,int gen,String expected,DataBudget limit)throws Exception{
             boolean usb="usb".equals(via)&&tcp.getInetAddress()!=null&&tcp.getInetAddress().isLoopbackAddress();
@@ -216,7 +218,35 @@ final class Link {
         if(!same(s)||!s.terminal||closed)return;
         writer.execute(()->{try{if(same(s)&&s.terminal)s.send(msg);}catch(IOException e){s.close();}});
     }
+    boolean monitorOwner(String id,String scope){
+        Session s=live;
+        return same(s)&&monitorForeground&&uiVisible&&s.id.equals(id)&&!scope.isEmpty()&&scope.equals(s.monitorScope);
+    }
+    private void monitor(JSONObject msg,String intended){
+        Session s=live;
+        String scope=msg.optString("scope"),rid=msg.optString("rid");
+        boolean change="audioSet".equals(msg.optString("op"));
+        long consent=msg.optLong("paidRevision",-1);
+        msg.remove("paidRevision");
+        if(!monitorOwner(intended,scope)||s!=live||change&&!s.audio||!change&&!s.metrics&&!s.audio)return;
+        long requested=android.os.SystemClock.elapsedRealtime();
+        writer.execute(()->{
+            if(s!=live||!monitorOwner(intended,scope)||change&&!s.audio||!change&&!s.metrics&&!s.audio||
+                android.os.SystemClock.elapsedRealtime()-requested>3500)return;
+            if(!"usb".equals(s.via)&&!budget.monitorAllowed(consent)){budget.status();return;}
+            try{s.send(msg);}
+            catch(IOException error){
+                if(s==live)emit.accept(obj("kind","monitorError","host",s.id,"scope",scope,"rid",rid,
+                    "message",error instanceof DataBudget.Limit?DataBudget.STOP:"Mất kết nối với PC.").toString());
+                s.close();
+            }
+        });
+    }
     private void controls(Session s,JSONObject msg){
+        JSONObject monitor=msg.optJSONObject("monitor");
+        s.monitorScope=monitor==null?"":monitor.optString("scope");
+        s.metrics=monitor!=null&&monitor.optBoolean("metrics");
+        s.audio=monitor!=null&&monitor.optBoolean("audio");
         s.terminal=msg.optBoolean("terminal");if(!s.terminal)terminal.accept(s,null);
         s.power=msg.optBoolean("power");s.registered=msg.optBoolean("registered");
         s.countdown=msg.optJSONObject("pending")!=null;
@@ -342,6 +372,8 @@ final class Link {
                 String alias=PcChoice.nickname(msg.optString("name"));
                 if(alias==null){feedback("Tên chỉ dài tối đa 32 ký tự.");return;}
                 prefs.edit().putString("alias."+id,alias).apply();publish();return;
+            case "monitorRead":case "audioSet":monitor(msg,intended);return;
+            case "setupInternet":case "monitorDesign":case "monitorDisplay":return;
             case "terminalRun":
                 if(uiVisible&&same(live)&&live.terminal&&TerminalService.valid(msg.optString("command")))transmit(msg);
                 else emit.accept(obj("kind","terminalResult","rid",msg.optString("rid"),"message","Kiểm tra lệnh và quyền Terminal trên PC.").toString());
@@ -666,7 +698,7 @@ final class Link {
                 if(offer!=null&&(offer!=invitation||!offer.valid(ip)||!uiVisible))return;
                 handshaking=s;selected=s.id;manual=false;confirmLocal=!pin.isEmpty();confirmedPC=false;pcApproved=false;needPairAck=false;
             }
-            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"terminal",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
+            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"monitor",true,"terminal",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
             boolean proven=false;
             s.tls.setSoTimeout(remote?12500:100000);
             while(!closed&&gen==generation){
@@ -702,7 +734,7 @@ final class Link {
                             "error".equals(kind)&&media.owns(msg.optString("rid"))){media.packet(s,msg);continue;}
                         if(kind.startsWith("media"))continue;
                         // Only native Android code may produce local device, navigation or release state.
-                        if("storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
+                        if("monitorVisibility".equals(kind)||"storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
                             "dataUsage".equals(kind)||"alertSettings".equals(kind)||"focusReply".equals(kind)||"focusJobs".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
                         if(kind.startsWith("cast")){castCommand(s,msg);continue;}
                         if("routeConfig".equals(kind)){
@@ -714,6 +746,12 @@ final class Link {
                                 }
                                 catch(Exception e){routeNote="Chưa lưu được cấu hình Internet.";}
                                 publish();
+                            }
+                            continue;
+                        }
+                        if("monitorSample".equals(kind)||"monitorError".equals(kind)){
+                            if(monitorForeground&&uiVisible&&s.monitorScope.equals(msg.optString("scope"))){
+                                msg.put("host",s.id);emit.accept(msg.toString());
                             }
                             continue;
                         }

@@ -81,7 +81,7 @@ final class DataBudget {
     private void publish(boolean force){
         if(closed)return;
         String view=Link.obj("kind","dataUsage","used",usage.used(),"limitMb",usage.limitMb(),"period",usage.period(),
-            "resetAt",nextMonth,"metered",restricted,"paused",restricted&&usage.paused(),"warning",usage.warning()).toString();
+            "resetAt",nextMonth,"networkRevision",revision,"metered",restricted,"paused",restricted&&usage.paused(),"warning",usage.warning()).toString();
         lastView=SystemClock.elapsedRealtime();
         if(force||!view.equals(previous)){previous=view;emit.accept(view);}
     }
@@ -105,6 +105,10 @@ final class DataBudget {
         if(dirty&&now-lastSave>10000)save();
     }
     synchronized void flush(){if(dirty)save();}
+    synchronized boolean monitorAllowed(long consent){
+        refresh();roll();
+        return !closed&&(!restricted||consent==revision&&!usage.paused()&&usage.fits(2048));
+    }
     synchronized boolean metered(){return restricted;}
     synchronized long networkRevision(){return revision;}
     synchronized boolean paused(){roll();return restricted&&usage.paused();}

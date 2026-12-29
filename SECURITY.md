@@ -4,6 +4,13 @@
 
 Việc công khai mã nguồn và gói cài không cấp quyền truy cập một PC. Mỗi máy tự tạo danh tính khi cài. Bản cài mới mặc định tắt Internet và quyền nguồn. Thiết bị đã được cho phép từ bản cũ cần kết nối nội bộ lại để đăng ký khóa Internet 1.4.
 
+## Theo dõi và điều khiển âm thanh
+
+- Chỉ điện thoại đã ghép và còn phiên xác thực mới có thể hỏi số liệu. Không mở cổng hoặc dịch vụ điều khiển mới. Tắt **Chia sẻ thông số máy** trên PC nếu không muốn gửi CPU, bộ nhớ, dung lượng ổ hệ thống, lưu lượng tổng, pin và thời gian chạy. Hạn mức Codex có công tắc riêng. Dữ liệu cảm biến không chứa danh sách tiến trình, đường dẫn, địa chỉ mạng hoặc tên của thiết bị âm thanh.
+- **Âm thanh PC** là một quyền độc lập, mặc định tắt, kể cả khi nâng cấp. Chỉ PC có thể cấp quyền mới. Điện thoại có thể tạm ngưng, bật lại quyền đã tạm ngưng hoặc xin PC duyệt. Không cấp quyền này cho điện thoại không được bảo vệ. Người điều khiển có thể bật mic mặc định và ảnh hưởng ứng dụng đang dùng mic. Nút xác nhận trên điện thoại giúp tránh chạm nhầm. Cơ chế phân quyền có hiệu lực ở PC là quyền **Âm thanh PC** của thiết bị.
+- Lệnh thay đổi âm thanh cần một lần đọc gần đây trong chính phiên đó. PC kiểm tra lại quyền, thiết bị đầu cuối và trạng thái, từ chối lệnh đã dùng, quá hạn hoặc không phù hợp. Khi thay đổi mic hoặc loa mặc định, kiểm tra lại trước khi gửi tiếp. Không mở luồng thu hay phát lại âm thanh. Lệnh không đi qua Terminal.
+- Giao diện chỉ được lưu qua cửa sổ Windows. Điện thoại nhận tên một trong năm kiểu và ba mã màu RGB. Không tải chủ đề, mã chương trình hoặc ảnh từ xa. Biểu đồ thu thập mẫu khi xem, lưu tạm trong RAM. Trên mạng tính phí cần cho phép cho từng lần xem và mạng đang dùng.
+
 ## Ghép lần đầu
 
 - Mở cửa sổ ghép trên PC trong mạng tin cậy. Mã 6 số và QR chỉ giúp tìm điện thoại. Không dùng chúng làm mật khẩu. QR không có khóa riêng, chỉ chấp nhận đúng định dạng ghép, IPv4 nội bộ cùng mạng và thời hạn ngắn. Camera chỉ dùng sau khi bấm bật, không yêu cầu mic. Ảnh và khung hình được đọc trong ứng dụng.

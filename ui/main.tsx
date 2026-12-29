@@ -68,7 +68,7 @@ function App(){
   else if(p.kind==='local')setPC(p as unknown as PC)
   else if(p.kind==='mobile'){
     const next=p as unknown as Phone
-    if(next.status!=='online')setControls(undefined)
+    if(next.status!=='online'){setControls(undefined);allowQuota(false);setQuota(undefined)}
     if(known.current&&next.selected!==known.current){
       selectReply('');sync(empty);select('');allowQuota(false);setQuota(undefined);setControls(undefined);toast(null)
       known.current='';setDetail(true);go('home')
@@ -97,7 +97,7 @@ function App(){
   <Chat state={state} desktopChat={!mobile||!!controls?.desktopChat} visible={page==='chats'&&online} project={project} choose={choose} phone={phone} detail={detail} setDetail={setDetail} online={online} manage={()=>go('projects')} connection={()=>{setDetail(true);go('home')}} settings={()=>{setDetail(true);go('settings')}} quota={mobile?<QuotaBar q={quota} enabled={shareQuota}/>:undefined} openReply={openReply}/>
  </ThreadJobCenter>
  return <div className={'app '+(mobile?'mobile':'desktop')+(light?' light':'')}>
-  {mobile&&phone?<Mobile controls={controls} phone={phone} state={state} page={page} go={go} light={light} theme={mode} inChat={detail} back={()=>setDetail(true)} alerts={alerts}>
+  {mobile&&phone?<Mobile quota={quota} shareQuota={shareQuota} controls={controls} phone={phone} state={state} page={page} go={go} light={light} theme={mode} inChat={detail} back={()=>setDetail(true)} alerts={alerts}>
     <CastConsent phone={phone}/>
     {chat}
    </Mobile>:pc?<Desktop pc={pc} state={state} page={page} go={go} usbBusy={usbBusy} light={light} theme={mode} choose={choose} openReply={openReply} quota={quota}>{chat}</Desktop>:

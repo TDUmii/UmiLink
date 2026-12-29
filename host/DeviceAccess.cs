@@ -4,13 +4,13 @@ namespace UmiLink;
 // remembers only grants suspended by their owner. A PC revocation clears both.
 internal static class DeviceAccess
 {
-    internal static readonly string[] Keys=["desktopChat","terminal","power","internet"];
+    internal static readonly string[] Keys=["desktopChat","terminal","power","internet","audio"];
     private static int Bit(string key)=>key switch{
-        "desktopChat"=>1,"terminal"=>2,"power"=>4,"internet"=>8,
+        "desktopChat"=>1,"terminal"=>2,"power"=>4,"internet"=>8,"audio"=>16,
         _=>throw new InvalidOperationException("Quyền không hợp lệ.")
     };
     internal static bool Active(Trust d,string key)=>key switch{
-        "desktopChat"=>d.DesktopChat,"terminal"=>d.Terminal,"power"=>d.Power,"internet"=>d.Internet,
+        "desktopChat"=>d.DesktopChat,"terminal"=>d.Terminal,"power"=>d.Power,"internet"=>d.Internet,"audio"=>d.Audio,
         _=>throw new InvalidOperationException("Quyền không hợp lệ.")
     };
     internal static bool Suspended(Trust d,string key)=>!Active(d,key)&&(d.Held&Bit(key))!=0;
@@ -23,6 +23,7 @@ internal static class DeviceAccess
         return key switch{
             "desktopChat"=>next with{DesktopChat=enabled},
             "terminal"=>next with{Terminal=enabled},
+            "audio"=>next with{Audio=enabled},
             "power"=>next with{Power=enabled,PowerKey=enabled||hold?d.PowerKey:""},
             _=>next with{Internet=enabled,Provisioned=enabled&&d.Internet&&d.Provisioned,
                 InternetKey=enabled?(InternetProof.ValidKey(d.InternetKey)?d.InternetKey:InternetProof.NewKey()):"",
@@ -91,6 +92,29 @@ internal sealed partial class LinkServer
         if(!enabled&&key is "internet" or "desktopChat")engine.RevokeScheduled(kid,key=="internet");
         SettingsChanged();
     }
+    // One local Windows click. Only the selected, currently attached phone may
+    // receive a key. Preserve custom hosts and privacy choices. Require the
+    // Windows UI to account for every other grant that would be reactivated.
+    internal void SetupInternet(string kid,string[] alsoOnline)
+    {
+        lock(guard){
+            if(!peers.TryGetValue(kid,out var wire)||!Allowed(wire)||wire.Via is not ("usb" or "wifi")||
+                !wire.SupportsBoundInternet||!wire.SupportsControls)
+                throw new InvalidOperationException("Mở Umi Link trên điện thoại và kết nối qua USB hoặc Wi-Fi trước.");
+            storage.Change(p=>{
+                var d=p.Paired.SingleOrDefault(t=>t.Kid==kid);
+                if(d==null||p.Paused||DeviceAccess.Suspended(d,"internet"))
+                    throw new InvalidOperationException("Bật lại quyền Internet đã tạm tắt trên điện thoại.");
+                var other=p.Paired.Where(t=>!p.Internet&&t.Kid!=kid&&t.Internet).Select(t=>t.Kid).Order(StringComparer.Ordinal);
+                if(!other.SequenceEqual(alsoOnline.Order(StringComparer.Ordinal)))
+                    throw new InvalidOperationException("Danh sách thiết bị đã thay đổi. Kiểm tra rồi thử lại.");
+                return p with {Internet=true,Paired=p.Paired.Select(t=>t.Kid==kid?DeviceAccess.Set(t,"internet",true):t).ToArray()};
+            });
+            CancelDeviceAccessLocked(kid);
+            wire.AccessRevision=Json.Id();
+        }
+        SettingsChanged();
+    }
     public void DevicePolicy(string kid,string option,bool value)
     {
         lock(guard)WriteDevicePolicyLocked(kid,option,value);
@@ -143,7 +167,7 @@ internal sealed partial class LinkServer
                     msg.Str("revision",75)!=w.AccessRevision||!DeviceAccess.Keys.Contains(key))
                     throw new InvalidOperationException("Phiên hoặc quyền đã thay đổi. Hãy mở lại bảng quyền.");
                 if(msg.TryGetProperty("kid",out _)||msg.TryGetProperty("ticket",out _)||
-                    key=="terminal"&&!w.SupportsTerminal||key=="internet"&&!w.SupportsBoundInternet)
+                    key=="audio"&&!w.SupportsMonitor||key=="terminal"&&!w.SupportsTerminal||key=="internet"&&!w.SupportsBoundInternet)
                     throw new InvalidOperationException("Quyền này không khả dụng trong phiên hiện tại.");
                 var now=Json.Now;
                 if(action=="cancel"){
