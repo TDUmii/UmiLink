@@ -28,30 +28,70 @@ internal static class DesktopSteering
         }
         return false;
     }
+    private static readonly Condition ButtonsAndGroups=new OrCondition(
+        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Group),
+        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button));
+    private static readonly Condition Editable=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit);
+    private static readonly Condition ButtonCondition=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button);
     private static AutomationElement[] Buttons(AutomationElement root)=>root.FindAll(TreeScope.Descendants,
-        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)).Cast<AutomationElement>().Where(Usable).ToArray();
-    internal static AutomationElement? Find(AutomationElement root,string title,string text)
+        ButtonCondition).Cast<AutomationElement>().Where(Usable).ToArray();
+    private static Condition Names(params string[] names)=>new OrCondition(names.Select(name=>
+        new PropertyCondition(AutomationElement.NameProperty,name)).ToArray());
+    private static readonly Condition Stops=new AndCondition(ButtonCondition,Names("Ngừng","Stop","Stop generating","Dừng"));
+    private static readonly Condition Actions=new AndCondition(ButtonCondition,Names("Chuyển hướng","Steer","Hành động với tin nhắn trong hàng đợi",
+        "Queued message actions","Actions for queued message"));
+    internal static bool SameRow(System.Windows.Rect preview,System.Windows.Rect action)
     {
-        var docs=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))
-            .Cast<AutomationElement>().Where(e=>!e.Current.IsOffscreen&&Plain(e.Current.Name)==Plain(title)).Take(2).ToArray();
-        if(docs.Length!=1||string.IsNullOrWhiteSpace(title))return null;
-        var doc=docs[0];var buttons=Buttons(doc);
-        var matches=buttons.Where(e=>Preview(e.Current.Name,text)).ToArray();
-        if(matches.Length<1||!buttons.Any(e=>Plain(e.Current.Name) is "Ngừng" or "Stop" or "Stop generating" or "Dừng"))return null;
-        var walk=TreeWalker.ControlViewWalker;
-        foreach(var anchor in matches){
-            var parent=walk.GetParent(anchor);
-            for(int i=0;i<5&&parent!=null&&parent.Current.ControlType!=ControlType.Document;i++,parent=walk.GetParent(parent)){
-                var actions=Buttons(parent);
-                if(actions.Length>10||actions.Any(e=>e.Current.Name.Contains("ProseMirror",StringComparison.Ordinal)))break;
-                if(parent.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit))!=null)break;
-                var direct=actions.Where(e=>IsSteer(e.Current.Name)).ToArray();
-                if(direct.Length==1)return direct[0];
-                var menu=actions.Where(e=>IsMenu(e.Current.Name)).ToArray();
-                if(menu.Length==1)return menu[0];
-            }
+        if(preview.IsEmpty||action.IsEmpty||preview.Width<=0||action.Width<=0||preview.Height<=0||action.Height<=0||
+           !double.IsFinite(preview.Top+preview.Bottom+action.Top+action.Bottom))return false;
+        double overlap=Math.Min(preview.Bottom,action.Bottom)-Math.Max(preview.Top,action.Top);
+        return overlap>=Math.Min(preview.Height,action.Height)*0.5 &&
+            Math.Abs((preview.Top+preview.Bottom)-(action.Top+action.Bottom))<=Math.Max(preview.Height,action.Height);
+    }
+    private static AutomationElement? Match(AutomationElement doc,AutomationElement anchor,AutomationElement action,string text)
+    {
+        if(!Usable(anchor)||!Usable(action)||!Preview(anchor.Current.Name,text))return null;
+        // In newer Desktop versions the preview is a named group. Its
+        // control-view parent also contains the editor. The raw action row
+        // still scopes one preview, one button and an optional actions menu.
+        var walk=TreeWalker.RawViewWalker;
+        var parent=walk.GetParent(action);
+        for(int i=0;i<5&&parent!=null&&parent.Current.ControlType!=ControlType.Document;i++,parent=walk.GetParent(parent)){
+            if(parent.FindFirst(TreeScope.Descendants,Editable)!=null)break;
+            var buttons=Buttons(parent);
+            if(buttons.Length>10)break;
+            if(buttons.Count(b=>IsSteer(b.Current.Name))>1||buttons.Count(b=>IsMenu(b.Current.Name))>1)break;
+            if(parent.FindAll(TreeScope.Descendants,ButtonsAndGroups).Cast<AutomationElement>()
+                .Any(e=>Automation.Compare(e,anchor)))return action;
+            if(anchor.Current.ControlType!=ControlType.Group||!SameRow(anchor.Current.BoundingRectangle,action.Current.BoundingRectangle))continue;
+            var textNodes=parent.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text))
+                .Cast<AutomationElement>().Where(Usable).ToArray();
+            if(buttons.Count(b=>IsMenu(b.Current.Name))!=1||textNodes.Count(t=>Plain(t.Current.Name)==Plain(text))!=1)continue;
+            if(Plain(doc.Current.Name)!=""&&Usable(anchor)&&Usable(action))return action;
         }
         return null;
+    }
+    internal static AutomationElement? Find(AutomationElement root,string title,string text,bool verifiedActiveTurn=false)
+    {
+        if(string.IsNullOrWhiteSpace(title)||string.IsNullOrWhiteSpace(text))return null;
+        var docs=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))
+            .Cast<AutomationElement>().Where(e=>!e.Current.IsOffscreen&&Plain(e.Current.Name)==Plain(title)).Take(2).ToArray();
+        if(docs.Length!=1)return null;
+        var doc=docs[0];
+        bool stop=doc.FindAll(TreeScope.Descendants,Stops).Cast<AutomationElement>().Any(Usable);
+        if(!stop&&!verifiedActiveTurn)return null;
+        var candidates=doc.FindAll(TreeScope.Descendants,Actions).Cast<AutomationElement>().Where(Usable).ToArray();
+        var direct=candidates.Where(e=>IsSteer(e.Current.Name)).ToArray();
+        var menus=candidates.Where(e=>IsMenu(e.Current.Name)).ToArray();
+        if(direct.Length>1||menus.Length>1||direct.Length+menus.Length==0)return null;
+        // Desktop may render the queue before the composer changes from
+        // Send to Stop. Only the complete active queue row is eligible then.
+        if(!stop&&(direct.Length!=1||menus.Length!=1))return null;
+        var action=direct.FirstOrDefault()??menus.Single();
+        var anchors=doc.FindAll(TreeScope.Descendants,ButtonsAndGroups).Cast<AutomationElement>()
+            .Where(e=>Preview(e.Current.Name,text)&&Usable(e)).Take(2).ToArray();
+        if(anchors.Length!=1||!Usable(doc)||Plain(doc.Current.Name)!=Plain(title))return null;
+        return Match(doc,anchors[0],action,text);
     }
     private static bool Invoke(AutomationElement control,Func<bool> allowed)
     {
@@ -63,9 +103,17 @@ internal static class DesktopSteering
     {
         using var window=CodexWindow.Find();
         if(window==null||!window.Valid||window.Minimized||!allowed())return false;
-        var root=AutomationElement.FromHandle(window.Hwnd);
-        var button=Find(root,title,text);
-        if(button==null||!window.Valid)return false;
+        AutomationElement root;
+        AutomationElement? button;
+        try{
+            root=AutomationElement.FromHandle(window.Hwnd);
+            button=Find(root,title,text,verifiedActiveTurn:true);
+        }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException){
+            // Desktop may replace the document during a route change. No
+            // action has been invoked yet, so it is safe to inspect it again.
+            return false;
+        }
+        if(button==null||!window.Valid||!allowed())return false;
         if(IsSteer(button.Current.Name))return Invoke(button,allowed);
         if(!IsMenu(button.Current.Name)||!Invoke(button,allowed))return false;
         for(int i=0;i<8;i++){

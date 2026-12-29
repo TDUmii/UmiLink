@@ -327,6 +327,12 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 }
                 if(!allowed()||!Projects().Contains(f))return;
                 var response=await rpc.Request("thread/turns/list",new {threadId=id,limit=8,sortDirection="desc",itemsView="full",cursor=source==""?null:source});
+                if(permitted()){
+                    try{ConfirmFromHistory(id,response);}
+                    catch(Exception e)when(e is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException){
+                        // The verifier can retry a failed local write independently of the reader.
+                    }
+                }
                 var page=History(response,source,anchor,new(f.Path,id,DesktopLibrary.Home));
                 if (permitted() && Projects().Contains(f))
                 {

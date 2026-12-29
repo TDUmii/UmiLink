@@ -86,6 +86,16 @@ public sealed class ManagementTests:IDisposable
         Assert.False(DesktopSteering.Preview("Preview queued message 1: hello world","hello"));
     }
     [Fact]
+    public void NativeQueuePreviewAndSteerActionMustShareAVisibleRow()
+    {
+        var anchor=new System.Windows.Rect(661,790,470,20);
+        Assert.True(DesktopSteering.SameRow(anchor,new System.Windows.Rect(1138,788,123,24)));
+        Assert.False(DesktopSteering.SameRow(anchor,new System.Windows.Rect(1138,826,123,24)));
+        Assert.False(DesktopSteering.SameRow(anchor,new System.Windows.Rect(1138,805,123,24)));
+        Assert.False(DesktopSteering.SameRow(anchor,System.Windows.Rect.Empty));
+        Assert.False(DesktopSteering.SameRow(new System.Windows.Rect(0,0,0,20),anchor));
+    }
+    [Fact]
     public void ReopeningAfterTheDeadlineNeverSendsMissedMessages()
     {
         long now=100000;
@@ -107,10 +117,12 @@ public sealed class ManagementTests:IDisposable
         now=task.Due;b.Finish(b.Claim(task,true)!,"queued");b=Open();
         var queued=Assert.Single(b.View(owner));Assert.Equal("",queued.Text);Assert.Equal("queued",queued.State);
         Assert.True(b.HasPending(thread));Assert.False(b.ForgetFinished(thread));
+        Assert.True(b.HasUnconfirmed(thread));Assert.False(b.HasUnconfirmed(Id()));
         now+=1500;Assert.True(b.CheckReceipt(queued,"accepted"));Assert.False(b.CheckReceipt(queued,"review"));
-        var saved=Assert.Single(Open().View(owner));Assert.Equal("accepted",saved.State);Assert.Equal(now,saved.Changed);
-        Assert.Equal(task.Due,saved.Sent);Assert.False(b.HasPending(thread));
-        Assert.Throws<InvalidOperationException>(()=>b.Store(owner,f,thread,"x",now+120000,Id(),false,saved.Id,saved.Revision));
+        Assert.Empty(b.View(owner));Assert.Empty(Open().View(CodexEngine.WindowsOwner));
+        var saved=Assert.Single(Open().Snapshot(owner).Confirmed);Assert.Equal("accepted",saved.State);Assert.Equal(now,saved.Changed);
+        Assert.Equal(task.Due,saved.Due);Assert.False(b.HasPending(thread));Assert.False(b.HasUnconfirmed(thread));
+        Assert.Throws<InvalidOperationException>(()=>b.Store(owner,f,thread,"x",now+120000,Id(),false,saved.Id,queued.Revision));
         for(int i=0;i<MessageSchedule.Limit;i++)b.Store(owner,f,thread,"next",now+120000,Id(),false);
         now+=150000;Assert.True(b.ExpireOverdue());Assert.Null(b.Due());Assert.False(b.ExpireOverdue());
     }

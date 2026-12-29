@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.7.1 · 29/12/2026
+
+- Tự xóa lịch ngay khi Codex xác nhận đã nhận tin hoặc đã bổ sung vào lượt đang chạy. Cập nhật số đếm và danh sách đang mở trên cả PC lẫn điện thoại. Nội dung trong cuộc trò chuyện vẫn nguyên vẹn.
+- Dọn các lịch đã gửi thành công từ phiên bản cũ khi mở Umi Link trên PC. Android cũng ẩn các lịch này khi kết nối với PC chưa nâng cấp.
+- Hiện xác nhận ngắn trong ứng dụng, kể cả khi điện thoại kết nối lại. Vẫn giữ những tin đang chờ, lỡ hẹn, bị chặn hoặc chưa rõ kết quả để người dùng xử lý.
+- Nhận diện nút chuyển hướng trong hàng đợi trên giao diện Codex Desktop mới. Đối chiếu mã tin với lịch sử của đúng cuộc trò chuyện để xác nhận sớm hơn.
+
 ## 1.7.0 · 29/12/2026
 
 - Nhấn giữ để ghim hoặc bỏ ghim hội thoại riêng cho từng PC. Có thể ghim chat trong chế độ cơ bản. Ghim trong Umi Link không sửa cấu hình của Codex Desktop.

@@ -104,8 +104,11 @@ public sealed class DeliveryTests : IDisposable
         Parallel.For(0,18,_=>{if(b.Claim(j,true) is {} claim)result.Add(claim);});
         var sending=Assert.Single(result);Assert.True(b.Sending(sending));Assert.Null(b.Due());
         Assert.Throws<InvalidOperationException>(()=>b.Cancel(owner,sending.Id,sending.Revision));
-        b.Finish(sending,"accepted");var receipt=Assert.Single(Open().View(owner));
-        Assert.Equal("accepted",receipt.State);Assert.Equal("",receipt.Text);Assert.Equal(now,receipt.Sent);Assert.Null(Open().Due());
+        b.Finish(sending,"accepted");
+        var saved=Open();Assert.Empty(saved.View(owner));Assert.Empty(saved.View(CodexEngine.WindowsOwner));
+        var receipt=Assert.Single(saved.Snapshot(owner).Confirmed);
+        Assert.Equal("accepted",receipt.State);Assert.Equal(now,receipt.Changed);Assert.Null(saved.Due());
+        Assert.Throws<InvalidOperationException>(()=>Add(saved,j.Id));
     }
     [Fact]
     public void CrashAfterClaimDoesNotResendAndReviewExpires()
@@ -158,6 +161,55 @@ public sealed class DeliveryTests : IDisposable
         Assert.Throws<InvalidOperationException>(()=>MessageSchedule.Validate(now,now+60000," \t"));
         Assert.Throws<InvalidOperationException>(()=>MessageSchedule.Validate(now,now+60000,new string('x',12001)));
         MessageSchedule.Validate(now,now+5000,"x");
+    }
+    [Theory]
+    [InlineData("steered")]
+    [InlineData("accepted")]
+    public void CompletedTimersLeaveNoJobOrChatReference(string state)
+    {
+        var b=Open();var j=Add(b,remote:true);var other=Id();
+        now=j.Due;b.Finish(b.Claim(j,true)!,state);b=Open();
+        Assert.Empty(b.View(owner));Assert.Empty(b.View(CodexEngine.WindowsOwner));
+        Assert.False(b.HasPending(thread));Assert.Empty(b.Snapshot(other).Confirmed);
+        var receipt=Assert.Single(b.Snapshot(owner).Confirmed);
+        Assert.Equal(j.Id,receipt.Id);Assert.Equal(state,receipt.State);Assert.Equal(j.Due,receipt.Due);
+        string persisted=Encoding.UTF8.GetString(Storage.Load(Path.Combine(area.FullName,"scheduled-messages.dat")));
+        Assert.DoesNotContain(thread,persisted);Assert.DoesNotContain(folder.Path,persisted);
+        Assert.DoesNotContain("\"text\"",persisted);Assert.DoesNotContain("\"project\"",persisted);
+        Assert.Throws<InvalidOperationException>(()=>b.Cancel(owner,j.Id,j.Revision));
+        b.Revoke(other);Assert.Single(b.Snapshot(owner).Confirmed);
+        b.Revoke(owner,true);Assert.Empty(Open().Snapshot(owner).Confirmed);
+    }
+    [Fact]
+    public void UpgradeClearsOnlySuccessfulJobsAndDoesNotGenerateRetroactiveAlerts()
+    {
+        var b=Open();var j=Add(b);
+        var states=new[]{"accepted","steered","queued","review","blocked","expired","waiting","sending"};
+        var old=states.Select(state=>j with{Id=Id(),State=state}).ToArray();
+        var path=Path.Combine(area.FullName,"scheduled-messages.dat");
+        Storage.Save(path,Json.Bytes(old));
+        b=Open();
+        Assert.Equal(new[]{"queued","review","blocked","expired","waiting","review"},b.View(owner).Select(x=>x.State));
+        Assert.Empty(b.Snapshot(owner).Confirmed);Assert.Empty(Open().Snapshot(owner).Confirmed);
+        Assert.DoesNotContain(Open().View(owner),x=>x.State is "accepted" or "steered");
+        using var json=JsonDocument.Parse(Storage.Load(path));
+        Assert.Equal(2,json.RootElement.Num("schema"));
+        Assert.Equal(6,json.RootElement.Values("jobs").Count());
+        Assert.DoesNotContain(json.RootElement.Values("jobs"),r=>r.Str("id")==old[0].Id||r.Str("id")==old[1].Id);
+    }
+    [Fact]
+    public void ContentFreeConfirmationsAreBoundedAndNeverTreatedAsPending()
+    {
+        var b=Open();var other=Id();
+        for(int i=0;i<30;i++){
+            var j=Add(b);now=j.Due;b.Finish(b.Claim(j,true)!,"steered");
+        }
+        var separate=b.Store(other,folder,thread,"test",now+8000,Id(),false);
+        now=separate.Due;b.Finish(b.Claim(separate,true)!,"accepted");b=Open();
+        Assert.Empty(b.View(CodexEngine.WindowsOwner));
+        Assert.Equal(24,b.Snapshot(owner).Confirmed.Length);Assert.Single(b.Snapshot(other).Confirmed);
+        Assert.Equal(25,b.Snapshot(CodexEngine.WindowsOwner).Confirmed.Length);
+        now+=8L*86400_000;b.Prune();Assert.Empty(Open().Snapshot(CodexEngine.WindowsOwner).Confirmed);
     }
     public void Dispose()
     {

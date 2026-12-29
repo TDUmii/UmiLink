@@ -1,4 +1,11 @@
-# Kiểm thử Umi Link 1.7.0
+# Kiểm thử Umi Link 1.7.1
+
+## Phiên bản 1.7.1
+
+- 208 kiểm thử .NET và 18 kiểm thử riêng về giao diện hẹn giờ, kết nối đều đạt. Kiểm tra cả tin nhận trực tiếp, tin bổ sung, biên nhận đến trễ, mở lại sau khi đã nhận, thu hồi quyền và nâng cấp từ danh sách cũ lẫn nhiều trạng thái khác nhau.
+- Xác nhận tin đã gửi biến mất khỏi danh sách đang mở và số đếm trong chat. Với PC chưa cập nhật, điện thoại cũng ẩn các tin thành công. Các lịch lỡ hẹn, đang chờ Codex và cần kiểm tra vẫn có mặt. Thiết bị không gửi yêu cầu hủy khi tự dọn lịch.
+- Trên Codex Desktop, đã đối chiếu mã gửi đầu và mã bổ sung trong cùng một lượt ở hội thoại riêng, mỗi mã xuất hiện một lần. Khi PC chưa hiển thị đúng hàng đợi, ứng dụng rút yêu cầu của mình nếu còn trong hàng đợi và báo trạng thái cho người dùng. Không tự tạo hội thoại thay thế.
+- Phiên bản này xác nhận tin đã xuất hiện trong hội thoại. Việc Codex thực hiện xong yêu cầu là một trạng thái riêng.
 
 ## Phiên bản 1.7.0
 

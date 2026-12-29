@@ -10,6 +10,11 @@ internal sealed class MessageSchedule
     internal sealed record Job(string Id,string Owner,string Project,string Path,string Thread,
         string Text,long Due,string Revision,bool Remote,string State="waiting",long Changed=0,long Sent=0);
 
+    // Successful jobs leave the schedule in the same encrypted write as
+    // their acknowledgement. A receipt cannot recreate or replay a job.
+    internal sealed record Receipt(string Id,string Owner,bool Remote,string State,long Due,long Changed);
+    private sealed record Ledger(int Schema,Job[] Jobs,Receipt[] Confirmed);
+    private Receipt[] confirmed=[];
     private readonly object gate=new();
     private readonly string file;
     private Job[] jobs;
@@ -18,25 +23,51 @@ internal sealed class MessageSchedule
     {
         file=System.IO.Path.Combine(directory,"scheduled-messages.dat");
         time=clock??(()=>Json.Now);
-        jobs=File.Exists(file)?JsonSerializer.Deserialize<Job[]>(Storage.Load(file),Json.Options)??throw new InvalidDataException():[];
-        // A process may have stopped between Codex accepting a message and our
-        // receipt being saved. Never retry such an entry automatically.
+        jobs=[];
+        if(File.Exists(file)){
+            var data=Storage.Load(file);
+            try{
+                using var json=JsonDocument.Parse(data);
+                if(json.RootElement.ValueKind==JsonValueKind.Array){
+                    // 1.6 and 1.7.0 kept successful jobs in the list. They
+                    // have already been acknowledged, so do not notify again.
+                    jobs=json.RootElement.Deserialize<Job[]>(Json.Options)??throw new InvalidDataException();
+                }else{
+                    var ledger=json.RootElement.Deserialize<Ledger>(Json.Options);
+                    if(ledger is not {Schema:2,Jobs:not null,Confirmed:not null})throw new InvalidDataException();
+                    jobs=ledger.Jobs;confirmed=ledger.Confirmed;
+                }
+                if(jobs.Any(j=>j==null)||confirmed.Any(r=>r==null||r.State is not ("accepted" or "steered")))throw new InvalidDataException();
+            }finally{Array.Clear(data);}
+        }
         var booted=time();
-        if(jobs.Any(j=>j.State=="sending"||j.State=="waiting"&&j.Due<=booted))
-            Commit(jobs.Select(j=>j.State=="sending"?Status(j,"review"):
+        // A crash after the send was claimed must never produce a second send.
+        if(jobs.Any(j=>Done(j)||j.State=="sending"||j.State=="waiting"&&j.Due<=booted))
+            Commit(jobs.Where(j=>!Done(j)).Select(j=>j.State=="sending"?Status(j,"review"):
                 j.State=="waiting"&&j.Due<=booted?Status(j,"expired"):j));
         Prune();
     }
+    private static bool Done(Job j)=>j.State is "accepted" or "steered";
     private Job Status(Job job,string state)=>job with {State=state,Changed=time(),Revision=Json.Id()};
-    private void Commit(IEnumerable<Job> next)
+    private void Commit(IEnumerable<Job> next,IEnumerable<Receipt>? receipts=null)
     {
         var rows=next.ToArray();
-        Storage.Save(file,Json.Bytes(rows));
-        jobs=rows;
+        var notices=receipts?.ToArray()??confirmed;
+        var data=Json.Bytes(new Ledger(2,rows,notices));
+        try{Storage.Save(file,data);}finally{Array.Clear(data);}
+        jobs=rows;confirmed=notices;
+    }
+    internal (Job[] Rows,Receipt[] Confirmed) Snapshot(string owner)
+    {
+        lock(gate)return (View(owner),confirmed.Where(r=>owner==CodexEngine.WindowsOwner||r.Owner==owner).ToArray());
     }
     internal Job[] View(string owner)
     {
         lock(gate)return jobs.Where(j=>owner==CodexEngine.WindowsOwner||j.Owner==owner).OrderBy(j=>j.Due).ToArray();
+    }
+    internal bool HasUnconfirmed(string thread)
+    {
+        lock(gate)return jobs.Any(j=>j.Thread==thread&&j.State is "queued" or "review");
     }
     internal bool HasPending(string thread)
     {
@@ -53,8 +84,8 @@ internal sealed class MessageSchedule
     {
         lock(gate){
             long cutoff=time()-7L*24*60*60_000;
-            if(jobs.Any(j=>j.State is not ("waiting" or "sending")&&j.Changed<cutoff))
-                Commit(jobs.Where(j=>j.State is "waiting" or "sending"||j.Changed>=cutoff));
+            if(confirmed.Any(r=>r.Changed<cutoff)||jobs.Any(j=>j.State is not ("waiting" or "sending")&&j.Changed<cutoff))
+                Commit(jobs.Where(j=>j.State is "waiting" or "sending"||j.Changed>=cutoff),confirmed.Where(r=>r.Changed>=cutoff));
         }
     }
     internal static void Validate(long now,long due,string text)
@@ -80,7 +111,8 @@ internal sealed class MessageSchedule
                     if(existing.Owner==owner&&existing.Project==folder.Id&&existing.Thread==thread&&existing.Due==due&&existing.Text==text)return existing;
                     throw Stale();
                 }
-                if(jobs.Count(j=>j.Owner==owner&&j.State is not ("accepted" or "steered"))>=Limit||jobs.Count(j=>j.State is not ("accepted" or "steered"))>=128)
+                if(confirmed.Any(r=>r.Id==requestId))throw Stale();
+                if(jobs.Count(j=>j.Owner==owner)>=Limit||jobs.Length>=128)
                     throw new InvalidOperationException("Danh sách hẹn gửi đã đầy. Hãy xóa bớt tin cũ.");
                 var entry=new Job(requestId,owner,folder.Id,folder.Path,thread,text,due,Json.Id(),remote,Changed:now);
                 Commit(jobs.Append(entry));return entry;
@@ -103,7 +135,8 @@ internal sealed class MessageSchedule
     {
         lock(gate){
             bool Match(Job j)=>j.Owner==owner&&(!remoteOnly||j.Remote);
-            if(jobs.Any(Match))Commit(jobs.Where(j=>!Match(j)));
+            bool Notice(Receipt r)=>r.Owner==owner&&(!remoteOnly||r.Remote);
+            if(jobs.Any(Match)||confirmed.Any(Notice))Commit(jobs.Where(j=>!Match(j)),confirmed.Where(r=>!Notice(r)));
         }
     }
     internal void Restrict(Func<Job,bool> allowed)
@@ -138,11 +171,11 @@ internal sealed class MessageSchedule
     }
     private void SaveResult(Job next)
     {
-        var updated=jobs.Select(j=>j.Id==next.Id?next:j).ToArray();
-        var keep=updated.Where(j=>j.State is "accepted" or "steered")
-            .GroupBy(j=>j.Owner).SelectMany(g=>g.OrderByDescending(j=>j.Changed).Take(24))
-            .OrderByDescending(j=>j.Changed).Take(128).Select(j=>j.Id).ToHashSet();
-        Commit(updated.Where(j=>j.State is not ("accepted" or "steered")||keep.Contains(j.Id)));
+        if(!Done(next)){Commit(jobs.Select(j=>j.Id==next.Id?next:j));return;}
+        var notice=new Receipt(next.Id,next.Owner,next.Remote,next.State,next.Due,next.Changed);
+        var keep=confirmed.Prepend(notice).GroupBy(r=>r.Owner).SelectMany(g=>g.Take(Limit))
+            .OrderByDescending(r=>r.Changed).Take(128);
+        Commit(jobs.Where(j=>j.Id!=next.Id),keep);
     }
     internal bool CheckReceipt(Job original,string state)
     {

@@ -121,3 +121,49 @@ test('Desktop permission is per device and toggles from PC only',async t=>{
  assert.deepEqual(await p.evaluate(()=>window.qa.tasks.filter(t=>t.op==='devicePolicy').at(-1)),{op:'devicePolicy',kid:'test',key:'desktopChat',value:true})
  assert.deepEqual(faults,[])
 })
+for(const state of ['accepted','steered'])test('Confirmed job disappears immediately including its badge and is acknowledged once · '+state,async t=>{
+ const p=await linked(t,320,620)
+ await body(p).fill('Chỉ để kiểm tra')
+ await button(p,'Hẹn gửi').tap()
+ await p.locator('.schedule-save').tap()
+ await p.getByRole('dialog').waitFor({state:'hidden'})
+ const job=await p.evaluate(()=>window.qa.jobs[0])
+ await p.locator('.schedule-trigger.has-time').waitFor()
+ await button(p,'Mở thanh bên').tap()
+ await button(p,'Tin nhắn đã hẹn').tap()
+ const list=p.getByRole('dialog',{name:'Tin nhắn đã hẹn'})
+ await list.locator('.schedule-row').waitFor()
+ await p.evaluate(()=>{
+  const q=window.qa;q.jobs[0].state='queued';q.jobs[0].preview=''
+  q.message({kind:'scheduleChanged'})
+ })
+ await list.getByText('PC đã nhận · Chờ Codex',{exact:true}).waitFor()
+ await p.evaluate(({job,state})=>{
+   const q=window.qa,send=window.UmiAndroid.send
+   q.jobs=[]
+   window.UmiAndroid.send=raw=>{
+     const cmd=JSON.parse(raw)
+     if(cmd.op==='schedule'&&cmd.action==='list'){
+       q.tasks.push(cmd)
+       return queueMicrotask(()=>q.message({kind:'scheduled',rows:[],rid:cmd.rid,confirmed:[{state,id:job.id,due:job.due,changed:Date.now()}]}))
+     }
+     send(raw)
+   }
+   q.message({kind:'scheduleChanged'})
+ },{job,state})
+ await list.getByText('Chưa có tin hẹn gửi').waitFor()
+ await list.locator('.schedule-receipt').filter({hasText:state==='accepted'?'Codex đã nhận':'Đã bổ sung vào lượt đang chạy'}).waitFor()
+ assert.equal(await list.locator('.schedule-row').count(),0)
+ assert.equal(await p.locator('.schedule-trigger.has-time').count(),0)
+ assert.equal(await p.evaluate(()=>localStorage.getItem('umi:last-scheduled:1:fixture')),job.id)
+ assert.equal(await p.evaluate(()=>JSON.stringify(localStorage).includes('Chỉ để kiểm tra')),false)
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(t=>t.op==='schedule'&&t.action==='cancel').length),0)
+ await p.evaluate(()=>{const q=window.qa;q.message({kind:'controls',desktopChat:false})})
+ await list.waitFor({state:'hidden'})
+ await p.evaluate(()=>window.qa.message({kind:'controls',desktopChat:true}))
+ await button(p,'Hẹn gửi').waitFor()
+ await button(p,'Mở thanh bên').tap()
+ await button(p,'Tin nhắn đã hẹn').tap()
+ await list.getByText('Chưa có tin hẹn gửi').waitFor()
+ assert.equal(await list.locator('.schedule-receipt').count(),0)
+})

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {AlarmClock,ArrowLeft,CalendarDays,Check,ChevronRight,Clock3,LoaderCircle,Monitor,PenLine,Send,Trash2} from 'lucide-react'
 import {Button,ErrorBox,IconButton,Sheet} from './Shared'
-import {clock,date,send,uid,usePackets} from './link'
+import {clock,date,send,senderForPc,uid,usePackets} from './link'
 
 type Entry={id:string;thread:string;project:string;title:string;preview:string;due:number;state:string;revision:string;changed?:number;sent?:number}
 type Target={thread:string;project:string;title:string}
@@ -14,41 +14,73 @@ export function momentLabel(at:number){
  return word+' · '+clock(at)
 }
 const status:Record<string,string>={sending:'Đang gửi',queued:'PC đã nhận · Chờ Codex',accepted:'Codex đã nhận',steered:'Đã bổ sung vào lượt đang chạy',review:'Chưa xác nhận được',expired:'Lỡ hẹn · Chưa gửi',blocked:'Không gửi được'}
-const delivered=(j:Entry)=>j.state==='accepted'||j.state==='steered'
-export const pendingSchedule=(j:Entry)=>!delivered(j)
-export function useSchedules(enabled:boolean){
+type Confirmation=Pick<Entry,'id'|'state'|'due'|'changed'>
+const delivered=(j:Confirmation)=>j.state==='accepted'||j.state==='steered'
+export function useSchedules(enabled:boolean,host:string,visible:boolean){
  const [jobs,set]=useState<Entry[]>([]),[lastError,fail]=useState('')
  const history=useRef<Map<string,string>|undefined>(undefined),[receipt,showReceipt]=useState('')
- const list=useRef(''),timer=useRef(0)
+ const list=useRef(''),timer=useRef(0),receiptTimer=useRef(0)
+ const sendToPc=senderForPc(host)
+ const seenKey='umi:last-scheduled:1:'+host
+ const lastSeen=useRef('')
+ const newest=useRef<Confirmation[]>([])
  function reload(){
   if(!enabled)return
   list.current=uid()
-  send('schedule',{action:'list',rid:list.current})
+  sendToPc('schedule',{action:'list',rid:list.current})
  }
- useEffect(()=>{if(enabled)reload();else{set([]);list.current='';fail('');history.current=undefined;showReceipt('')}
-  return()=>clearTimeout(timer.current)
- },[enabled])
+ function notify(message:string){
+   clearTimeout(receiptTimer.current)
+   showReceipt(message)
+   receiptTimer.current=window.setTimeout(()=>showReceipt(''),8500)
+ }
+ function showConfirmed(){
+   if(!enabled||!visible||document.hidden||!newest.current.length)return
+   const recent=newest.current
+   const first=recent[0]
+   let previous=lastSeen.current
+   if(!previous)try{previous=localStorage.getItem(seenKey)||''}catch{}
+   const found=recent.findIndex(r=>r.id===previous)
+   if(found===0)return
+   const count=found<0?recent.length:found
+   notify(count>1?'Codex đã nhận '+count+' tin hẹn':('Tin hẹn '+clock(first.due)+' · '+status[first.state]))
+   lastSeen.current=first.id
+   try{localStorage.setItem(seenKey,first.id)}catch{}
+ }
+ useEffect(()=>{
+   if(enabled)reload()
+   else{set([]);list.current='';fail('');history.current=undefined;newest.current=[];showReceipt('')}
+   return()=>{clearTimeout(timer.current);clearTimeout(receiptTimer.current)}
+ },[enabled,host])
+ useEffect(()=>{
+   if(!enabled||!visible)return
+   showConfirmed()
+   const resume=()=>{if(!document.hidden){showConfirmed();reload()}}
+   document.addEventListener('visibilitychange',resume)
+   return()=>document.removeEventListener('visibilitychange',resume)
+ },[enabled,host,visible])
  usePackets(p=>{
   if(!enabled)return
   if(p.kind==='scheduleChanged'){clearTimeout(timer.current);timer.current=window.setTimeout(reload,130)}
   if(p.kind==='scheduled'&&(p.rid===list.current||p.saved)){
-    const rows:Entry[]=p.rows||[]
+    const incoming:Entry[]=Array.isArray(p.rows)?p.rows:[]
     const old=history.current
-    if(old)for(const row of rows){
+    // Older PCs also include successful receipts in rows. Never render or
+    // count them as appointments, even before the Windows upgrade.
+    const rows=incoming.filter(row=>!delivered(row))
+    if(old)for(const row of incoming){
       if(old.has(row.id)&&old.get(row.id)!==row.state&&row.state!=='waiting'&&row.state!=='sending'){
-        showReceipt('Tin hẹn '+clock(row.due)+' · '+(status[row.state]||'Đã cập nhật'))
+        notify('Tin hẹn '+clock(row.due)+' · '+(status[row.state]||'Đã cập nhật'))
       }
     }
-    history.current=new Map(rows.map(j=>[j.id,j.state]))
+    history.current=new Map(incoming.map(j=>[j.id,j.state]))
+    newest.current=Array.isArray(p.confirmed)?p.confirmed.filter((r:Confirmation)=>r&&delivered(r)&&
+       typeof r.id==='string'&&/^[a-f\d-]{36}$/i.test(r.id)&&Number.isFinite(r.due)).slice(0,128):[]
+    showConfirmed()
     set(rows);fail('')
   }
   if(p.kind==='error'&&p.rid===list.current)fail(p.message)
  })
- useEffect(()=>{
-   if(!receipt)return
-   const hide=window.setTimeout(()=>showReceipt(''),8500)
-   return()=>window.clearTimeout(hide)
- },[receipt])
  return {jobs,reload,lastError,receipt}
 }
 interface Props{
@@ -57,7 +89,7 @@ interface Props{
 }
 export function ScheduleSheet({book,target,draft,image,all,close,saved,visit}:Props){
  const scoped=book.jobs.filter(j=>j.thread===target.thread&&j.project===target.project)
- const rows=[...(all?book.jobs:scoped)].sort((a,b)=>Number(delivered(a))-Number(delivered(b))||(delivered(a)?b.due-a.due:a.due-b.due))
+ const rows=[...(all?book.jobs:scoped)].sort((a,b)=>a.due-b.due)
  const [view,show]=useState<'list'|'compose'>(all||(!draft.trim()&&rows.length)?'list':'compose')
  const [editing,edit]=useState<Entry>(),[remove,confirm]=useState('')
  const [text,setText]=useState(draft),[error,fail]=useState(''),[busy,wait]=useState(false)
@@ -107,15 +139,16 @@ export function ScheduleSheet({book,target,draft,image,all,close,saved,visit}:Pr
  return <Sheet title={header} icon={<AlarmClock/>} close={close}>
   <div className="schedule">
    {view==='list'?<>
+    {book.receipt&&<div className="schedule-receipt" role="status">{book.receipt}</div>}
     {!rows.length&&!message&&<div className="schedule-empty"><CalendarDays/><b>Chưa có tin hẹn gửi</b><p>Mở một cuộc trò chuyện rồi chạm Hẹn gửi.</p></div>}
     {rows.map(j=><div className="schedule-row" key={j.id}>
-     <div className="across"><b className={delivered(j)?'color-mint':j.state==='waiting'||j.state==='queued'?'':'schedule-alert'}>{delivered(j)?<Check/>:<Clock3/>}{status[j.state]||momentLabel(j.due)}</b>
+     <div className="across"><b className={j.state==='waiting'||j.state==='queued'?'':'schedule-alert'}><Clock3/>{status[j.state]||momentLabel(j.due)}</b>
      {j.state!=='sending'&&<div className="flex">
       {['waiting','expired','blocked'].includes(j.state)&&<IconButton disabled={busy} label="Sửa lịch gửi" onClick={()=>submit('detail',j)}><PenLine/></IconButton>}
       <IconButton label="Xóa lịch gửi" disabled={busy} onClick={()=>confirm(remove===j.id?'':j.id)}><Trash2/></IconButton>
      </div>}</div>
      {all&&<button className="schedule-visit" onClick={()=>visit(j)}><span>{j.title}</span><ChevronRight/></button>}
-     {j.state!=='waiting'&&<small className="schedule-time">Hẹn {momentLabel(j.due)}{delivered(j)&&j.changed?' · Xác nhận '+clock(j.changed):j.sent?' · Chuyển lúc '+clock(j.sent):''}</small>}
+     {j.state!=='waiting'&&<small className="schedule-time">Hẹn {momentLabel(j.due)}{j.sent?' · Chuyển lúc '+clock(j.sent):''}</small>}
      {j.preview&&<p>{j.preview}</p>}
      {j.state==='expired'&&<small>PC không sẵn sàng đúng giờ. Chọn giờ mới để gửi.</small>}
      {j.state==='queued'&&<small>Chờ Codex ghi tin vào hội thoại. Xóa bản ghi này sẽ không hủy tin đã chuyển.</small>}

@@ -3,7 +3,7 @@ import Markdown from 'react-markdown'
 import {Library} from './Library'
 import {useThreadActions} from './ThreadActions'
 import {assemblePage,type LastPage} from './LiveReader'
-import {ScheduleSheet,useSchedules,momentLabel,pendingSchedule} from './Schedule'
+import {ScheduleSheet,useSchedules,momentLabel} from './Schedule'
 import {ReplyStrip} from './Replies'
 import {TurnControls,TurnSheet,useTurnOptions} from './TurnOptions'
 import {ActivitySheet,timeline} from './Activity'
@@ -104,8 +104,8 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const draftKey=(projectId:string,threadId='')=>'draft:'+(phone?.selected||'windows')+':'+projectId+':'+threadId
  const pending=state.pending.filter(a=>a.thread===current.id)
  const id=current.id
- const book=useSchedules(online&&desktopChat)
- const scheduled=book.jobs.filter(j=>j.thread===id&&j.project===project&&pendingSchedule(j))
+ const book=useSchedules(online&&desktopChat,phone?.selected||'windows',visible)
+ const scheduled=book.jobs.filter(j=>j.thread===id&&j.project===project)
  const desktopWorking=!!id&&!current.archived&&!!state.desktopActive?.includes(id)&&!running
  const liveTurn=!!running||desktopWorking
  const steering=useRef(new Map<string,Draft>())
@@ -554,7 +554,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  return <div className="chat-layout" hidden={!visible}>
    {mobile&&phone?<PhoneDrawer visible={visible} open={!detail} setOpen={open=>setDetail(!open)} phone={phone} body={talk}
      settings={settings} connection={connection} replies={()=>openReply()} create={()=>createIn()} pending={state.pending.length}
-     scheduled={book.jobs.filter(pendingSchedule).length} schedules={desktopChat?()=>modal('agenda'):undefined}>{library}</PhoneDrawer>:<>{library}{talk}</>}
+     scheduled={book.jobs.length} schedules={desktopChat?()=>modal('agenda'):undefined}>{library}</PhoneDrawer>:<>{library}{talk}</>}
    {actions.panel}{actions.notice}
    {(dialog==='schedule'||dialog==='agenda')&&desktopChat?<ScheduleSheet book={book} all={dialog==='agenda'} target={{thread:id,project,title:current.title}} draft={text} image={!!image}
     close={close} visit={job=>pickThread(list.find(t=>t.id===job.thread)||{...newThread,id:job.thread,own:false,title:job.title},job.project)}

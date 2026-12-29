@@ -39,10 +39,12 @@ internal sealed partial class CodexEngine
     private void ScheduleView(string actor,string rid,Action<object> send,string saved="")
     {
         var prefs=storage.Current;
-        var rows=Book.View(actor).Where(j=>MatchesProject(prefs,j))
+        var snapshot=Book.Snapshot(actor);
+        var rows=snapshot.Rows.Where(j=>MatchesProject(prefs,j))
             .Select(j=>new {j.Id,j.Project,j.Thread,j.Due,j.Revision,j.State,j.Changed,j.Sent,
                 title=threadTitles.GetValueOrDefault(j.Thread,"Hội thoại trên PC"),preview=Json.Limit(j.Text,120)});
-        send(new {kind="scheduled",rid,saved,now=Json.Now,rows=rows.ToArray()});
+        var confirmed=snapshot.Confirmed.Select(r=>new {r.Id,r.State,r.Due,r.Changed}).ToArray();
+        send(new {kind="scheduled",rid,saved,now=Json.Now,rows=rows.ToArray(),confirmed});
     }
     private async Task ScheduleCommand(JsonElement p,string actor,bool remote,string rid,Func<bool> allowed,Action<object> send)
     {
@@ -154,12 +156,26 @@ internal sealed partial class CodexEngine
             ScheduleChanged();
         }catch(Exception){/* On restart an unresolved claim goes to review. */}
     }
+    // A chat read can confirm a pending delivery before the background poll.
+    // Only a user item in that exact thread with the original client ID counts.
+    private void ConfirmFromHistory(string thread,JsonElement history)
+    {
+        if(schedule==null||!schedule.HasUnconfirmed(thread))return;
+        var changed=false;
+        foreach(var job in schedule.View(WindowsOwner)){
+            if(job.Thread!=thread||job.State is not ("queued" or "review")||
+               !MatchesProject(storage.Current,job)||!Authorized(job.Owner,job.Remote))continue;
+            if(ReceiptTurn(history,job.Id)!="")changed|=schedule.CheckReceipt(job,"accepted");
+        }
+        if(changed)ScheduleChanged();
+    }
     private async Task VerifySchedules()
     {
         if(schedule==null)return;
         var stop=stopQuestions.Token;
         var last=new Dictionary<string,long>();
         while(!stop.IsCancellationRequested){
+            var delay=1500;
             try{
                 if(status=="ready"&&!storage.Current.Paused){
                     var open=Book.View(WindowsOwner).Where(j=>j.State=="queued"||j.State=="review"&&Json.Now-j.Changed<3600000).ToArray();
@@ -167,7 +183,10 @@ internal sealed partial class CodexEngine
                     foreach(var job in open){
                         if(stop.IsCancellationRequested)return;
                         if(!MatchesProject(storage.Current,job)||!Authorized(job.Owner,job.Remote))continue;
-                        if(Json.Now-last.GetValueOrDefault(job.Id)<(Json.Now-job.Changed<120000?4000:60000))continue;
+                        var age=Json.Now-job.Changed;
+                        var fresh=age<20_000&&job.State=="queued";
+                        if(fresh)delay=450;
+                        if(Json.Now-last.GetValueOrDefault(job.Id)<(fresh?800:age<120_000?4000:60000))continue;
                         last[job.Id]=Json.Now;
                         var queue=await rpc.Request("thread/queue/list",new{threadId=job.Thread,limit=100},8);
                         if(queue.Values("data").Any(q=>q.Str("clientUserMessageId")==job.Id))continue;
@@ -177,7 +196,7 @@ internal sealed partial class CodexEngine
                     }
                 }
             }catch(Exception){}
-            try{await Task.Delay(1500,stop);}catch(OperationCanceledException){return;}
+            try{await Task.Delay(delay,stop);}catch(OperationCanceledException){return;}
         }
     }
     internal static bool DesktopTarget(JsonElement thread,string id,Folder f,string home)

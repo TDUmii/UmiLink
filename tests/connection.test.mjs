@@ -138,7 +138,7 @@ test('PowerShell approval requires reading the full exact command, and a dismiss
  await yes.waitFor({state:'hidden'})
  assert.equal((await tasks(p,'terminalDecision')).length,2)
 })
-test('Timed receipts distinguish missed, already steered and awaiting Codex after reconnect',async t=>{
+test('Phone hides completed timers from legacy Windows, preserving missed, unconfirmed and queued jobs',async t=>{
  const p=await view(t,360,710)
  await packet(p,{kind:'controls',desktopChat:true})
  await button(p,'Mở thanh bên').tap()
@@ -148,8 +148,9 @@ test('Timed receipts distinguish missed, already steered and awaiting Codex afte
  const rows=['expired','steered','queued','review','accepted'].map((state,i)=>({state,id:'receipt-'+i,project:'paper',thread:'thread-1',title:'Chat '+i,due:now-90000,changed:now,revision:'r'+i}))
  await packet(p,{kind:'scheduled',rows,rid:cmd.rid})
  const list=p.getByRole('dialog',{name:'Tin nhắn đã hẹn'})
- for(const s of ['Lỡ hẹn · Chưa gửi','Đã bổ sung vào lượt đang chạy','PC đã nhận · Chờ Codex','Chưa xác nhận được','Codex đã nhận'])await list.getByText(s,{exact:true}).waitFor()
- assert.equal(await list.getByText(/Xác nhận \d\d:\d\d/).count(),2)
+ for(const s of ['Lỡ hẹn · Chưa gửi','PC đã nhận · Chờ Codex','Chưa xác nhận được'])await list.getByText(s,{exact:true}).waitFor()
+ assert.equal(await list.locator('.schedule-row').count(),3)
+ assert.equal(await list.getByText(/Codex đã nhận|Đã bổ sung vào lượt đang chạy|Chat 1|Chat 4/).count(),0)
  assert.equal((await tasks(p,'schedule')).some(x=>x.action!=='list'),false)
 })
 

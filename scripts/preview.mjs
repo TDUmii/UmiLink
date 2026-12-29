@@ -199,10 +199,10 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.7.0',latest:'1.7.0'}),mobile)
+  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.7.1',latest:'1.7.1'}),mobile)
   await snap(mobile?'android-updates':'windows-updates')
   if(!mobile){
-    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.6.0',latest:'1.7.0',size:83000000}))
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.7.0',latest:'1.7.1',size:83000000}))
     await snap('windows-available')
   }
   if(faults.length)throw Error(faults.join('\n'))
