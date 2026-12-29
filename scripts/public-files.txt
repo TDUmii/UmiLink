@@ -13,6 +13,7 @@ android/res/values/icon.xml
 android/res/values/strings.xml
 android/res/values/styles.xml
 android/res/xml/input_service.xml
+android/src/vn/umi/codexlink/AppStorage.java
 android/src/vn/umi/codexlink/AppUpdates.java
 android/src/vn/umi/codexlink/CastService.java
 android/src/vn/umi/codexlink/ConnectedService.java
@@ -27,6 +28,7 @@ android/src/vn/umi/codexlink/ReleaseManifest.java
 android/src/vn/umi/codexlink/RemoteRoutes.java
 android/src/vn/umi/codexlink/RemoteSocket.java
 android/src/vn/umi/codexlink/ReplyAlerts.java
+android/src/vn/umi/codexlink/StorageMaintenance.java
 android/src/vn/umi/codexlink/TouchService.java
 art/mark.svg
 art/qr-license.txt
@@ -47,6 +49,7 @@ docs/preview/android-reply.png
 docs/preview/android-request.png
 docs/preview/android-security.png
 docs/preview/android-terminal.png
+docs/preview/android-storage.png
 docs/preview/android-updates.png
 docs/preview/android.png
 docs/preview/windows-android.png
@@ -111,9 +114,11 @@ tests/reconnect.test.mjs
 tests/remote.test.mjs
 tests/RemotePowerTests.cs
 tests/replies.test.mjs
+tests/storage.test.mjs
 tests/surfaces.mjs
 tests/ui.test.mjs
 tests/UmiLink.Tests.csproj
+tests/StorageMaintenanceTest.java
 tests/UpdateSecurityTests.cs
 THIRD-PARTY.md
 tsconfig.json
@@ -126,6 +131,7 @@ ui/computer.css
 ui/Computer.tsx
 ui/Desktop.tsx
 ui/DeviceAccess.tsx
+ui/drafts.ts
 ui/index.html
 ui/Library.tsx
 ui/link.ts
@@ -141,6 +147,7 @@ ui/Quota.tsx
 ui/replies.css
 ui/Replies.tsx
 ui/Shared.tsx
+ui/StoragePanel.tsx
 ui/style.css
 ui/TurnOptions.tsx
 ui/Updates.tsx

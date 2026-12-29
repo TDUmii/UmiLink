@@ -1,4 +1,13 @@
-# Kiểm thử Umi Link 1.4.1
+# Kiểm thử Umi Link 1.4.2
+
+## Dung lượng trên Android và Windows
+
+- Trên một điện thoại Xiaomi, gói thử độc lập đã tạo 25 MiB tệp tạm, một bản cập nhật đang tải và tùy chọn mẫu. Sau lần dọn tự động, giảm 26.214.400 byte và giữ nguyên tệp đang tải cùng tùy chọn. Dọn thủ công cũng loại bỏ đúng tệp tạm. Bộ thử không cần quyền quản lý tệp hay root.
+- Trong Tải xuống, gói thử tạo năm tệp mẫu qua MediaStore. Chính sách giữ bản hiện tại, bản mới hơn và tệp khác tên. Bản cũ và bản trùng đã được dọn đúng lúc. Sau thử nghiệm không còn tệp mẫu và đã gỡ gói thử.
+- Kiểm thử Java dùng thư mục tạm để đối chiếu ngay tại mốc 24 MiB và vượt một byte. Kiểm tra thêm đường dẫn liên kết, tệp dở, tệp đang tải, quyền sở hữu, tên tệp, loại tệp và phiên bản. Trình duyệt kiểm tra màn hình dọn bộ nhớ, số đo bằng 0, thiếu số tổng, lỗi đọc và bản nháp giữa các cuộc trò chuyện.
+- Windows chỉ thu hồi sớm gói tạm có danh mục ký hợp lệ, phiên bản đã cài hoặc cũ hơn và ZIP không còn bị bộ cài giữ. Kiểm tra trạng thái đang cài, sai chữ ký và tệp siêu dữ liệu quá lớn.
+
+## Kiểm thử nền của bản 1.4.1
 
 Các kết quả dưới đây dùng dữ liệu mẫu hoặc đã bỏ thông tin nhận dạng. Không kèm địa chỉ máy thật, mã ghép, tên miền phiên, thông tin tài khoản hay ảnh chụp hội thoại cá nhân.
 

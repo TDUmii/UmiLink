@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService control=Executors.newSingleThreadExecutor();
     private volatile boolean ready,dead;
+    private AppStorage storage;
     private String projecting="",castQuality="";
     private final Runnable pause=this::pauseIfHidden;
     boolean bridgeReady(){return ready&&!dead;}
@@ -138,6 +139,7 @@ public final class MainActivity extends Activity {
             }
         });
         deviceTools=new DeviceTools(this,frame,view);
+        storage=new AppStorage(this,view);
         updates=new AppUpdates(this);
         alerts=new ReplyAlerts(this);
         powerAuth=new PowerAuth(this);
@@ -158,6 +160,11 @@ public final class MainActivity extends Activity {
                     JSONObject p=new JSONObject(json);String op=p.optString("op");
                     if("ready".equals(op)){ready=true;link.ready();ui.post(()->{alerts.ready();deviceTools.state();});return;}
                     if(deviceTools.locked())return;
+                    if("storage".equals(op)){
+                        String task=p.optString("action");
+                        if("status".equals(task)||"clean".equals(task))ui.post(()->storage.request(task));
+                        return;
+                    }
                     if("update".equals(op)){
                         ui.post(()->{if(isInteractive())updates.request(p.optString("action"),p.optBoolean("value"));});return;
                     }
@@ -214,6 +221,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onResume(){
         super.onResume();visible=true;ui.removeCallbacks(pause);if(view!=null)view.onResume();
+        if(storage!=null)storage.resume();
         if(link!=null)link.foreground(true);
         lockChanged();
         if(deviceTools!=null)deviceTools.resumed();
@@ -225,6 +233,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onDestroy(){
         dead=true;ui.removeCallbacksAndMessages(null);control.shutdownNow();photos.shutdownNow();
+        if(storage!=null)storage.close();
         if(updates!=null)updates.close();
         if(deviceTools!=null)deviceTools.destroy();
         if(powerAuth!=null)powerAuth.cancel();

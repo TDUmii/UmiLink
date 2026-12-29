@@ -25,7 +25,7 @@ final class AppUpdates {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy=new AtomicBoolean();
     private final PackageInfo installed;
-    private final File cache;
+    private volatile File cache;
     private volatile HttpsURLConnection connection;
     private volatile boolean stopped;
     private volatile String phase="idle",error="",filename="";
@@ -37,7 +37,12 @@ final class AppUpdates {
         owner=activity;prefs=owner.getSharedPreferences("link-v1",Context.MODE_PRIVATE);
         try{installed=owner.getPackageManager().getPackageInfo(owner.getPackageName(),flags());}
         catch(PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
-        cache=new File(owner.getCacheDir(),"verified-release.apk");
+        if(Build.VERSION.SDK_INT>=29&&prefs.getLong("download-cleanup",0)<versionCode(installed)){
+            worker.execute(()->{
+                if(pruneDownloads(owner,-1,versionCode(installed)))
+                    prefs.edit().putLong("download-cleanup",versionCode(installed)).apply();
+            });
+        }
     }
     private boolean automatic(){return prefs.getBoolean("auto-update-check",false);}
     private void publish(){
@@ -48,7 +53,11 @@ final class AppUpdates {
             "checkedAt",checked,"file",filename).toString());
     }
     private void state(String name,String text,int step){phase=name;error=text;progress=step;publish();}
-    private void fail(String message){cache.delete();state("error",message,0);}
+    private void discard(){
+        File file=cache;cache=null;
+        StorageMaintenance.discard(file);
+    }
+    private void fail(String message){discard();state("error",message,0);}
     private void open(Intent intent){
         try{owner.startActivity(intent);}
         catch(RuntimeException e){owner.emit(Link.obj("kind","toast","message","Hãy mở thư mục Tải xuống bằng ứng dụng Tệp.").toString());}
@@ -82,7 +91,7 @@ final class AppUpdates {
     }
     private static long versionCode(PackageInfo pkg){return Build.VERSION.SDK_INT>=28?pkg.getLongVersionCode():pkg.versionCode;}
     private void check()throws Exception{
-        cache.delete();available=null;filename="";state("checking","",0);
+        discard();available=null;filename="";state("checking","",0);
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         fetch(ReleaseManifest.LATEST,data,ReleaseManifest.LIMIT,false);
         ReleaseManifest update=ReleaseManifest.verify(data.toByteArray(),publicKey());
@@ -112,6 +121,7 @@ final class AppUpdates {
             current==null||current.length==0||!Arrays.equals(current,signatures(apk)))throw new GeneralSecurityException();
     }
     private void download(ReleaseManifest update)throws Exception{
+        cache=StorageMaintenance.reserve(owner.getCacheDir());
         state("downloading","",0);
         try(FileOutputStream output=new FileOutputStream(cache)){fetch(update.download(),output,update.size,true);output.getFD().sync();}
         state("verifying","",100);verifyFile(update);
@@ -132,6 +142,7 @@ final class AppUpdates {
                 values.clear();values.put(MediaStore.Downloads.IS_PENDING,0);
                 if(resolver.update(uri,values,null,null)!=1)throw new IOException();
                 complete=true;
+                pruneDownloads(owner,ContentUris.parseId(uri),update.code);
                 try(android.database.Cursor c=resolver.query(uri,new String[]{MediaStore.Downloads.DISPLAY_NAME},null,null,null)){
                     if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)filename=c.getString(0);
                 }catch(RuntimeException ignored){}
@@ -154,7 +165,7 @@ final class AppUpdates {
         if(stopped||!"saving".equals(phase))return true;
         Uri uri=data==null?null:data.getData();
         if(result!=Activity.RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
-            cache.delete();busy.set(false);state("available","",0);return true;
+            discard();busy.set(false);state("available","",0);return true;
         }
         worker.execute(()->{
             try{verifyFile(available);save(uri);state("saved","",100);}
@@ -169,7 +180,34 @@ final class AppUpdates {
             byte[] data=new byte[65536];int n;
             while((n=in.read(data))!=-1){if(stopped)throw new InterruptedIOException();out.write(data,0,n);}
             out.flush();
-        }finally{cache.delete();}
+        }finally{discard();}
+    }
+    // Only the updater's completed, versioned APKs in the standard Downloads
+    // folder qualify. Never request broad storage access or remove browser files.
+    static boolean pruneDownloads(Context owner,long keep,long version){
+        if(Build.VERSION.SDK_INT<29||Thread.currentThread().isInterrupted())return false;
+        ContentResolver resolver=owner.getContentResolver();
+        String app=owner.getPackageName(),folder=Environment.DIRECTORY_DOWNLOADS+"/";
+        String[] columns={MediaStore.Downloads._ID,MediaStore.Downloads.DISPLAY_NAME,
+            MediaStore.Downloads.OWNER_PACKAGE_NAME,MediaStore.Downloads.RELATIVE_PATH,
+            MediaStore.Downloads.MIME_TYPE,MediaStore.Downloads.IS_PENDING};
+        String filter=columns[2]+" = ? AND "+columns[3]+" = ? AND "+columns[4]+" = ? AND "+columns[5]+" = 0 AND "+columns[1];
+        Uri downloads=MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        boolean complete=true;
+        try(android.database.Cursor c=resolver.query(downloads,columns,filter+" LIKE ?",new String[]{app,folder,APK,"UmiLink-%.apk"},null)){
+            if(c==null)return false;
+            while(c.moveToNext()){
+                if(Thread.currentThread().isInterrupted())return false;
+                long id=c.getLong(0);String name=c.getString(1);
+                if(!StorageMaintenance.obsolete(app,c.getString(2),c.getString(3),c.getString(4),name,c.getInt(5),id,keep,version))continue;
+                try{
+                    // Recheck ownership and the exact name at deletion time too.
+                    if(resolver.delete(ContentUris.withAppendedId(downloads,id),filter+" = ?",new String[]{app,folder,APK,name})!=1)
+                        complete=false;
+                }catch(RuntimeException ignored){complete=false;}
+            }
+            return complete;
+        }catch(RuntimeException ignored){return false;}
     }
     private void fetch(String address,OutputStream output,int limit,boolean file)throws Exception{
         URL url=new URL(address);
@@ -207,6 +245,7 @@ final class AppUpdates {
     }
     void close(){
         stopped=true;worker.shutdownNow();
+        if("saving".equals(phase))discard();
         HttpsURLConnection conn=connection;
         if(conn!=null)new Thread(conn::disconnect,"update-close").start();
     }

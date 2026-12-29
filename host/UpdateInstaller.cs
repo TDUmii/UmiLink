@@ -41,14 +41,45 @@ internal static class UpdateInstaller
             Directory.Delete(dir,false);
         }catch(IOException){}catch(UnauthorizedAccessException){}
     }
-    internal static void Prune()
+    internal static bool AlreadyInstalled(string dir,byte[] key,int current)
+    {
+        // A running installer holds a read handle on the ZIP. Only retire a
+        // signed release at or below the version that actually restarted.
+        try{
+            var metadata=Path.Combine(dir,"release.json");
+            var package=Path.Combine(dir,"package.zip");
+            CheckNormal(metadata);CheckNormal(package);
+            using var file=File.Open(metadata,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(file.Length is <1 or >ReleaseManifest.Limit)return false;
+            var envelope=new byte[(int)file.Length];file.ReadExactly(envelope);
+            var release=ReleaseManifest.Verify(envelope,key);
+            if(release.Code>current)return false;
+            using var unused=File.Open(package,FileMode.Open,FileAccess.Read,FileShare.None);
+            return true;
+        }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException or
+            CryptographicException or System.Text.Json.JsonException or KeyNotFoundException or FormatException or InvalidOperationException or ArgumentException){
+            return false;
+        }
+    }
+    internal static async Task Prune()
     {
         try{
             if(!Directory.Exists(Root))return;
             CheckNormal(Root);
-            foreach(var dir in Directory.EnumerateDirectories(Root))
-                if(IsStage(dir)&&Directory.GetLastWriteTimeUtc(dir)<DateTime.UtcNow.AddDays(-2))CleanDownload(dir);
-        }catch(IOException){}catch(UnauthorizedAccessException){}
+            // The previous helper exits just after the replacement app starts.
+            // Give it time to close any handles without blocking the dashboard.
+            var candidates=Directory.GetDirectories(Root).Where(IsStage).ToArray();
+            if(candidates.Length==0)return;
+            await Task.Delay(2500).ConfigureAwait(false);
+            var key=ReleaseManifest.PublicKey();
+            foreach(var dir in candidates){
+                try{
+                    CheckNormal(dir);
+                    if(AlreadyInstalled(dir,key,ReleaseManifest.CurrentCode)||Directory.GetLastWriteTimeUtc(dir)<DateTime.UtcNow.AddDays(-2))
+                        CleanDownload(dir);
+                }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException){}
+            }
+        }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException){}
     }
     public static async Task Prepare(string staging,Func<bool> busy,CancellationToken stop)
     {

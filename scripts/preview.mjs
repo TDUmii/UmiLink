@@ -131,6 +131,10 @@ try{
    await p.getByText('Quyền và kết nối nền',{exact:true}).click()
    await snap('android-security')
    await click('Đóng')
+   await click('Bộ nhớ tạm')
+   await p.evaluate(()=>window.qa.message({kind:'storage',limit:24*1024*1024,bytes:2621440,total:17*1024*1024}))
+   await snap('android-storage')
+   await click('Đóng')
    await p.getByText('Cập nhật ứng dụng',{exact:true}).click()
   }else{
    await click('Ghép thiết bị')
@@ -141,7 +145,7 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.4.1',latest:'1.4.1'}))
+  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.4.2',latest:'1.4.2'}))
   await snap(mobile?'android-updates':'windows-updates')
   if(faults.length)throw Error(faults.join('\n'))
   await p.close()

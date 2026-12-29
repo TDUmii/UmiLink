@@ -26,6 +26,17 @@ Mã tải trên PC chỉ chứa liên kết công khai đến bản Android mớ
 
 Các máy Samsung, Xiaomi và Android thông thường đều có thể chat, mở lịch sử đã chia sẻ, gửi câu trả lời và chọn chế độ Codex mà không cần root, Trợ năng hay gỡ lỗi USB. Việc cài APK ngoài cửa hàng tuân theo chính sách của Android và nhà sản xuất. Umi Link không yêu cầu quyền tự cài ứng dụng khác.
 
+### Bộ nhớ Android
+
+Vào **Cài đặt → Bộ nhớ tạm** để đo dung lượng. Chọn **Dọn bộ nhớ tạm** nếu muốn dọn ngay. Dọn xong, ứng dụng đo lại và cho biết đã giải phóng bao nhiêu. Việc dọn không làm mất ghép nối, khóa, cài đặt, bản nháp đang mở hay ảnh gốc.
+
+- **Tệp tạm trên điện thoại** là phần Umi Link có thể tự quản lý. Ứng dụng kiểm tra khi mở, khi trở lại sau thời gian dài và mỗi 6 giờ trong phiên. Khi vượt 24 MB, ứng dụng yêu cầu WebView dọn cache và xóa tệp tạm có thể tạo lại. Tệp cập nhật đang tải được giữ riêng. Tệp tải dở của phiên cũ được dọn cả khi chưa đến ngưỡng.
+- **Tổng dung lượng ứng dụng** do Android báo, gồm mã ứng dụng, dữ liệu và bộ nhớ đệm. Mốc 24 MB chỉ dùng để dọn tệp tạm. Phần do hệ điều hành quản lý có thể được tạo lại. Nếu máy không cung cấp số tổng, bạn vẫn xem và dọn được tệp tạm.
+- **Hội thoại** được đọc từ PC khi cần. Trên Android, bản nháp văn bản chỉ ở trong RAM. Có thể giữ 32 bản nháp ngoài ô đang soạn. Khi hết chỗ, ứng dụng nhắc bạn xử lý bản nháp trước khi chuyển sang cuộc trò chuyện trống. Hãy gửi hoặc sao chép nội dung quan trọng trước khi thoát hẳn ứng dụng hoặc cài bản mới.
+- **Tệp APK** do Umi Link lưu vào Tải xuống trên Android 10 trở lên được kiểm tra theo ứng dụng tạo, thư mục, loại tệp và phiên bản. Bản cũ được dọn sau khi cài phiên bản mới hoặc lưu thành công APK mới. Bản trùng của cùng phiên bản chỉ được dọn khi đã lưu bản thay thế. Tệp tải bằng trình duyệt, tệp đổi tên tùy ý và tệp tự chọn nơi lưu trên Android 8–9 do bạn quản lý.
+
+![Bộ nhớ tạm với số liệu minh họa](preview/android-storage.png)
+
 ### Quyền và kết nối nền
 
 Mở **Cài đặt → Quyền và kết nối nền**. Các tính năng bổ sung có thể bật riêng.

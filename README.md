@@ -30,6 +30,7 @@
 
 - **Chỉ cần chat** — Cài APK, ghép qua Wi-Fi và dùng Codex. Không cần root, gỡ lỗi USB, Trợ năng, camera điện thoại, thông báo hay quyền đọc toàn bộ tệp. [Android](https://support.google.com/android/answer/9457058?hl=vi) vẫn yêu cầu xác nhận khi cài APK ngoài cửa hàng. Nếu thiết bị áp dụng [Tự động chặn của Samsung](https://www.samsung.com/vn/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/), chính sách đó có thể chặn cài APK.
 - **Muốn giữ kết nối** — Mở **Cài đặt → Quyền và kết nối nền**. Mục này cho biết tình trạng pin, thông báo và khóa ứng dụng, có lối vào phần tự khởi chạy trên các máy Xiaomi tương thích. Kiểm tra root chỉ chạy sau khi bạn bấm và xác nhận trên điện thoại.
+- **Quản lý dung lượng** — Chọn [Cài đặt → Bộ nhớ tạm](docs/HUONG-DAN.md#bộ-nhớ-android). Umi Link kiểm tra khi mở và mỗi 6 giờ trong phiên. Tệp tạm vượt 24 MB sẽ được dọn. Lịch sử chat nằm trên PC. Android 10 trở lên còn dọn được các APK cũ do bộ cập nhật của ứng dụng tạo.
 - **Muốn xem điện thoại trên PC** — Chọn **Điện thoại → Umi Link** và xác nhận trên Android mỗi lần chiếu. Để điều khiển, bật thêm Trợ năng và cho phép chạm trong phiên. Có thể dùng scrcpy nếu đã cấp quyền ADB.
 
 | Tìm PC | Mã ghép trên Android | Quản lý quyền |

@@ -576,7 +576,7 @@ final class Link {
                         commitIfReady();publish();
                     }else if(s==live){
                         // Only native Android code may produce local device, navigation or release state.
-                        if("appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
+                        if("storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
                             "alertSettings".equals(kind)||"focusReply".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
                         if(kind.startsWith("cast")){castCommand(s,msg);continue;}
                         if("routeConfig".equals(kind)){

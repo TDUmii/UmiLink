@@ -1,7 +1,9 @@
 import {useState,type ReactNode} from 'react'
-import {ArrowRight,Check,ChevronRight,ChevronLeft,CircleHelp,Info,Link2,LoaderCircle,MessagesSquare,Monitor,MonitorSmartphone,Moon,Network,Radio,RefreshCw,Settings2,ShieldCheck,Smartphone,Sun,Unlink,Usb,Wifi} from 'lucide-react'
+import {ArrowRight,Check,ChevronRight,ChevronLeft,CircleHelp,Info,Link2,LoaderCircle,MessagesSquare,Monitor,MonitorSmartphone,Moon,Network,Radio,RefreshCw,Settings2,ShieldCheck,Smartphone,Sun,HardDrive,Unlink,Usb,Wifi} from 'lucide-react'
 import {DevicePanel,useDeviceStatus} from './DeviceAccess'
 import {PhoneInvite} from './Pairing'
+import {StoragePanel} from './StoragePanel'
+import {forgetPhoneData} from './drafts'
 import {BellRing,Globe2,Power,QrCode} from 'lucide-react'
 import {PowerMenu,PowerPanel,PowerBanner} from './Computer'
 import type {Controls} from './link'
@@ -107,6 +109,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
     {alerts.enabled&&!alerts.granted&&<Row title="Cấp quyền thông báo" sub="Cho phép hiện câu hỏi khi dùng ứng dụng khác" icon={<BellRing/>} action={()=>send('alertPermission')}/>}
     {alerts.background&&alerts.granted&&active&&!alerts.running&&<Row title="Kết nối nền chưa sẵn sàng" sub="Chạm để thử lại khi ứng dụng đang mở" icon={<RefreshCw/>} action={()=>send('background',{value:true})}/>}
     <Row title="Quyền và kết nối nền" icon={<ShieldCheck/>} color="green" action={()=>show('device')}/>
+    <Row title="Bộ nhớ tạm" icon={<HardDrive/>} color="violet" action={()=>show('storage')}/>
     <Row title="Giao diện sáng" icon={light?<Sun/>:<Moon/>} end={<Switch label="Giao diện sáng" value={light} set={theme}/>}/>
     <Row title="Hướng dẫn kết nối" icon={<CircleHelp/>} action={()=>show('help')}/>
     <Row title="Điều khiển từ PC" sub={p.touchReady?'Đã bật dịch vụ chạm':undefined} icon={<MonitorSmartphone/>} action={()=>show('touch')}/>
@@ -128,7 +131,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
   {!verify&&view!=='chats'&&<nav className="mobile-nav">
    {tabs.map(([tab,name,Icon])=><button type="button" className={view===tab?'selected':''} disabled={!active&&tab==='chats'} key={tab} onClick={()=>go(tab)}><div><Icon/>{tab==='chats'&&state.pending.length>0&&<Dot/>}</div>{name}</button>)}
   </nav>}
-  {sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
+  {sheet==='storage'?<StoragePanel close={close}/>:sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
    sheet==='internet'?<Sheet title="Truy cập từ xa" icon={<Globe2/>} close={close}>
     {p.remoteEnabled?<><Row icon={<ShieldCheck/>} title={p.host||'Máy tính'} sub={p.remoteAvailable?'Đã đăng ký Internet':'Đang chờ địa chỉ'} color="green"/>
      <p>Chế độ Tự động ưu tiên USB, sau đó đến Wi-Fi và Internet.</p>
@@ -161,7 +164,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
     <Button className="primary full" onClick={()=>send('touchSettings')}>Mở cài đặt Trợ năng</Button>
   </Sheet>:sheet==='disconnect'||sheet==='forget'?<Sheet title={sheet==='forget'?'Quên máy tính?':'Ngắt kết nối?'} close={close}>
     <p>{sheet==='forget'?'Bạn cần xác nhận lại mã khi ghép máy tính này lần sau.':'Tác vụ đang chạy vẫn tiếp tục trên PC. Bạn có thể kết nối lại bất cứ lúc nào.'}</p>
-    <div className="sheet-buttons"><Button onClick={close}>Hủy</Button><Button className="danger" onClick={()=>{if(sheet==='forget')send('forget',{id:forget});else skip();close();go('home')}}>{sheet==='forget'?'Quên máy':'Ngắt kết nối'}</Button></div>
+    <div className="sheet-buttons"><Button onClick={close}>Hủy</Button><Button className="danger" onClick={()=>{if(sheet==='forget'){forgetPhoneData(forget);send('forget',{id:forget})}else skip();close();go('home')}}>{sheet==='forget'?'Quên máy':'Ngắt kết nối'}</Button></div>
   </Sheet>:null}
  </div>
 }

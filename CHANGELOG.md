@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.4.2 · 29/12/2026
+
+- **Cài đặt → Bộ nhớ tạm** hiển thị lượng tệp tạm và tổng dung lượng Umi Link khi Android cung cấp số đo. Kiểm tra khi mở app và mỗi 6 giờ trong phiên. Tự dọn nếu tệp tạm vượt 24 MB.
+- Bản nháp Android chỉ ở trong RAM. Chuyển cuộc trò chuyện hoặc dọn cache vẫn giữ bản nháp trong phiên. Lịch sử hội thoại nằm trên PC.
+- Trên Android 10 trở lên, bộ cập nhật dọn APK cũ do chính Umi Link tạo. Giữ bản mới, tệp đang tải và tệp của ứng dụng khác.
+- Windows tự thu hồi gói cập nhật đã cài sau khi ứng dụng mở lại.
+
 ## 1.4.1 · 29/12/2026
 
 - Trên Windows, chọn **Tải app Android** ở **Tổng quan** hoặc **Thiết bị** để hiện mã QR tải thẳng APK mới nhất từ GitHub. Có thể sao chép cùng liên kết.

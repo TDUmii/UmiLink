@@ -7,6 +7,7 @@ import {ActivitySheet,timeline} from './Activity'
 import {PhoneDrawer,MobileBar,FolderChip,ProjectChooser} from './PhoneChat'
 import {FolderOpen,ImagePlus,Mic,ChevronUp,LockKeyhole} from 'lucide-react'
 import {resizePhoto} from './photo'
+import {loadDraft,rememberDraft,removeDraft} from './drafts'
 import remarkGfm from 'remark-gfm'
 import {ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, FileSearch, FolderClosed, GitBranch, History, Layers3, LoaderCircle, MessageSquare, MoreHorizontal, Paperclip, Plus, RefreshCw, Search, Square, SquarePen, SquareTerminal, TextSearch, Usb, Wifi, X} from 'lucide-react'
 import {ago,clock,copy,date,mobile,modelName,ms,send,transport,uid,usePackets,type State,type Part,type Thread,type Phone} from './link'
@@ -126,14 +127,17 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   catch(e){if(imageRID.current===rid)warn(e instanceof Error?e.message:'Không đọc được ảnh.')}
   finally{if(imageRID.current===rid)processImage(false)}
  }
+ function saveComposer(target:string,next=''){
+  if(rememberDraft(draftKey(project,id),text,draftKey(target,next)))return true
+  warn('Đang giữ 32 bản nháp. Hãy gửi hoặc xóa bớt một bản trước khi tiếp tục.')
+  return false
+ }
  function change(t:Thread,open=true,switched=false){
-  if(waiting)return
+  if(waiting||(!switched&&!saveComposer(project,t.id)))return
   closeFind();voiceId.current='';reportProgress('');inspectItem(undefined)
   if(!switched)rememberImage()
   imageRID.current='';processImage(false);attach(attachments.current.get(project+':'+t.id)||'')
-  if(!switched){if(text.trim())sessionStorage.setItem(draftKey(project,id),text)
-   else sessionStorage.removeItem(draftKey(project,id))}
-  edit(sessionStorage.getItem(draftKey(project,t.id))||'')
+  edit(loadDraft(draftKey(project,t.id)))
   activeId.current=t.id;setCurrent(t);setParts([]);setOlder('');cut(false);hydrate(false);warn('');interrupt(false);streaming('');setLost('')
   setDetail(open);tail.current=true;stick(true);readRID.current='';headMark.current='';reading.current=0
   mode.open(t)
@@ -144,8 +148,7 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   if(waiting)return
   modal('')
   if(target===project){change(t);return}
-  if(text.trim())sessionStorage.setItem(draftKey(project,id),text)
-  else sessionStorage.removeItem(draftKey(project,id))
+  if(!saveComposer(target,t.id))return
   rememberImage();nextThread.current={thread:t,target}
   choose(target)
  }
@@ -157,7 +160,7 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
  function switchProject(to:string){
   modal('')
   if(to===project)return
-  if(text.trim())sessionStorage.setItem(draftKey(project,id),text)
+  if(!saveComposer(to))return
   rememberImage();choose(to);setDetail(false)
  }
  function sendText(mode:Confirm=''){
@@ -165,7 +168,7 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
    if(id&&!current.own&&!mode){modal('external');return}
    const draft:Draft={rid:uid(),text:text.trim(),prev:id,project,time:Date.now(),image:image||undefined}
    queued.current=draft;setWaiting(true);warn('');interrupt(false);setLost('');modal('')
-   attach('');attachments.current.delete(project+':'+id);edit('');sessionStorage.removeItem(draftKey(project,id));stick(true);tail.current=true
+   attach('');attachments.current.delete(project+':'+id);edit('');removeDraft(draftKey(project,id));stick(true);tail.current=true
    send(running?'steer':'send',{rid:draft.rid,thread:id,project,text:draft.text,image:draft.image,model:selected?.id,effort,serviceTier:tier,
       fork:mode==='fork',resumeConfirmed:mode==='resume'})
    window.setTimeout(()=>{if(queued.current?.rid===draft.rid){
@@ -197,7 +200,7 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   if(fetchProject.current!==project){
    imageRID.current='';processImage(false);attach(attachments.current.get(project+':')||'')
    fetchProject.current=project;search('');setList([]);setCursor('');setCurrent(newThread);activeId.current=''
-   setParts([]);setOlder('');warn('');edit(sessionStorage.getItem(draftKey(project))||'');hydrate(false);cut(false);streaming('');interrupt(false);setLost('');reportProgress('');mode.open(newThread);inspectItem(undefined);modal('')
+   setParts([]);setOlder('');warn('');edit(loadDraft(draftKey(project)));hydrate(false);cut(false);streaming('');interrupt(false);setLost('');reportProgress('');mode.open(newThread);inspectItem(undefined);modal('')
   }else if(id&&!morePages.current)load(id,false,true)
   booted.current=true
  },[can,visible,project])
@@ -403,7 +406,7 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
      settings={settings} connection={connection} replies={()=>openReply()} create={()=>createIn()} pending={state.pending.length}>{library}</PhoneDrawer>:<>{library}{talk}</>}
    {dialog==='activity'&&inspect?<ActivitySheet row={parts.find(v=>v.id===inspect.id)||inspect} thread={id} project={project} close={close}/>:dialog==='reset'?<Sheet title="Bắt đầu cuộc trò chuyện mới?" close={close} icon={<SquarePen/>}>
      <p>Bản nháp hiện tại trong {folder?.name} sẽ được xóa.</p>
-     <div className="sheet-buttons"><Button onClick={close}>Giữ bản nháp</Button><Button className="primary" onClick={()=>{close();edit('');attach('');attachments.current.delete(project+':');sessionStorage.removeItem(draftKey(project));setDetail(true)}}>Trò chuyện mới</Button></div>
+     <div className="sheet-buttons"><Button onClick={close}>Giữ bản nháp</Button><Button className="primary" onClick={()=>{close();edit('');attach('');attachments.current.delete(project+':');removeDraft(draftKey(project));setDetail(true)}}>Trò chuyện mới</Button></div>
    </Sheet>:dialog==='plus'?<Sheet title="Thêm vào cuộc trò chuyện" close={close} icon={<Plus/>}>
      <Row icon={<ImagePlus/>} color="violet" title={image?'Thay ảnh':'Đính kèm ảnh'} sub="Chọn ảnh trên điện thoại" action={()=>{close();selectImage()}}/>
      {phone?.voiceReady&&<Row icon={<Mic/>} title="Nhập bằng giọng nói" sub="Dùng trình nhận giọng nói của Android" action={()=>{close();startVoice()}}/>}

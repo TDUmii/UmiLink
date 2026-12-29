@@ -15,6 +15,31 @@ public sealed class UpdateSecurityTests
         if(corrupt)body[^1]^=1;
         return Json.Bytes(new{body=Convert.ToBase64String(body),signature=Convert.ToBase64String(signature)});
     }
+    [Fact] public void RetireCompletedUpdatesOnlyAfterTheNewHostStartsAndTheInstallerReleasesTheFile()
+    {
+        var dir=Directory.CreateTempSubdirectory("umi-retire-").FullName;
+        var metadata=Path.Combine(dir,"release.json");
+        var archive=Path.Combine(dir,"package.zip");
+        try{
+            using var signer=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var key=signer.ExportSubjectPublicKeyInfo();
+            byte[] bytes=[1,2,3];
+            var manifest=new{schema=1,version="1.4.2",code=10402,windows=Asset(bytes),android=Asset(bytes)};
+            File.WriteAllBytes(metadata,Signed(signer,manifest));
+            File.WriteAllBytes(archive,bytes);
+            Assert.False(UpdateInstaller.AlreadyInstalled(dir,key,10401));
+            using(var handle=File.OpenRead(archive))
+                Assert.False(UpdateInstaller.AlreadyInstalled(dir,key,10402));
+            Assert.True(UpdateInstaller.AlreadyInstalled(dir,key,10402));
+            Assert.True(UpdateInstaller.AlreadyInstalled(dir,key,10403));
+            File.WriteAllBytes(metadata,Signed(signer,manifest,true));
+            Assert.False(UpdateInstaller.AlreadyInstalled(dir,key,10402));
+            File.WriteAllBytes(metadata,new byte[ReleaseManifest.Limit+1]);
+            Assert.False(UpdateInstaller.AlreadyInstalled(dir,key,10402));
+        }finally{
+            File.Delete(metadata);File.Delete(archive);Directory.Delete(dir);
+        }
+    }
     [Fact] public void UsbInstallRequiresTheExactApkPairedWithTheWindowsBuild()
     {
         byte[] data=[5,4,3,2,1];string expected=Convert.ToHexString(SHA256.HashData(data));
@@ -51,9 +76,9 @@ public sealed class UpdateSecurityTests
         Assert.Throws<CryptographicException>(()=>ReleaseManifest.Verify(issued));
         Assert.Throws<CryptographicException>(()=>ReleaseManifest.Verify(Signed(signer,data,true),key));
         Assert.Throws<InvalidDataException>(()=>ReleaseManifest.Verify(new byte[8193],key));
-        var mismatch=new{schema=1,version="1.4.1",code=10400,windows=Asset(windows),android=Asset(android)};
+        var mismatch=new{schema=1,version="1.4.2",code=10401,windows=Asset(windows),android=Asset(android)};
         Assert.Throws<InvalidDataException>(()=>ReleaseManifest.Verify(Signed(signer,mismatch),key));
-        var huge=new{schema=1,version="1.4.1",code=10401,windows=Asset(windows),android=new{size=100_000_000,sha256=new string('a',64)}};
+        var huge=new{schema=1,version="1.4.2",code=10402,windows=Asset(windows),android=new{size=100_000_000,sha256=new string('a',64)}};
         Assert.Throws<InvalidDataException>(()=>ReleaseManifest.Verify(Signed(signer,huge),key));
     }
     [Theory]
