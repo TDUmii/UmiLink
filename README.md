@@ -10,7 +10,7 @@
 
 ## Tải Umi Link
 
-[**Windows x64**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Windows-x64.zip) · [**Android 8 trở lên**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk) · [Lịch sử phát hành](https://github.com/TDUmii/UmiLink/releases) · [Bảo mật](SECURITY.md)
+[**Cài đặt Windows x64**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Setup-x64.exe) · [**Android 8 trở lên**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk) · [Bản ZIP](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Windows-x64.zip) · [Lịch sử phát hành](https://github.com/TDUmii/UmiLink/releases) · [Bảo mật](SECURITY.md)
 
 **Cài trên điện thoại mới** — Trên PC, chọn **Tổng quan → Tải app Android**. Dùng camera điện thoại quét [mã tải APK](docs/preview/windows-android.png). Mã này chỉ chứa liên kết GitHub công khai và không cấp quyền truy cập PC.
 
@@ -18,7 +18,7 @@
 
 ## Dùng ngay
 
-1. Giải nén trọn gói **UmiLink-Windows-x64.zip**. Mở **UmiLink.exe**, giữ **UmiLink.apk** bên cạnh. Cần Windows x64, Edge WebView2 và Codex đã đăng nhập. Gói Windows đã kèm .NET.
+1. Mở **UmiLink-Setup-x64.exe** trên Windows x64. Chọn thư mục cài và lối tắt. Cần Edge WebView2 và phiên Codex đã đăng nhập. Umi Link tìm Codex đi kèm ChatGPT trên Windows trước, sau đó tìm bản cài riêng. Bộ cài đã kèm .NET và APK.
 2. Trên Android, mở **UmiLink.apk** đã tải và xác nhận cài đặt. Nếu đã cho phép gỡ lỗi USB, bạn cũng có thể cài qua **Tổng quan → Cáp USB → ⋯** trên PC.
 3. Chọn **Ghép thiết bị** trên PC và **Kết nối → Mã ghép và QR** trên điện thoại. Quét QR bằng camera PC, chọn ảnh QR hoặc nhập 6 số. Với kết nối trực tiếp, có thể chọn PC từ danh sách hoặc nhập IP điện thoại. PC dùng Ethernet được nếu hai máy cùng mạng nội bộ. Chỉ xác nhận khi mã kiểm tra 8 ký tự khớp trên cả hai màn hình.
 4. Trong **Dự án** trên PC, bật **Đồng bộ thanh bên Codex** nếu muốn xem toàn bộ lịch sử cục bộ. Có thể chỉ chia sẻ từng thư mục. Quyền sửa tệp do PC đặt riêng.
@@ -26,6 +26,18 @@
 6. Trên Android, cho phép thông báo nếu muốn nhận câu hỏi khi dùng ứng dụng khác. Trong **Tổng quan** trên PC, công tắc **Câu hỏi từ Codex Desktop** cho phép nhận thêm biểu mẫu đang mở trong Codex Desktop.
 
 ![Tổng quan Umi Link trên Windows](docs/preview/windows.png)
+## Từ điện thoại đến đúng PC
+
+- **Chọn PC** bằng nút hai mũi tên trên thanh bên hoặc **Kết nối → Đổi PC**. Đặt tên riêng như Máy nhà và Văn phòng. Chọn Internet trên máy đã cấp quyền từ xa, Wi-Fi nếu đang cùng mạng, hoặc Tự động. Mỗi PC nhớ đường truyền riêng. Tại một thời điểm điện thoại điều khiển một PC.
+- **Gửi thêm ngay** khi thấy vòng quay bên chat. Với lượt do Umi Link mở, Codex nhận trực tiếp tin bổ sung. Với lượt của Desktop, Umi Link tìm thao tác Chuyển hướng trên đúng tin và kiểm tra mã lượt trước khi báo thành công.
+- **Quản lý hội thoại** bằng cách nhấn giữ tên chat. Chọn nhiều để lưu trữ, khôi phục hoặc xóa tối đa 50 chat. Xóa cần xác nhận và ảnh hưởng cả PC.
+- **Ảnh và video** chỉ tải khi chạm. Xem video dưới 200 MB, tua hoặc xoay ngang. Bản xem tạm được giải phóng khi đóng hoặc rời app. Trong **Cài đặt → Ảnh và video**, quyền tải qua mạng tính phí mặc định tắt riêng cho ảnh và video.
+- **Terminal** cần bật riêng trong **Thiết bị** trên PC. Mỗi dòng lệnh phải được duyệt trên máy nhận. Windows chạy PowerShell bằng tài khoản thường, Android chạy trong tiến trình cách ly.
+- **Hạn mức** hiển thị tổng Cockpit khi có dữ liệu. Nếu thiếu, app hỏi phiên Codex hiện tại và gắn nhãn **Cá nhân** khi nhận được hạn mức.
+
+| Chọn PC | Quản lý chat | Ảnh và video |
+| --- | --- | --- |
+| ![Chọn PC theo đường truyền](docs/preview/android-computers.png) | ![Nhấn giữ chat](docs/preview/android-manage.png) | ![Xem tệp khi chạm](docs/preview/android-media.png) |
 
 ## Một ứng dụng cho cả hai kiểu điện thoại
 
@@ -59,9 +71,11 @@
 
 ## Cập nhật
 
-Trên Windows, bấm **Cập nhật** ở **Tổng quan**. Trên điện thoại, chọn **Cài đặt → Cập nhật ứng dụng**. Bấm **Kiểm tra bản mới**. Có thể bật **Tự kiểm tra bản mới** trên từng máy. Ứng dụng không tự tải và cài bản mới khi chưa có thao tác của bạn.
+Trên Windows, vào **Tổng quan → Cập nhật** để kiểm tra và tải. Bản cài mới tự kiểm tra mỗi 12 giờ. Ứng dụng giữ lựa chọn cũ khi nâng cấp. Nếu có bản mới, bạn có thể xem, để sau hoặc **Bỏ qua bản này**. Lần kiểm tra thủ công vẫn cho tải bản đã bỏ qua. Trên Android, chọn **Cài đặt → Cập nhật ứng dụng**. Bạn quyết định khi nào tải và cài.
 
 Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm tra ZIP trước khi cho phép mở lại. Android xác minh APK, lưu vào **Tải xuống** rồi để bạn mở tệp và xác nhận cập nhật bằng trình cài đặt của hệ thống. [Xem cách xác minh](SECURITY.md#cập-nhật).
+
+![Cập nhật có thể bỏ qua trên Windows](docs/preview/windows-available.png)
 
 ## Tìm nhanh
 
@@ -95,9 +109,9 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 
 ## Giới hạn cần biết
 
-- Để dùng đồng bộ nhanh, cập nhật cả hai máy lên 1.5.1 hoặc mới hơn. Ứng dụng chỉ theo dõi chat đang mở. Khi đổi mạng hoặc thiếu dữ liệu, ứng dụng kiểm tra lại lịch sử trên PC.
-- [Chế độ dùng chung](docs/HUONG-DAN.md#tiếp-tục-chat-đang-có-trên-pc) cần Codex Desktop hỗ trợ hàng đợi. Nếu đang làm việc, Codex nhận tin ở lượt tiếp theo. Mô hình, Fast, mức suy luận và phê duyệt của chat đã mở theo phiên Desktop. Biểu mẫu câu hỏi từ Desktop phải đang hiển thị trong cửa sổ chính thức.
-- [Hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi) cần PC thức và Umi Link đang chạy. Quá giờ hơn 15 phút, tin được giữ lại để bạn chọn giờ mới. Khi chưa rõ Codex đã nhận chưa, ứng dụng không tự gửi lần hai.
+- Để dùng đồng bộ nhanh, cập nhật cả hai máy lên 1.6.0 hoặc mới hơn. Ứng dụng theo dõi thay đổi nội dung của chat đang mở và dấu hiệu lượt chạy trong danh sách. Khi đổi mạng hoặc thiếu dữ liệu, ứng dụng kiểm tra lại lịch sử trên PC.
+- [Dùng chung chat](docs/HUONG-DAN.md#tiếp-tục-chat-đang-có-trên-pc) cần Codex Desktop hỗ trợ hàng đợi. Khi bổ sung vào lượt đang chạy, Desktop phải hiện được đúng chat và nút **Chuyển hướng** hoặc **Steer**. Nếu không xác nhận được, kiểm tra lịch sử trước khi thử lại. Mô hình, Fast, mức suy luận và phê duyệt theo phiên Desktop.
+- [Hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi) cần PC thức và Umi Link đang chạy. Khi mở lại sau giờ hẹn, tin chưa gửi được đánh dấu **Lỡ hẹn**. Mở biểu tượng đồng hồ để xem thời điểm xác nhận, tin đang chờ Codex và các tin cần kiểm tra.
 - Android chỉ báo khi có câu hỏi hoặc yêu cầu xác nhận. Dòng trạng thái kết nối nền im lặng có nút **Ngắt kết nối**. Không có thông báo hoàn tất. Nội dung câu hỏi chỉ hiện bên trong ứng dụng.
 - Điện thoại và PC xác thực chứng chỉ của nhau qua TLS. Khi bật Internet, lớp TLS bên trong đi qua kết nối WebSocket bảo mật và Cloudflare Tunnel. Nếu bật tự tìm, ntfy.sh nhận một bản tin mã hóa chứa địa chỉ cùng mốc thời gian. Các dịch vụ trung gian vẫn có thể thấy thông tin kết nối như địa chỉ IP và thời điểm kết nối. Việc gửi yêu cầu, ảnh và sử dụng công cụ của Codex vẫn theo tài khoản, nhà cung cấp và thiết lập trên PC. Trình nhận giọng nói do Android cung cấp có thể dùng mạng.
 - Chỉ ghép máy mình tin cậy. Ở chế độ cơ bản, lượt do Umi Link xử lý tuân theo quyền thư mục. Khi cấp Toàn quyền Codex, hãy kiểm tra riêng quyền của phiên Desktop. Umi Link không phát hình cửa sổ PC cho điện thoại. Khi chiếu Android lên Windows, hãy kiểm tra quyền xem và điều khiển trước khi bắt đầu.
@@ -105,7 +119,7 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 
 ## Dành cho người phát triển
 
-Mã nguồn gồm ứng dụng WPF và WebView2 trong `host/`, giao diện React và TypeScript trong `ui/`, ứng dụng Java Android trong `android/`. Trình đóng gói sử dụng PowerShell 7.2 trở lên trên Windows x64, .NET 10 SDK, Node.js 22 trở lên, JDK 17, Android SDK Platform 35, Build Tools 35.0.0. Đặt `ANDROID_SDK_ROOT` và `JAVA_HOME` theo máy. Kịch bản Android tải Java-WebSocket cùng SLF4J từ Maven Central và kiểm tra SHA-256 trước khi dùng. Các lệnh bên dưới chạy từ gốc dự án.
+Mã nguồn gồm ứng dụng WPF và WebView2 trong `host/`, giao diện React và TypeScript trong `ui/`, ứng dụng Java Android trong `android/`. Trình đóng gói sử dụng PowerShell 7.2 trở lên trên Windows x64, .NET 10 SDK, Node.js 22 trở lên, JDK 17, Android SDK Platform 35, Build Tools 35.0.0 và [Inno Setup 6](https://jrsoftware.org/isdl.php). Nếu trình biên dịch ở vị trí khác, đặt biến môi trường `UMI_ISCC` đến `ISCC.exe` chính thức. Đặt `ANDROID_SDK_ROOT` và `JAVA_HOME` theo máy. Kịch bản Android tải Java-WebSocket cùng SLF4J từ Maven Central và kiểm tra SHA-256 trước khi dùng. Các lệnh bên dưới chạy từ gốc dự án.
 
 ```powershell
 npm ci --ignore-scripts
@@ -122,4 +136,4 @@ Bộ kiểm tra giao diện chạy headless với Edge có sẵn, trình duyệt
 
 Bản Android được ký cục bộ. Lần đầu chạy, kịch bản tạo khóa trong thư mục riêng `%USERPROFILE%\.umilink-signing`. Mật khẩu được bảo vệ bằng Windows DPAPI cho người dùng hiện tại. Giữ bản sao lưu khóa và thông tin khôi phục an toàn, tách khỏi Git. Cần cùng chứng chỉ để cập nhật APK đã cài. Bản Windows chưa có chữ ký Authenticode.
 
-`scripts/release.ps1` tạo ZIP Windows và APK cục bộ. Một bản tự dựng sử dụng chứng chỉ riêng của người dựng nên không thể cài đè APK chính thức nếu khác chứng chỉ. Kho này không cấp quyền phát hành bản cập nhật chính thức. Tệp `art/update-public.txt` chỉ dùng để xác minh chữ ký.
+`scripts/release.ps1` tạo bộ cài Windows, ZIP cập nhật và APK cục bộ. Một bản tự dựng sử dụng chứng chỉ riêng của người dựng nên không thể cài đè APK chính thức nếu khác chứng chỉ. Kho này không cấp quyền phát hành bản cập nhật chính thức. Tệp `art/update-public.txt` chỉ dùng để xác minh chữ ký.

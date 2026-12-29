@@ -1,5 +1,15 @@
 # Lịch sử phiên bản
 
+## 1.6.0 · 29/12/2026
+
+- Windows có bộ cài cho tài khoản hiện tại, lối tắt, gỡ cài đặt và thông báo bản mới. Có thể bỏ qua từng phiên bản hoặc kiểm tra thủ công. Gói ZIP tiếp tục phục vụ cập nhật trong ứng dụng.
+- Tìm bộ xử lý Codex trong gói ChatGPT đã đăng ký trên Windows trước khi thử bản cài riêng. Ưu tiên hạn mức Cockpit, dùng số liệu cá nhân từ Codex khi không có mẫu tổng hợp.
+- Android cho chọn giữa các PC đã ghép, đặt tên riêng, nhớ đường truyền cho từng máy và quét PC ở gần khi đang dùng Internet.
+- Gửi thêm hướng dẫn vào lượt đang chạy. Thanh bên đánh dấu các chat đang hoạt động. Lịch hẹn giữ kết quả, phân biệt tin lỡ giờ, tin đang chờ và tin đã được Codex xác nhận.
+- Nhấn giữ để quản lý một hoặc nhiều chat, gồm lưu trữ, khôi phục và xóa có xác nhận. Bỏ qua chat đang chạy hoặc đã thay đổi.
+- Mở ảnh và video dưới 200 MB theo yêu cầu. Android xóa bản xem tạm khi rời ứng dụng và mặc định chặn mạng di động, VPN hoặc mạng tính phí.
+- Terminal hai chiều có quyền riêng cho từng điện thoại. Máy nhận phải duyệt từng lệnh. Chặn nâng quyền khi chạy PowerShell, dùng tiến trình cách ly trên Android.
+
 ## 1.5.1 · 29/12/2026
 
 - Khi đang đọc một hội thoại, PC báo cho ứng dụng ngay khi lịch sử thay đổi. Điện thoại dùng lại phần tin đã có, giảm số lần hỏi PC khi chat đang yên.

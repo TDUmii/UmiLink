@@ -1,7 +1,8 @@
-import {useEffect,useRef,type ReactNode} from 'react'
+import {useContext,useEffect,useRef,type ReactNode} from 'react'
 import {AlarmClock,Check,ChevronDown,ChevronRight,FolderClosed,FolderOpen,MessageSquare,MoreHorizontal,Search,Settings2,SquarePen,SquareTerminal,Usb,Wifi,X} from 'lucide-react'
 import {PowerShortcut} from './Computer'
-import {Globe2} from 'lucide-react'
+import {PcPicker} from './HostPicker'
+import {ArrowLeftRight,Globe2} from 'lucide-react'
 import {IconButton,Dot} from './Shared'
 import {ms,transport,type Phone,type Project} from './link'
 
@@ -11,6 +12,7 @@ type DrawerProps={
 }
 type Gesture={x:number;y:number;time:number;dragging:boolean;start:number;fraction:number}
 export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,connection,replies,create,pending,schedules,scheduled}:DrawerProps){
+ const switcher=useContext(PcPicker)
  const ref=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null),shade=useRef<HTMLButtonElement>(null)
  const action=useRef(setOpen);action.current=setOpen
  useEffect(()=>{
@@ -72,6 +74,7 @@ export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,c
     <aside className="phone-drawer" aria-label="Thanh bên Codex" aria-hidden={!open} ref={panel} inert={!open}>
       <div className="drawer-title"><div className="codex-brand"><SquareTerminal/>Codex</div>
         <div className="grow"/>
+        {switcher&&<IconButton label="Đổi máy tính" className="switch-pc" onClick={()=>choose(switcher)}><ArrowLeftRight/></IconButton>}
         <IconButton label="Đóng danh sách" onClick={()=>setOpen(false)}><X/></IconButton>
       </div>
       <div className="drawer-actions">
@@ -83,7 +86,7 @@ export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,c
       <div className="drawer-foot">
        <button className="drawer-host" onClick={()=>choose(connection)}>
         <span className="drawer-avatar">{phone.via==='usb'?<Usb/>:phone.via==='remote'?<Globe2/>:<Wifi/>}<Dot on/></span>
-        <span><b>{phone.host||'Máy tính'}</b><small>{transport(phone.via)}{phone.stats?.rtt!=null?' · '+ms(phone.stats.rtt)+' ms':''}</small></span>
+        <span><b>{phone.alias||phone.host||'Máy tính'}</b><small>{transport(phone.via)}{phone.stats?.rtt!=null?' · '+ms(phone.stats.rtt)+' ms':''}</small></span>
        </button>
        <PowerShortcut/>
        <IconButton label="Cài đặt" onClick={()=>choose(settings)}><Settings2/></IconButton>

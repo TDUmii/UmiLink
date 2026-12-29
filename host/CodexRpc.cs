@@ -16,58 +16,57 @@ internal sealed class CodexRpc : IDisposable
     public event Action? Disconnected;
     public bool Alive => !_closed && _process is { HasExited: false };
 
-    public static string? Find()
-    {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var npm = Path.Combine(home, "npm", "node_modules", "@openai");
-        var candidates = new List<string>();
-        foreach (var parent in new[]{Path.Combine(npm,"codex","node_modules","@openai"), npm})
-            foreach (var arch in new[]{"x64","arm64"})
-            {
-                var vendor = Path.Combine(parent, "codex-win32-" + arch, "vendor", arch == "x64" ? "x86_64-pc-windows-msvc" : "aarch64-pc-windows-msvc");
-                candidates.Add(Path.Combine(vendor, "bin", "codex.exe"));
-                candidates.Add(Path.Combine(vendor, "codex", "codex.exe"));
-            }
-        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex", "bin", "codex.exe"));
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
-            if (Path.IsPathFullyQualified(dir) && !dir.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase))
-                candidates.Add(Path.Combine(dir,"codex.exe"));
-        foreach (var proc in Process.GetProcessesByName("codex"))
-        {
-            try { if (proc.MainModule?.FileName is string path && path.Contains(@"\WindowsApps\OpenAI.Codex_", StringComparison.OrdinalIgnoreCase)) candidates.Add(path); }
-            catch { }
-            finally { proc.Dispose(); }
-        }
-        return candidates.FirstOrDefault(File.Exists);
-    }
+    public bool Desktop {get; private set;}
+    private volatile Process? initialized;
 
     public async Task Start(string directory)
     {
-        string path = Find() ?? throw new InvalidOperationException("Chưa tìm thấy Codex CLI. Cài Codex trên PC rồi nhấn Thử lại.");
+        var options=CodexInstall.Locate().Take(4).ToArray();
+        if(options.Length==0)throw new InvalidOperationException("Chưa tìm thấy Codex trên Windows. Mở mục Codex trong ChatGPT, sau đó bấm Kết nối lại.");
+        foreach(var option in options){
+            if(_closed)throw new ObjectDisposedException(nameof(CodexRpc));
+            try{
+                await Launch(directory,option.Path);
+                Desktop=option.Desktop;
+                initialized=_process;
+                if(!Alive)throw new IOException();
+                return;
+            }
+            catch(Exception){
+                initialized=null;
+                var failed=Interlocked.Exchange(ref _process,null);
+                if(failed!=null)Stop(failed);
+            }
+        }
+        throw new InvalidOperationException("Đã tìm thấy Codex nhưng chưa thể khởi động. Mở Codex trong ChatGPT, cập nhật ứng dụng rồi bấm Kết nối lại.");
+    }
+    private async Task Launch(string directory,string path)
+    {
         var info = new ProcessStartInfo(path)
         {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = new UTF8Encoding(false), StandardInputEncoding = new UTF8Encoding(false),
         };
-        info.ArgumentList.Add("app-server"); info.ArgumentList.Add("--stdio");
+        info.ArgumentList.Add("app-server"); // Standard input/output is the default across Desktop versions.
         foreach (var key in info.Environment.Keys.Where(k=>k.StartsWith("CODEX_",StringComparison.OrdinalIgnoreCase)
             && k!="CODEX_HOME" && k!="CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY").ToArray()) info.Environment.Remove(key);
-        _process = Process.Start(info) ?? throw new IOException("Không mở được Codex.");
+        var launched = _process = Process.Start(info) ?? throw new IOException("Không mở được Codex.");
         _ = _process.StandardError.BaseStream.CopyToAsync(Stream.Null).ContinueWith(_=>{});
-        _ = Task.Run(Pump);
+        _ = Task.Run(()=>Pump(launched));
         await Request("initialize", new { clientInfo = new { name = "umi_link", title = "Umi Link", version = ReleaseManifest.Current },
-            capabilities = new { experimentalApi = true } });
+            capabilities = new { experimentalApi = true } },15);
         await Send(new { method = "initialized" });
     }
 
-    private async Task Pump()
+    private async Task Pump(Process process)
     {
         try
         {
-            var reader = _process!.StandardOutput;
+            var reader = process.StandardOutput;
             while (!_closed && await reader.ReadLineAsync() is string line)
             {
+                if(!ReferenceEquals(process,_process))break;
                 if (string.IsNullOrWhiteSpace(line)) continue;
                 using var doc = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth=192 });
                 var root = doc.RootElement;
@@ -88,8 +87,10 @@ internal sealed class CodexRpc : IDisposable
         catch (Exception) { }
         finally
         {
-            foreach (var c in _calls.Values) c.TrySetException(new IOException("Mất kết nối với Codex trên PC."));
-            if (!_closed) Disconnected?.Invoke();
+            if(ReferenceEquals(process,_process)){
+                foreach (var c in _calls.Values) c.TrySetException(new IOException("Mất kết nối với Codex trên PC."));
+                if(!_closed&&ReferenceEquals(process,initialized))Disconnected?.Invoke();
+            }
         }
     }
 
@@ -120,11 +121,17 @@ internal sealed class CodexRpc : IDisposable
         catch (TimeoutException) { throw new TimeoutException("Codex chưa phản hồi. Kiểm tra hội thoại trước khi gửi lại."); }
         finally { _calls.TryRemove(n, out _); }
     }
+    private static void Stop(Process p)
+    {
+        try { if (!p.HasExited) { p.StandardInput.Close(); if (!p.WaitForExit(650)) p.Kill(true); } }
+        catch { }
+        p.Dispose();
+    }
     public void Dispose()
     {
         _closed=true;
-        try { if (_process is { HasExited:false } p) { p.StandardInput.Close(); if (!p.WaitForExit(650)) p.Kill(true); } }
-        catch { }
-        _process?.Dispose();
+        var process=Interlocked.Exchange(ref _process,null);
+        foreach(var c in _calls.Values)c.TrySetCanceled();
+        if(process!=null)Stop(process);
     }
 }

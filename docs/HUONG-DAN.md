@@ -2,7 +2,11 @@
 
 ## Cài đặt và ghép thiết bị
 
-Tải [ZIP Windows](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Windows-x64.zip) và [APK Android](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk). Giải nén đầy đủ vào thư mục bạn có quyền ghi. Mở **UmiLink.exe** với tài khoản Windows đang dùng Codex. Trên điện thoại, dùng trình mở tệp của Android để cài APK. Xem [hướng dẫn kiểm tra bản phát hành](../SECURITY.md#cập-nhật).
+Tải [bộ cài Windows x64](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Setup-x64.exe) và [APK Android](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk). Xem [cách kiểm tra bản phát hành](../SECURITY.md#cập-nhật).
+
+Mở **UmiLink-Setup-x64.exe** bằng tài khoản Windows đang dùng Codex. Chọn nơi cài và lối tắt. Nếu đang dùng bản ZIP, thoát Umi Link ở khay hệ thống rồi chọn đúng thư mục chứa **UmiLink.exe** để giữ một bản. Bộ cài không yêu cầu quyền quản trị. Gỡ trong **Cài đặt Windows → Ứng dụng → Ứng dụng đã cài đặt** giữ dữ liệu ghép đôi của người dùng.
+
+Umi Link ưu tiên Codex đi kèm ChatGPT trong gói Windows đã đăng ký. Nếu không thấy, ứng dụng tìm bản Codex cài riêng. Mở **Codex** trong ChatGPT, đăng nhập rồi chọn **Cài đặt → Codex trên máy tính → Kết nối lại**. Khi kết nối thành công, dòng này hiển thị nguồn và số mô hình.
 
 ### Điện thoại mới chưa cài ứng dụng
 
@@ -51,11 +55,22 @@ Mở **Cài đặt → Quyền và kết nối nền**. Các tính năng bổ su
 
 ### Cập nhật phiên bản
 
-Trong **Tổng quan** trên Windows chọn **Cập nhật**, hoặc vào **Cài đặt → Cập nhật ứng dụng** trên Android. Nhấn **Kiểm tra bản mới**. Công tắc **Tự kiểm tra bản mới** là tùy chọn riêng của mỗi máy. Khi sử dụng, lần mở ứng dụng sẽ kiểm tra lại nếu lần xác nhận đang dùng bản mới nhất đã cách ít nhất 12 giờ. Không gửi thông báo cập nhật trên điện thoại.
+Trong **Tổng quan** trên Windows chọn **Cập nhật**, hoặc vào **Cài đặt → Cập nhật ứng dụng** trên Android. Chọn **Kiểm tra bản mới**. Trên Windows, tùy chọn **Tự kiểm tra bản mới** bật sẵn cho lần cài đầu, giữ nguyên lựa chọn cũ khi nâng cấp. Ứng dụng đang mở cũng kiểm tra theo chu kỳ 12 giờ. Nếu có bản mới, Windows hiện một thanh thông báo hoặc thông báo khay hệ thống khi cửa sổ không hoạt động. Android chỉ gửi thông báo khi cần bạn phản hồi.
 
-- **Windows** — Nhấn **Tải bản cập nhật**, đợi kiểm tra tệp và bấm **Cài và mở lại**. Đợi các tác vụ do Umi Link chạy, thao tác nguồn và phiên chiếu kết thúc trước khi cài. Nếu nút cài được thay bằng **Xem yêu cầu**, chạm để mở đúng câu hỏi cần trả lời. Khi đang chạy tác vụ, đang chiếu hoặc chờ lệnh nguồn, bảng cập nhật cũng có nút đưa đến mục tương ứng. Umi Link không tự trả lời hay dừng thay bạn. Nếu thư mục không cho phép ghi, dùng bản ZIP từ GitHub, thoát Umi Link rồi giải nén vào thư mục riêng có quyền ghi.
+- **Windows** — Nhấn **Tải bản cập nhật**, đợi kiểm tra tệp và bấm **Cài và mở lại**. Đợi tác vụ, lệnh Terminal, thao tác nguồn và phiên chiếu kết thúc trước khi cài. Nếu nút cài được thay bằng **Xem yêu cầu**, chạm để mở đúng câu hỏi cần trả lời. Khi đang chạy tác vụ, đang chiếu hoặc chờ lệnh nguồn, bảng cập nhật cũng có nút đưa đến mục tương ứng. Umi Link không tự trả lời hay dừng thay bạn. Nếu thư mục không cho phép ghi, thoát Umi Link rồi dùng bộ cài tại thư mục bạn có quyền ghi.
+- **Để sau** đóng lời nhắc lần này. **Bỏ qua bản này** tắt thông báo riêng cho phiên bản đó. Khi có bản tiếp theo, ứng dụng vẫn báo nếu bật tự kiểm tra. Muốn tải lại bản đã bỏ qua, mở **Cập nhật**, chọn **Kiểm tra bản mới** nếu cần, rồi chọn **Tải bản cập nhật** hoặc **Nhận lại thông báo**.
 - **Android** — Bấm **Tải APK đã ký**. Mở tệp trong **Tải xuống** và chọn **Cập nhật**. Android 8 và 9 có thể hỏi nơi lưu. Khi gặp lỗi chữ ký, hãy dừng lại, kiểm tra nguồn cài và tránh gỡ ứng dụng đang dùng vì gỡ sẽ mất danh tính ghép.
 - **Lần nâng cấp từ 1.3** — Cài bản mới ở cả hai đầu rồi kết nối USB hoặc Wi-Fi một lần. Điện thoại đã được cấp Internet sẽ nhận khóa mới qua kết nối này. Không cần xóa cặp máy cũ.
+## Chọn máy nhà hoặc máy ở chỗ làm
+
+1. Ghép từng PC một lần bằng cáp hoặc khi điện thoại ở cùng mạng với PC. Muốn dùng máy nhà từ xa, cấp Internet cho điện thoại này trên máy nhà và chờ đồng bộ địa chỉ.
+2. Mở thanh bên rồi nhấn nút **Đổi máy tính** có hai mũi tên. Bạn cũng có thể chọn **Kết nối → Đổi PC** hoặc **Chọn máy tính** khi ứng dụng đang nối lại.
+3. Dùng biểu tượng bút chì để đặt tên riêng. Chọn **Internet** dưới Máy nhà hoặc **Wi-Fi** dưới Văn phòng. Khi chọn **Tự động**, ứng dụng ưu tiên USB, Wi-Fi rồi mới đến Internet của chính PC đó. Nút Internet chỉ xuất hiện với PC đã có thông tin kết nối từ xa.
+4. Nút làm mới quét PC ở gần ngay cả khi bạn đang kết nối Internet. Chọn một PC mới và so mã hai phía. **Ghép PC khác** đưa về màn hình ghép qua mã, QR hoặc IP.
+
+Mỗi lúc bạn điều khiển một PC. Chuyển máy sẽ đóng đường truyền cũ. Tác vụ và lịch gửi ở máy cũ vẫn chạy nếu PC đó còn hoạt động. Thông báo chỉ đến từ PC đang kết nối. Bản nháp văn bản được giữ riêng trong bộ nhớ khi chuyển PC. Ảnh đang xem sẽ đóng. Hãy gửi hoặc bỏ ảnh đính kèm trước khi đổi máy.
+
+![Hai PC với hai đường truyền](preview/android-computers.png)
 
 ## Bắt đầu từ màn hình chat
 
@@ -73,6 +88,21 @@ Trên điện thoại, bạn sẽ thấy tên **Codex**, thanh hạn mức và �
 - Nút mic, nếu có, mở trình nhận giọng nói của Android với tiếng Việt và ưu tiên xử lý ngoại tuyến. Kiểm tra bản nháp rồi nhấn gửi. Umi Link không tự ghi âm nền.
 - **⋯** cho chọn một trong bốn cỡ chữ, bật chi tiết lệnh và tệp, tải lại hoặc chọn thư mục cho chat mới. Có thể sao chép tin nhắn và từng khối mã. Ảnh JPEG, PNG hoặc WebP nhỏ được lưu nội tuyến trong tin người dùng có thể mở lại theo yêu cầu. Tệp chỉ có đường dẫn cục bộ, ảnh lớn, giao diện plugin và kết quả đặc biệt cần xem ở cửa sổ thật.
 - Nhấn tên máy tính ở cuối thanh bên để xem trạng thái đường truyền. Biểu tượng cài đặt bên cạnh cho phép đổi giao diện sáng/tối, bật thông báo câu hỏi và quản lý máy đã ghép.
+- **Vòng tròn quay** cạnh tên chat báo hiệu một lượt đang làm việc. Nhấn giữ tên chat khoảng nửa giây để xem thao tác. Khi cần quản lý nhiều chat, chọn **Chọn nhiều**, chạm các chat kể cả khác dự án hoặc **Chọn tất cả** trong danh sách đang hiển thị, tối đa 50 chat.
+- **Lưu trữ** chuyển chat vào kho. Trong **Lưu trữ**, nhấn giữ để **Khôi phục** hoặc **Xóa hội thoại**. Lệnh xóa tác động lên cả PC và điện thoại, không thể hoàn tác. Đọc lại danh sách tên trước khi xác nhận. PC sẽ từ chối các chat đang chạy, đang chờ gửi hoặc đã thay đổi. Điện thoại cần quyền **Toàn quyền Codex** do PC cấp.
+
+## Xem ảnh và video
+
+Trong chat, thẻ tệp hiển thị tên, loại và kích thước. Chạm vào thẻ để tải một tệp. Dùng hai ngón để phóng ảnh, kéo xem từng vùng hoặc chạm hai lần. Video có thanh tua và nút **Xoay ngang**. Ưu tiên MP4 với H.264 và AAC. Khả năng phát tùy bộ giải mã của máy.
+
+- Giới hạn ảnh là 50 MB. Video phải nhỏ hơn 200.000.000 byte. Ứng dụng chỉ đọc tệp hợp lệ trong phạm vi PC cho phép và các tệp đính kèm hợp lệ của chat. Liên kết web bên ngoài không tự tải. Nếu chỉ thấy thẻ báo lỗi, kiểm tra tệp gốc còn trên PC và dự án được chia sẻ.
+- **Cài đặt → Ảnh và video** có hai quyền riêng, mặc định tắt cho mạng di động, VPN, mạng tính phí hoặc chưa xác định. Khi bật quyền video, mỗi lần tải trên các mạng đó vẫn phải xác nhận kích thước. Chuyển mạng khi đang tải sẽ dừng lượt tải để bạn quyết định lại. Cáp USB trực tiếp không tiêu tốn dữ liệu di động cho tệp.
+- Bản xem tạm được giải phóng khi đóng trình xem, chuyển PC, rời ứng dụng hoặc mất kết nối. Tệp gốc trên PC không bị xóa. Quyền này áp dụng cho ảnh và video trong chat. Tin nhắn, chiếu màn hình và tải bản cập nhật vẫn dùng đường truyền riêng.
+
+| Quản lý chat | Xem sản phẩm |
+| --- | --- |
+| ![Menu khi nhấn giữ](preview/android-manage.png) | ![Thẻ ảnh và video](preview/android-media.png) |
+
 
 ## Liên tục và Fast
 
@@ -94,9 +124,18 @@ Với chat đã mở trong Codex Desktop, chạm **Codex PC** để xem thông t
 
 ## Xem tin mới khi đang đọc
 
-Trên bản 1.5.1, nếu đang ở cuối chat, bạn thấy các thay đổi mới ngay khi ứng dụng đồng bộ. Vuốt lên đọc phần trước, ứng dụng giữ vị trí của bạn và hiện **Xem cập nhật** khi lịch sử thay đổi. Chạm nút hoặc trở xuống cuối chat để xem. Dấu này chỉ xuất hiện trong chat. Điện thoại vẫn chỉ phát thông báo khi Codex cần bạn trả lời.
+Nếu đang ở cuối chat, bạn thấy các thay đổi mới ngay khi ứng dụng đồng bộ. Vuốt lên đọc phần trước, ứng dụng giữ vị trí của bạn và hiện **Xem cập nhật** khi lịch sử thay đổi. Chạm nút hoặc trở xuống cuối chat để xem. Dấu này chỉ xuất hiện trong chat. Điện thoại vẫn chỉ phát thông báo khi Codex cần bạn trả lời.
 
 Umi Link chỉ theo dõi cuộc chat hiện tại. Khi mở thanh bên, chuyển sang ứng dụng khác hoặc ngắt kết nối, điện thoại ngừng theo dõi. Nếu tín hiệu bị bỏ lỡ, ứng dụng tự kiểm tra lại. Khi dữ liệu không còn khớp, ứng dụng tải lại trang tin mới nhất. Nâng cấp cả hai máy để dùng cơ chế này.
+
+## Chạy lệnh giữa hai thiết bị
+
+Trong **Thiết bị** trên Windows, bật **Terminal** cho đúng điện thoại. Quyền này mặc định tắt và độc lập với **Toàn quyền Codex**. Mỗi yêu cầu chỉ áp dụng cho một dòng lệnh, tối đa 1.200 ký tự, hết thời hạn nếu không được duyệt.
+
+- Android gửi tới Windows qua **Kết nối → Terminal**. Nhập lệnh, chẳng hạn `Get-Date`, rồi bấm **Gửi để duyệt**. Trên PC xem tên thiết bị, đường truyền và lệnh, rồi bấm **Chạy một lần** hoặc **Từ chối**. PowerShell chạy trong tài khoản người dùng thường và có thể thay đổi dữ liệu mà tài khoản được phép sửa.
+- Windows gửi tới Android qua **Thiết bị → Chạy trên Android**. Mở khóa điện thoại, mở Umi Link và dừng chiếu màn hình trước khi duyệt. Dùng `uname -m` để kiểm tra. Tiến trình Android cách ly không có quyền root, ADB hoặc dữ liệu riêng của ứng dụng.
+- Với lệnh dài, phải cuộn đến cuối để duyệt. Lệnh chạy tối đa 30 giây, kết quả trả về tối đa 32.000 ký tự. Hãy đọc toàn bộ lệnh và tránh nhập mật khẩu, khóa hoặc mã truy cập. Thu hồi quyền hoặc ngắt kết nối sẽ hủy yêu cầu đang chờ, không hoàn tác thay đổi đã xảy ra.
+
 
 ## Truy cập qua Internet
 
@@ -180,9 +219,9 @@ Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im 
 1. Cập nhật Umi Link ở cả hai máy. Dùng cùng tài khoản Windows với Codex Desktop. Mở **Dự án** trên PC, chọn từng thư mục muốn chia sẻ hoặc bật **Đồng bộ thanh bên Codex**.
 2. Vào **Thiết bị** trên PC. Dưới tên đúng điện thoại, bật **Toàn quyền Codex** và chọn **Cho phép thiết bị này**. Nếu bạn dùng Codex Desktop ở chế độ toàn quyền, thiết bị này có thể yêu cầu chạy lệnh, sửa và xóa tệp ngoài dự án. Chỉ cấp cho máy tin cậy. Quyền Internet và Nguồn PC vẫn được quản lý riêng.
 3. Vuốt sang phải trên điện thoại. Chọn **Dự án** hoặc **Gần đây**, chạm tên chat đang dùng. Nếu cạnh ô nhập hiện **Codex PC**, bạn có thể gửi thẳng. Để trả lời biểu mẫu, dùng **Cần phản hồi**.
-4. Tin được đưa vào hàng đợi của đúng cuộc chat hiện có. Khi Codex đang chạy, tin chờ tới lượt kế tiếp. Có thể mất vài giây để Desktop đọc hàng đợi. Nếu chat chưa mở, Umi Link có thể đưa cửa sổ Codex tới chat đó. Lệnh dừng và bổ sung trực tiếp của Umi Link chỉ dành cho lượt chạy ở chế độ cơ bản.
+4. Khi chat rảnh, PC chuyển tin vào đúng cuộc trò chuyện và có thể mở cửa sổ Codex tại chat đó. Khi thấy vòng quay, gõ thêm yêu cầu và bấm **Bổ sung yêu cầu**. Với lượt do Umi Link mở, tin được thêm trực tiếp bằng mã lượt hiện tại. Với lượt do Desktop giữ, Umi Link thử **Chuyển hướng** trên đúng tin trong cửa sổ Codex. Các tin bổ sung gần nhau được xử lý theo thứ tự gửi.
 
-Nếu không nhận được xác nhận, mở lại chat để kiểm tra hàng đợi và lịch sử trước khi gửi lần nữa. Nếu Codex trên PC chưa hỗ trợ hàng đợi, hãy cập nhật Codex. Hội thoại đã lưu trữ chỉ cho đọc. Không cần đóng phiên Desktop, sao chép lịch sử hay tạo nhánh.
+Để dùng Chuyển hướng, cần Desktop hỗ trợ hàng đợi, cửa sổ truy cập được, tên chat nhận diện được và nút tiếng Việt hoặc tiếng Anh. Umi Link kiểm tra mã tin và mã lượt, cố rút đúng tin của mình nếu thao tác thất bại. Nếu báo **chưa xác nhận**, kiểm tra lịch sử trước khi gửi lại. Nếu lượt vừa kết thúc và tin đã được nhận ở lượt khác, ứng dụng báo riêng. Chat đã lưu trữ cần khôi phục trước khi gửi. Không cần sao chép lịch sử hay tạo nhánh.
 
 Chưa bật quyền này, điện thoại vẫn có thể đọc nội dung được chia sẻ và dùng chế độ cơ bản để tạo chat, tiếp tục các chat do Umi Link quản lý. Chế độ cơ bản tuân theo quyền thư mục. Trong lúc lượt cơ bản đang chạy, chờ nó kết thúc trước khi nhập ở Codex Desktop. Umi Link đóng tiến trình giữ quyền ghi khi xử lý xong. Cả hai chế độ chat đều dùng được qua Wi-Fi mà không cần root, gỡ lỗi USB hoặc Trợ năng.
 
@@ -190,17 +229,20 @@ Chưa bật quyền này, điện thoại vẫn có thể đọc nội dung đư
 
 - Mở một cuộc trò chuyện có nhãn **Codex PC**. Gõ vào ô nhập rồi chọn **Hẹn gửi** phía trên, hoặc mở **Hẹn gửi** trước rồi soạn tin. Chọn **5 phút**, **15 phút**, **1 giờ**, **Mai 8h** hoặc chọn ngày và giờ theo đồng hồ thiết bị. Kiểm tra tên chat và thời điểm trên nút gửi. Đợi xác nhận đã đặt lịch.
 - Chạm **Đã hẹn** trong chat để xem các tin đang chờ. Biểu tượng đồng hồ cạnh **Trò chuyện mới** trên điện thoại mở danh sách của máy đó. Trên Windows, vào **Hội thoại → Tin nhắn đã hẹn** để xem và quản lý lịch của tất cả thiết bị. Dùng bút chì để sửa, thùng rác để hủy trước khi PC bắt đầu chuyển tin.
-- Máy tính giữ lịch. Điện thoại có thể tắt mạng sau khi PC xác nhận. Đến giờ, PC cần thức, Umi Link đang chạy, kết nối không bị tạm dừng và Codex sẵn sàng. Nếu quá giờ tối đa 15 phút, Umi Link vẫn có thể chuyển tin. Trễ lâu hơn, bạn cần chọn giờ mới. Giờ hẹn là lúc chuyển vào hàng đợi, Codex có thể bắt đầu xử lý sau đó.
+- PC giữ lịch. Điện thoại có thể tắt mạng sau khi PC xác nhận. Đến giờ cần PC thức, Umi Link đang chạy, kết nối không bị tạm dừng và Codex sẵn sàng. Nếu đang chạy một lượt, Umi Link thử bổ sung vào lượt đó. Khi tiến trình vẫn hoạt động, thời gian chờ kỹ thuật tối đa là 10 giây. Sau khi khởi động lại, mọi lịch chưa gửi đã quá hạn chuyển thành **Lỡ hẹn · Chưa gửi**. Không tự gửi bù.
 - Mỗi thiết bị giữ tối đa 24 tin văn bản, mỗi tin tối đa 12.000 ký tự, trong vòng 366 ngày. Gỡ ảnh khỏi bản nháp trước khi đặt giờ. Giờ được lưu theo thời điểm tuyệt đối và hiển thị theo múi giờ của thiết bị đang xem.
-- Nếu thấy **Cần kiểm tra trong chat**, hãy kiểm tra lịch sử và hàng đợi. Umi Link không tự gửi lại tin chưa rõ kết quả. Tin đã chuyển thành công được xóa khỏi lịch. Tin đã lỡ, bị chặn hoặc chưa rõ kết quả được dọn sau 7 ngày. Thu hồi Toàn quyền Codex hoặc hủy ghép sẽ xóa các lịch còn lại của thiết bị. Lệnh đã được Codex nhận cần được quản lý trong chính Codex.
+- Xem biểu tượng đồng hồ để kiểm tra lại kể cả sau khi kết nối lại. **PC đã nhận · Chờ Codex** nghĩa là tin đã vào hàng đợi. **Codex đã nhận** và **Đã bổ sung vào lượt đang chạy** là các kết quả có xác nhận. Dòng bên dưới ghi giờ hẹn và giờ xác nhận. **Chưa xác nhận được** nghĩa là cần xem lịch sử trước khi gửi lại. Nếu PC tắt, cần mở lại Umi Link trên PC để điện thoại đọc được kết quả.
+- Khi đã chuyển tin, PC xóa nội dung khỏi bản ghi giao nhận. Kết quả giữ tối đa 7 ngày, tối đa 24 biên nhận thành công mới nhất trên mỗi thiết bị và 128 trên PC. Tin lỡ hẹn có thể chọn giờ khác. Thu hồi quyền hoặc hủy ghép xóa lịch của thiết bị theo phạm vi quyền. Xóa biên nhận không rút tin mà Codex đã nhận.
 
 ![Chọn giờ gửi trong một cuộc trò chuyện](preview/android-schedule.png)
 
 ## Hạn mức và tốc độ
 
-Chạm **Tổng nhóm** để xem các tài khoản dạng TK 01, TK 02… Mỗi tài khoản có tối đa 100% cho một cửa sổ. Ví dụ, ba tài khoản còn 70%, 80% và 100% sẽ có tổng 250%. Đây là phép cộng phần trăm, không phải tổng số token được cấp.
+Chạm **Tổng nhóm** để xem các tài khoản dạng TK 01, TK 02… Mỗi tài khoản có tối đa 100% cho một cửa sổ. Ví dụ, ba tài khoản còn 70%, 80% và 100% sẽ có tổng 250%. Tỷ lệ này thể hiện tổng phần trăm còn lại của các tài khoản.
 
-Umi Link đọc nhóm đang hoạt động và mẫu hạn mức gần nhất mà Cockpit lưu trên PC. Nếu không xác định được nhóm, nhãn **Tổng acc** biểu thị tổng các tài khoản cục bộ có dữ liệu. Tốc độ tok/s lấy từ phản hồi thành công gần nhất có số liệu. Thời điểm lấy mẫu có thể khác thanh Cockpit đang mở. Thời điểm và nguồn nằm trong bảng chi tiết. Không có thao tác đổi tài khoản hoặc đánh thức tài khoản.
+Umi Link đọc nhóm đang hoạt động và mẫu hạn mức gần nhất mà Cockpit lưu trên PC. Nếu không xác định được nhóm, nhãn **Tổng tài khoản** biểu thị tổng các tài khoản cục bộ có dữ liệu. Tốc độ tok/s lấy từ phản hồi thành công gần nhất có số liệu. Thời điểm lấy mẫu có thể khác thanh Cockpit đang mở. Thời điểm và nguồn nằm trong bảng chi tiết. Không có thao tác đổi tài khoản hoặc đánh thức tài khoản.
+
+Khi không có số liệu Cockpit, app hỏi Codex đang đăng nhập trên PC. Nhãn **Cá nhân** hiển thị phần trăm còn lại theo đúng khung 5 giờ hoặc tuần, kèm mốc đặt lại nếu Codex cung cấp. Một số tài khoản API hoặc nhà cung cấp khác không trả số liệu này. Umi Link không suy đoán số còn lại. Muốn ẩn trên điện thoại, tắt **Hạn mức Codex trên điện thoại** trong cài đặt PC.
 
 - **Kết nối → Đo tốc độ** đo 60 lượt đi và về của bản tin nhỏ.
 - PC nối Ethernet và điện thoại dùng cùng Wi-Fi có thể hoạt động không cần cáp. **Tự động** ưu tiên USB. **Ưu tiên độ trễ thấp** chỉ giữ chế độ Wi-Fi hiệu năng cao trong lúc dùng ứng dụng.
@@ -239,8 +281,8 @@ Với Android hỗ trợ gỡ lỗi không dây, chọn **ADB Wi-Fi** và làm t
 | Không thấy câu hỏi | Kiểm tra hai công tắc trên PC, giữ đúng biểu mẫu Desktop đang mở hoặc kiểm tra thẻ trong chat chạy bằng Umi Link |
 | Không hiện thông báo | Kiểm tra quyền Android và kênh **Codex cần phản hồi**. Xem điện thoại còn kết nối, ứng dụng có bị dừng nền hay không |
 | Xem điện thoại nhưng không chạm được | Kiểm tra chế độ chỉ xem của scrcpy hoặc quyền Trợ năng và quyền chạm của phiên chiếu Android |
-| Codex báo lỗi đăng nhập hoặc model | Kiểm tra Codex CLI và tài khoản trên PC, sau đó nhấn thử lại trong Umi Link. Ứng dụng không yêu cầu dán khóa API vào điện thoại |
-| Thiếu số liệu Cockpit | Mở Cockpit và kiểm tra nhóm đang dùng. Có thể hoạt động bình thường khi không có Cockpit |
+| Chưa tìm thấy Codex hoặc không kết nối được | Mở Codex trong ChatGPT trên Windows, kiểm tra đăng nhập, cập nhật ChatGPT rồi chọn Kết nối lại. Nếu gói ứng dụng không chứa bộ xử lý Codex, có thể dùng bản Codex cài riêng |
+| Thiếu hạn mức | Xem nhãn tổng hoặc Cá nhân, kiểm tra chia sẻ hạn mức trên PC. Hạn mức không được cung cấp sẽ để trống |
 | Cần dừng hẳn | Vào **Cài đặt → Thoát ứng dụng** trên PC. Nút X có thể thu xuống khay. Để thu hồi thiết bị, vào **Thiết bị** và hủy ghép |
 
 ## Dữ liệu và quyền

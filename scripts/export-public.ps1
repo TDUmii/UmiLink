@@ -10,7 +10,7 @@ if((Test-Path -LiteralPath $out) -and ((Get-Item -LiteralPath $out).LinkType -or
 $files=@(Get-Content -LiteralPath "$PSScriptRoot\public-files.txt" -Encoding UTF8 |Where-Object {$_})
 if(($files|Sort-Object -Unique).Count -ne $files.Count){throw 'Duplicate public entry'}
 $binary='^(art/umi\.ico|android/res/drawable-nodpi/umi(?:_monochrome|_foreground)?\.png|docs/preview/(?:android|windows)(?:-[a-z0-9-]+)?\.png)$'
-$text='^(?:(?:host|ui|tests|android|art|docs|scripts)/[a-zA-Z0-9_./-]+\.(?:java|txt|css|html|cs|csproj|ts|tsx|mjs|svg|xml|md|manifest|ps1)|(?:host|tests)/packages\.lock\.json|(?:package(?:-lock)?|tsconfig|global)\.json|(?:README|SECURITY|CHANGELOG|THIRD-PARTY)\.md|\.gitignore|\.gitattributes)$'
+$text='^(?:(?:host|ui|tests|android|art|docs|scripts)/[a-zA-Z0-9_./-]+\.(?:java|txt|css|html|cs|csproj|ts|tsx|mjs|svg|xml|md|manifest|ps1|iss)|(?:host|tests)/packages\.lock\.json|(?:package(?:-lock)?|tsconfig|global)\.json|(?:README|SECURITY|CHANGELOG|THIRD-PARTY)\.md|\.gitignore|\.gitattributes)$'
 $blocked='(?i)(?:-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:github_pat_|gh[pousr]_|sk-proj-)[A-Za-z0-9_\-]{20,}|(?<!\w)Bearer\s+[A-Za-z0-9_.\-]{24,}|[a-z]:[/\\]+users[/\\]+[^\\/\s]+[/\\]|[a-z]:[/\\]+(?:code|applications)[/\\]+|https?://[^\s/@]+:[^\s/@]+@)'
 foreach($name in $files){
     if($name.Contains('..') -or $name -match '(?:^|/)(?:\.|bin/|obj/|dist/|www/|node_modules/)' -and $name -notin '.gitignore','.gitattributes'){throw "Unpublishable path $name"}

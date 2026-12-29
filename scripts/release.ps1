@@ -46,6 +46,7 @@ Copy-Item -LiteralPath art\umi.ico -Destination "$pkg\UmiLink.ico"
 Copy-Item -LiteralPath docs\HUONG-DAN.md,docs\KIEM-THU.md -Destination "$pkg\docs"
 Copy-Item -LiteralPath docs\preview\android.png,docs\preview\android-reader.png,docs\preview\android-schedule.png,docs\preview\android-drawer.png,docs\preview\android-activity.png,docs\preview\android-terminal.png,docs\preview\android-modes.png,docs\preview\android-reply.png,docs\preview\android-request.png,docs\preview\android-connection.png,docs\preview\android-power.png,docs\preview\windows.png,docs\preview\windows-devices.png,docs\preview\windows-internet.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath docs\preview\android-connect.png,docs\preview\android-pair.png,docs\preview\android-security.png,docs\preview\android-storage.png,docs\preview\android-updates.png,docs\preview\windows-android.png,docs\preview\windows-pair.png,docs\preview\windows-qr.png,docs\preview\windows-updates.png -Destination "$pkg\docs\preview"
+Copy-Item -LiteralPath docs\preview\android-computers.png,docs\preview\android-media.png,docs\preview\android-manage.png,docs\preview\windows-available.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath www\notices.txt -Destination "$legal\interface.txt"
 New-Item -ItemType Directory -Path "$pkg\android" -Force | Out-Null
 Copy-Item -LiteralPath android\NOTICES.txt -Destination "$pkg\android\NOTICES.txt"
@@ -94,8 +95,10 @@ Copy-Item -LiteralPath "$pkg\UmiLink.apk" -Destination $apk -Force
 $pending="$stage\UmiLink.zip"
 [System.IO.Compression.ZipFile]::CreateFromDirectory($stage+'\Umi Link',$pending,[IO.Compression.CompressionLevel]::Fastest,$true)
 Copy-Item -LiteralPath $pending -Destination $zip -Force
+& "$PSScriptRoot\build-setup.ps1" -PackageRoot $pkg
+$setup=Join-Path $root "dist\UmiLink-$version-Setup-x64.exe"
 $sum=Join-Path $root 'dist\SHA256SUMS.txt'
-@($zip,$apk)| ForEach-Object { ((Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($_)) } |Set-Content -LiteralPath $sum -Encoding ascii
+@($setup,$zip,$apk)| ForEach-Object { ((Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($_)) } |Set-Content -LiteralPath $sum -Encoding ascii
 [IO.Compression.ZipFile]::ExtractToDirectory($zip,"$stage\verify")
 foreach($file in $files){
     $name=$file.FullName.Substring($pkg.Length+1)

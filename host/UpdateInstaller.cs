@@ -20,6 +20,19 @@ internal static class UpdateInstaller
             catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
         }
     }
+    // In-app updates intentionally keep Inno Setup's uninstall log and
+    // shortcuts. Refresh only our matching per-user Apps & Features entry.
+    internal static void RefreshRegistration()
+    {
+        try{
+            const string uninstall=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\UmiLink.Desktop_is1";
+            using var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(uninstall,true);
+            if(key?.GetValue("InstallLocation") is not string location||Environment.ProcessPath is not string file||
+               !Path.IsPathFullyQualified(location)||!Paths.Equals(Path.GetFullPath(Path.Combine(location,"UmiLink.exe")),file))return;
+            var version=ReleaseManifest.Current;
+            if(key.GetValue("DisplayVersion") as string!=version)key.SetValue("DisplayVersion",version);
+        }catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException){}
+    }
     public static string CreateStaging(string home)
     {
         string parent=Path.GetFullPath(Path.Combine(home,"updates"));

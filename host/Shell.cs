@@ -17,19 +17,26 @@ internal sealed class Shell : IDisposable
     private readonly Action<string> window;
     private readonly object sync=new();
     private readonly Queue<object> log=new();
+    internal DesktopMedia Media {get;}=new();
     public bool Tray => data.Current.Minimize;
-    public bool Active => codex.ActiveCount>0;
+    public bool Active => codex.ActiveCount>0||codex.Delivering;
     public bool CanScan=>server.PairOpen;
     public event Action<byte[]>? Video;
-    public void HideScreen(){if(server.Cast.Active)server.Cast.Stop("Cửa sổ PC đã đóng.");}
+    public event Action<string>? UpdateAvailable;
+    public void HideScreen(){Media.Close();ui(new{kind="mediaCleared"});if(server.Cast.Active)server.Cast.Stop("Cửa sổ PC đã đóng.");}
     public Shell(Storage storage,Action<object> post,Action<string> action)
     {
         data=storage;ui=post;window=action;
         codex=new(data);server=new(data,codex);usb=new(data);mirror=new(data,usb);
-        updates=new(data,ui,()=>Active||mirror.Busy||server.Cast.Active||server.Power.Waiting,()=>window("quit"));
+        server.Terminal.Local+=ui;
+        server.Terminal.Prompt+=()=>window("show");
+        updates=new(data,ui,()=>Active||mirror.Busy||server.Cast.Active||server.Power.Waiting||server.Terminal.Busy,()=>window("quit"));
+        updates.Available+=version=>UpdateAvailable?.Invoke(version);
         mirror.Changed+=Local;mirror.Notice+=Toast;
         server.Cast.Changed+=Local;
         server.Cast.Frame+=bytes=>Video?.Invoke(bytes);
+        cockpit.Personal=codex.ReadPersonalQuota;
+        codex.QuotaChanged+=cockpit.Recheck;
         server.Quota=cockpit.View;
         cockpit.Updated+=p=>{ui(p);if(data.Current.ShareQuota)server.Broadcast(p);};
         codex.DesktopMonitoring=()=>server.Online;
@@ -57,7 +64,7 @@ internal sealed class Shell : IDisposable
         var s=data.Current;
         object[] entries;lock(sync) entries=log.Reverse().ToArray();
         ui(new {kind="local",name=s.Name,version=ReleaseManifest.Current,lan=s.Lan,usb=s.Usb,paused=s.Paused,minimize=s.Minimize,
-            folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
+            folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
             remote=new{s.Internet,s.FixedHost,s.Locate,tunnel=server.Tunnel},power=server.Power.View(),device=usb.Info,log=entries,
             mirror=mirror.View(),cast=server.Cast.View(),desktopQuestions=s.DesktopQuestions,shareQuota=s.ShareQuota});
     }
@@ -70,11 +77,15 @@ internal sealed class Shell : IDisposable
             switch(op)
             {
                 case "ready": Local();ui(codex.State());ui(cockpit.View());break;
-                case "update":await updates.Request(p.Str("action",16),p.Is("value"));break;
+                case "update":await updates.Request(p.Str("action",16),p.Is("value"),p.Str("version",24));break;
                 case "mirror":await Task.Run(()=>mirror.Handle(p));break;
                 case "castStart":server.StartCast(p);break;
                 case "castCommand":server.Cast.Command(p);break;
                 case "castStop":server.Cast.Stop();break;
+                case "terminalPhone":server.RunOnPhone(p);break;
+                case "terminalDecision":await server.Terminal.Decide(p.Str("ticket",80),p.Is("accept"));break;
+                case "mediaOpen":await Media.Open(p,codex,ui);break;
+                case "mediaClose":Media.Close(p.Str("rid",80));break;
                 case "openCodex":
                     if(Guid.TryParseExact(p.Str("thread",64),"D",out var thread))
                         Process.Start(new ProcessStartInfo("codex://threads/"+thread.ToString("D")){UseShellExecute=true});
@@ -174,5 +185,5 @@ internal sealed class Shell : IDisposable
         }
         catch(Exception e) {ui(new {kind="error",op,message=Json.ShortError(e)});}
     }
-    public void Dispose(){updates.Dispose();server.Dispose();mirror.Dispose();cockpit.Dispose();usb.Dispose();codex.Dispose();data.Dispose();}
+    public void Dispose(){Media.Close();updates.Dispose();server.Dispose();mirror.Dispose();cockpit.Dispose();usb.Dispose();codex.Dispose();data.Dispose();}
 }

@@ -26,8 +26,7 @@
 .mobile .sheet .row,.mobile .sheet .pick-row{min-height:52px}
 .mobile .sheet :is(.option-list,.phone-projects){max-height:none;overflow:visible;overscroll-behavior-y:auto}
 .mobile .sheet .act-code pre{max-height:none;overscroll-behavior-y:auto;overflow:visible}
-.mobile .sheet :is(.photo-reader,textarea,.scroll){overscroll-behavior-y:auto}
-.mobile .sheet .photo-reader,.mobile .sheet:has(.photo-reader){touch-action:pan-x pan-y pinch-zoom}
+.mobile .sheet :is(textarea,.scroll){overscroll-behavior-y:auto}
 .mobile .sheet:has(.reply-body){max-height:94dvh}
 .mobile .sheet .sheet-buttons{flex-wrap:wrap}
 .mobile .sheet .btn{min-height:46px;white-space:normal}

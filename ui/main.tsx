@@ -17,6 +17,10 @@ import './activity.css'
 import './computer.css'
 import './onboarding.css'
 import './conversation.css'
+import './media.css'
+import './thread-actions.css'
+import {TerminalConsent} from './Terminal'
+import './terminal.css'
 import type {Controls} from './link'
 
 function App(){
@@ -53,13 +57,15 @@ function App(){
   else if(p.kind==='powerAck'&&p.cancelled)notify('Đã hủy thao tác nguồn.')
   else if(p.kind==='alertSettings')setAlerts(p as unknown as Alerts)
   else if(p.kind==='focusReply'&&p.host===known.current&&p.ticket){go('chats');setDetail(true);selectReply(p.ticket)}
+  else if(p.kind==='desktopActivity')sync(prev=>({...prev,desktopActive:p.threads}))
   else if(p.kind==='state')sync(p as unknown as State)
   else if(p.kind==='local')setPC(p as unknown as PC)
   else if(p.kind==='mobile'){
     const next=p as unknown as Phone
     if(next.status!=='online')setControls(undefined)
-    if(next.selected&&known.current&&next.selected!==known.current&&next.status!=='online'){
-      selectReply('');sync(empty);allowQuota(false);setQuota(undefined)
+    if(known.current&&next.selected!==known.current){
+      selectReply('');sync(empty);select('');allowQuota(false);setQuota(undefined);setControls(undefined);toast(null)
+      known.current='';setDetail(true);go('home')
     }
     if(next.status==='online'&&(last.current!=='online'||known.current!==next.selected)){
      if(known.current!==next.selected){
@@ -74,7 +80,12 @@ function App(){
   else if(p.kind==='usbBusy')usbWait(p.value)
   else if(p.kind==='error'&&(!p.rid||page!=='chats'||!detail&&mobile))notify(p.message,true)
  })
- useEffect(()=>{send('ready')},[])
+ useEffect(()=>{
+   const full=()=>notify('Đã có 32 bản nháp. Hãy gửi hoặc xóa bớt một bản rồi đổi máy.',true)
+   window.addEventListener('umi-draft-full',full)
+   send('ready')
+   return()=>window.removeEventListener('umi-draft-full',full)
+ },[])
  const mode=()=>{theme(!light);localStorage.setItem('theme',light?'dark':'light')}
  const chat=<Chat key={mobile?known.current||'phone':'desktop'} state={state} desktopChat={!mobile||!!controls?.desktopChat} visible={page==='chats'&&online} project={project} choose={choose} phone={phone} detail={detail} setDetail={setDetail} online={online} manage={()=>go('projects')} connection={()=>{setDetail(true);go('home')}} settings={()=>{setDetail(true);go('settings')}} quota={mobile?<QuotaBar q={quota} enabled={shareQuota}/>:undefined} openReply={openReply}/>
  return <div className={'app '+(mobile?'mobile':'desktop')+(light?' light':'')}>
@@ -84,6 +95,7 @@ function App(){
    </Mobile>:pc?<Desktop pc={pc} state={state} page={page} go={go} usbBusy={usbBusy} light={light} theme={mode} choose={choose} openReply={openReply} quota={quota}>{chat}</Desktop>:
     <div className="boot"><Brand/><LoaderCircle className="spin"/></div>}
   <ReplySheet key={host} state={state} online={online} ticket={reply} select={selectReply} close={()=>selectReply('')} notify={notify}/>
+  {!mobile&&<TerminalConsent/>}
   {notification&&<div role="status" className={'toast '+(notification.error?'error':'')}>{notification.error?<CircleAlert/>:<CircleCheck/>}<span>{notification.text}</span><IconButton label="Đóng thông báo" onClick={()=>toast(null)}><X/></IconButton></div>}
  </div>
 }

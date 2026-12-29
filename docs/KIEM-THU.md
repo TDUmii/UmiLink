@@ -1,6 +1,17 @@
-# Kiểm thử Umi Link 1.5.1
+# Kiểm thử Umi Link 1.6.0
 
-## Đồng bộ và chuyển phiên
+## Phiên bản 1.6.0
+
+- Chạy bộ xử lý Codex đi kèm ChatGPT trong gói Windows với thư mục cấu hình thử. Khi đường dẫn thực thi chỉ chứa thư mục hệ thống Windows, Umi Link vẫn chọn được bản đi kèm ứng dụng, khởi tạo giao thức và đọc 12 mô hình. Số mô hình tùy phiên bản trên từng máy.
+- Một phiên Codex thật dùng dịch vụ mô hình giả lập chậm trên loopback. Sau tin đầu, ba tin bổ sung được phản hồi ở 15, 8 và 2 ms, tin hẹn được chấp nhận sau giờ đặt 397 ms khi lượt vẫn chạy. Đọc lại từ tiến trình thứ hai cho thấy đủ năm mã tin trên một mã lượt. Đây là phép đo cục bộ cho lượt do Umi Link mở, không đo độ trễ mạng Internet hoặc mô hình sản xuất.
+- Cửa sổ WebView2 thử riêng nhận đúng thao tác Chuyển hướng qua Windows UI Automation. Các trường hợp khác tiêu đề, sai nội dung hoặc lượt đã dừng đều bị chặn. Chưa thử gửi vào một lượt đang chạy của ứng dụng Codex Desktop thật. Kết quả này phụ thuộc bố cục, ngôn ngữ và trạng thái cửa sổ Desktop.
+- Android 15 trên máy ảo, WebView thật, APK đã ký và hai PC thử độc lập. Kiểm tra kết nối qua chuyển tiếp USB và Wi-Fi mô phỏng cục bộ với giao thức ghép thật. Chuyển về máy đầu có lại bản nháp riêng. Máy thứ hai không được dùng quyền Terminal của máy đầu. Đã lưu trữ cùng lúc hai chat, khôi phục một và xóa một chat trong kho. Đọc lại danh sách trên PC khớp kết quả.
+- Chạm mở PNG, phóng 225%, kéo ảnh, rời ứng dụng và mở lại. Phát MP4, tua và xoay ngang. Tệp đúng 200.000.000 byte bị chặn. Đặt mạng Android ở chế độ tính phí, xác nhận chặn mặc định, bật ảnh riêng vẫn chặn video và yêu cầu xác nhận dung lượng video sau khi cho phép. Chưa đo cước mạng di động thật.
+- Kiểm tra từ chối và duyệt lệnh Android một lần. Kết quả báo UID tiến trình cách ly. Kiểm tra chiều điện thoại gửi lệnh xem thời gian qua PowerShell trên Windows. Các kiểm thử phiên TLS bao gồm thu hồi quyền và phản hồi sai mã.
+- Kiểm tra cài lại và gỡ bộ cài trong thư mục riêng, chặn khi ứng dụng còn chạy và bảo toàn tệp không thuộc gói. Kiểm tra giao diện khi báo bản mới, bỏ qua, xem lại và nhận bản tiếp theo. Các hình minh họa xuất từ dữ liệu mẫu.
+- Không dùng dữ liệu chat cá nhân để thử xóa. Trên bản này chưa kiểm tra lại bằng Xiaomi hoặc Samsung thật, mạng di động thật hay chuyển giữa hai máy Windows ở hai địa điểm khác nhau.
+
+## Đồng bộ và chuyển phiên của bản 1.5.1
 
 - Trong một cuộc chat kiểm thử trên Codex Desktop, hai lần đọc sau tin mới đã dùng lại 17 dòng có sẵn. Dữ liệu JSON của hai phản hồi có tổng 1.392 byte so với 8.552 byte nếu lặp lại các dòng không đổi trong cùng cấu trúc phản hồi. Nội dung ghép lại trùng từng byte với trang tải đầy đủ. Đây là một mẫu dùng dữ liệu thử, chưa tính chi phí giao thức và mã hóa.
 - Đo từ khi thay đổi tệp thử trên Windows cho tới khi PC phát tín hiệu. Trong 30 mẫu với chu kỳ kiểm tra 120 ms, trung vị là 63,7 ms và phân vị 95 là 110,6 ms. Phép đo không bao gồm mạng, thời gian Codex xử lý, ghi hội thoại thật hoặc vẽ lại màn hình Android.

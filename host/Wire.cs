@@ -10,6 +10,7 @@ namespace UmiLink;
 internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string name, string via) : IDisposable
 {
     public bool SupportsControls {get;init;}
+    public bool SupportsTerminal {get;init;}
     public bool SupportsBoundInternet {get;init;}
     public string SessionId {get;} = Json.Id();
     public string Kid { get; } = kid;
@@ -38,7 +39,7 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
     {
         lock (gate)
         {
-            return new {kid=Kid,name=Name,via=Via,ip=Via=="wifi"?Address:"", rtt=recent.Count==0?(double?)null:recent.Last(),
+            return new {kid=Kid,name=Name,via=Via,terminal=SupportsTerminal,ip=Via=="wifi"?Address:"", rtt=recent.Count==0?(double?)null:recent.Last(),
                 series=recent.ToArray(),testing,count=testing?samples.Count:0,measured};
         }
     }
@@ -109,6 +110,7 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
                         break;
                     // A receipt changes the authorization state used by the next sync.
                     // Keep it in wire order without serializing long Codex operations.
+                    case "mediaStart":case "mediaPull":case "mediaStop":
                     case "routeSaved": await handle(p);break;
                     case "benchmark": Benchmark(); break;
                     case "castStatus":

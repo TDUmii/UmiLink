@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.umi.codexlink"
-    android:versionCode="10501" android:versionName="1.5.1">
+    android:versionCode="10600" android:versionName="1.6.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
@@ -26,6 +26,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service android:name=".TerminalService" android:process=":terminal" android:isolatedProcess="true" android:exported="false" android:stopWithTask="true"/>
         <service android:name=".ConnectedService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="connectedDevice"/>
         <service android:name=".CastService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="mediaProjection"/>
         <service android:name=".TouchService" android:label="@string/input_title" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

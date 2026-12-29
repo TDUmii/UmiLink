@@ -104,7 +104,8 @@ public sealed class DeliveryTests : IDisposable
         Parallel.For(0,18,_=>{if(b.Claim(j,true) is {} claim)result.Add(claim);});
         var sending=Assert.Single(result);Assert.True(b.Sending(sending));Assert.Null(b.Due());
         Assert.Throws<InvalidOperationException>(()=>b.Cancel(owner,sending.Id,sending.Revision));
-        b.Finish(sending,"accepted");Assert.Empty(Open().View(owner));
+        b.Finish(sending,"accepted");var receipt=Assert.Single(Open().View(owner));
+        Assert.Equal("accepted",receipt.State);Assert.Equal("",receipt.Text);Assert.Equal(now,receipt.Sent);Assert.Null(Open().Due());
     }
     [Fact]
     public void CrashAfterClaimDoesNotResendAndReviewExpires()

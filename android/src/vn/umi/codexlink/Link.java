@@ -21,7 +21,9 @@ final class Link {
     private final Consumer<String> emit;
     private final Consumer<JSONObject> events;
     private final RemoteRoutes routes;
+    final MediaTransfer media;
     private final BiConsumer<Session,JSONObject> authenticate;
+    private final BiConsumer<Session,JSONObject> terminal;
     private String powerRid="",powerAction="",routeNote="";
     private volatile Session confirming;
     private long powerDeadline,remoteRetry,localUntil=now()+3200;
@@ -34,6 +36,7 @@ final class Link {
     private final String label;
     private final boolean voice;
     private volatile boolean closed,foreground,started,manual,working,confirmLocal,confirmedPC;
+    private volatile long browseUntil;
     private volatile String selected,mode,status="scanning",code="",error="",ip="",joining="",expected="",display="";
     private volatile long retryAt,startedAt,manualUntil;
     private volatile int generation;
@@ -77,6 +80,7 @@ final class Link {
         final String pin,id,via;
         final int gen;
         boolean power,registered,enrolling;
+        volatile boolean terminal;
         volatile boolean countdown;
         Session(Identity identity,Socket tcp,String via,int gen)throws Exception{this(identity,tcp,via,gen,"");}
         Session(Identity identity,Socket tcp,String via,int gen,String expected)throws Exception{
@@ -143,14 +147,15 @@ final class Link {
             else if("castTouch".equals(kind))TouchService.run(msg);
         }
     }
-    Link(Context context,Consumer<String> out,Consumer<JSONObject> events,BiConsumer<Session,JSONObject> auth){
+    Link(Context context,Consumer<String> out,Consumer<JSONObject> events,BiConsumer<Session,JSONObject> auth,BiConsumer<Session,JSONObject> terminal){
         app=context.getApplicationContext();emit=out;this.events=events;prefs=app.getSharedPreferences("link-v1",Context.MODE_PRIVATE);
-        routes=new RemoteRoutes(prefs);authenticate=auth;
+        routes=new RemoteRoutes(prefs);authenticate=auth;this.terminal=terminal;
+        media=new MediaTransfer(app,emit,s->uiVisible&&same(s),writer,pool);
         String model=Build.MODEL;
         if(!model.toLowerCase(Locale.ROOT).contains(Build.MANUFACTURER.toLowerCase(Locale.ROOT)))model=Build.MANUFACTURER+" "+model;
         label=model;
         voice=new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(app.getPackageManager())!=null;
-        selected=prefs.getString("last","");mode=prefs.getString("mode","auto");
+        selected=prefs.getString("last","");mode=prefs.getString("mode."+selected,prefs.getString("mode","auto"));
         if("remote".equals(mode)&&!routes.available(selected))mode="auto";
         if(!selected.isEmpty()){status="reconnecting";display=prefs.getString("name."+selected,"PC");}
     }
@@ -166,7 +171,7 @@ final class Link {
                 }catch(Exception e){fail("Không tạo được danh tính Android. Hãy mở khóa máy và thử lại.");}
             });
         }
-        publish();
+        publish();media.settings();
         if(live!=null)transmit(obj("op","sync"));
     }
     boolean same(Session s){return s!=null&&s==live&&s.gen==generation&&!closed&&foreground;}
@@ -192,7 +197,12 @@ final class Link {
         confirming=s;powerRid=rid;powerAction=action;powerDeadline=now()+60000;
         transmit(obj("op","powerPrepare","action",action,"rid",rid));
     }
+    void terminalReply(Session s,JSONObject msg){
+        if(!same(s)||!s.terminal||closed)return;
+        writer.execute(()->{try{if(same(s)&&s.terminal)s.send(msg);}catch(IOException e){s.close();}});
+    }
     private void controls(Session s,JSONObject msg){
+        s.terminal=msg.optBoolean("terminal");if(!s.terminal)terminal.accept(s,null);
         s.power=msg.optBoolean("power");s.registered=msg.optBoolean("registered");
         s.countdown=msg.optJSONObject("pending")!=null;
         if(!s.power)clearChallenge();
@@ -214,6 +224,9 @@ final class Link {
     private void resetRoute(){
         remoteFailures=0;remoteRetry=0;retryAt=0;routeNote="";localUntil=now()+3200;
     }
+    private boolean browsing(){return uiVisible&&now()<browseUntil;}
+    private boolean discoverable(){return foreground&&!idleConnection()&&(!"remote".equals(mode)||manual||browsing());}
+    private String nickname(String id){return prefs.getString("alias."+id,"");}
     private boolean useRemote(){return ("remote".equals(mode)||"auto".equals(mode))&&routes.available(selected)&&known(selected).length()==64;}
     private boolean useWifi(){return "auto".equals(mode)||"wifi".equals(mode);}
     private boolean waitingForRemote(){
@@ -235,7 +248,7 @@ final class Link {
     }
     private String known(String id){return prefs.getString("pin."+id,"");}
     synchronized void visible(boolean visible){
-        uiVisible=visible;updatePowerMode();
+        uiVisible=visible;if(!visible){browseUntil=0;media.clear(true);}updatePowerMode();
         if(!visible&&(manual||invitation!=null||"pairing".equals(status))){disconnect();return;}
         if(idleConnection())closeDiscovery();
     }
@@ -266,10 +279,10 @@ final class Link {
             hosts.put(obj("id",h.id,"name",h.name,"via",h.via,"ip",h.via.equals("usb")?"":h.address.getHostAddress(),
                 "known",!known(h.id).isEmpty(),"pair",h.pair));
         for(String key:prefs.getAll().keySet())if(key.startsWith("pin.")){
-            String id=key.substring(4);saved.put(obj("id",id,"name",prefs.getString("name."+id,"PC"),"remote",routes.enabled(id),"available",routes.available(id)));
+            String id=key.substring(4);saved.put(obj("id",id,"name",prefs.getString("name."+id,"PC"),"remote",routes.enabled(id),"available",routes.available(id),"alias",nickname(id),"mode",prefs.getString("mode."+id,"auto"),"used",prefs.getLong("used."+id,0)));
         }
         Session session=live;
-        JSONObject packet=obj("kind","mobile","name",label,"ip",ip,"status",status,"selected",selected,"host",display,
+        JSONObject packet=obj("kind","mobile","name",label,"ip",ip,"status",status,"selected",selected,"host",display,"alias",nickname(selected),
             "via",session!=null?session.via:joining,"mode",mode,"hosts",hosts,"saved",saved,"code",code,"error",error,
             "confirmed",confirmLocal,"pcConfirmed",confirmedPC||pcApproved,"manual",manual,"invite",invitation==null?JSONObject.NULL:invitation.view(),"fast",prefs.getBoolean("fast",true),"touchReady",TouchService.available(),"voiceReady",voice,
             "remoteEnabled",routes.enabled(selected),"remoteAvailable",routes.available(selected),"remoteHint",routeNote,
@@ -281,12 +294,40 @@ final class Link {
     void transmit(JSONObject msg){
         final Session s=live;
         if(s==null||!"online".equals(status)){if(!"sync".equals(msg.optString("op")))emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","PC chưa kết nối. Tin nhắn chưa được gửi.").toString());return;}
-        writer.execute(()->{try{if(live!=s)throw new IOException();s.send(msg);}
+        writer.execute(()->{try{if(live!=s)throw new IOException();
+            if(!msg.optString("image").isEmpty()&&!media.imageUpload(s,msg.optString("rid")))return;
+            s.send(msg);}
             catch(Exception e){s.close();emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Mất đường truyền. Hãy kiểm tra hội thoại trước khi gửi lại.").toString());}});
     }
     synchronized void action(JSONObject msg){
         String op=msg.optString("op"),id=msg.optString("id");
+        String intended=msg.optString("_pc");msg.remove("_pc");
+        if(!intended.isEmpty()&&!intended.equals(selected)&&!"browseHosts".equals(op)){
+            if(!msg.optString("rid").isEmpty())emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","PC đã thay đổi. Yêu cầu chưa được gửi.").toString());
+            return;
+        }
         switch(op){
+            case "browseHosts":
+                browseUntil=uiVisible&&msg.optBoolean("value")?now()+90000:0;
+                if(browsing()){pool.execute(this::usbProbe);pool.execute(this::tick);}
+                else if("remote".equals(mode))closeDiscovery();
+                publish();return;
+            case "hostAlias":
+                if(!uiVisible||!id.matches("[A-F0-9]{24}")||known(id).length()!=64)return;
+                String alias=PcChoice.nickname(msg.optString("name"));
+                if(alias==null){feedback("Tên chỉ dài tối đa 32 ký tự.");return;}
+                prefs.edit().putString("alias."+id,alias).apply();publish();return;
+            case "terminalRun":
+                if(uiVisible&&same(live)&&live.terminal&&TerminalService.valid(msg.optString("command")))transmit(msg);
+                else emit.accept(obj("kind","terminalResult","rid",msg.optString("rid"),"message","Kiểm tra lệnh và quyền Terminal trên PC.").toString());
+                return;
+            case "terminalDecision":case "terminalResult":case "terminalPhone":return;
+            case "manageThreads":if(uiVisible&&same(live))transmit(msg);return;
+            case "mediaSettings":media.settings();return;
+            case "mediaSetting":if(uiVisible)media.setting(msg);return;
+            case "mediaOpen":case "photo":media.start(live,msg,"photo".equals(op));return;
+            case "mediaClose":media.close(msg.optString("rid"));return;
+            case "mediaStart":case "mediaPull":case "mediaStop":return;
             // Only this native layer may register keys, accept a challenge or sign it.
             case "powerPrepare":case "powerKey":case "powerConfirm":case "pairAck":case "routeSaved":case "remoteProof":return;
             case "dismissPower":if(powerRid.equals(msg.optString("rid")))clearChallenge();break;
@@ -321,12 +362,19 @@ final class Link {
             case "manual":
                 cancelConnections();selected="";display="";manual=true;manualUntil=now()+120000;status="scanning";error="";publish();break;
             case "connect":
-                if(!id.matches("[A-F0-9]{24}"))return;
-                cancelConnections();manual=false;selected=id;status="connecting";startedAt=now();error="";resetRoute();
-                if("remote".equals(mode)&&!routes.available(id)){mode="auto";prefs.edit().putString("mode",mode).apply();}
+                if(!uiVisible||!id.matches("[A-F0-9]{24}"))return;
+                boolean trusted=known(id).length()==64;
+                if(!trusted&&!fresh(id+"wifi")&&!fresh(id+"usb")){feedback("PC không còn ở gần. Hãy quét lại.");return;}
+                String fallback=trusted?prefs.getString("mode."+id,"auto"):mode;
+                String nextMode=PcChoice.choose(msg.optString("via"),fallback,trusted,routes.available(id));
+                if(nextMode==null){feedback("Máy tính này chưa có kết nối Internet đã xác thực.");return;}
+                if(live!=null&&(live.countdown||confirming!=null||castAccepted)){feedback("Kết thúc phiên chiếu hoặc thao tác nguồn trước khi đổi PC.");return;}
+                if(live!=null&&selected.equals(id)&&mode.equals(nextMode)){publish();return;}
+                cancelConnections();browseUntil=0;manual=false;selected=id;mode=nextMode;status="connecting";startedAt=now();error="";resetRoute();
+                if("remote".equals(mode))closeDiscovery();
                 display=prefs.getString("name."+id,"PC");
-                for(Host h:seen.values())if(h.id.equals(id))display=h.name;
-                publish();pool.execute(this::tick);break;
+                if(!trusted)for(Host h:seen.values())if(h.id.equals(id))display=h.name;
+                publish();pool.execute(this::tick);pool.execute(this::usbProbe);break;
             case "match":
                 if(uiVisible&&"pairing".equals(status)&&!confirmLocal&&code.equals(msg.optString("code"))){
                     final Session pending=handshaking;final String pinCode=code;
@@ -341,9 +389,13 @@ final class Link {
                 break;
             case "mode":
                 String value=msg.optString("value");
-                if(!Arrays.asList("auto","wifi","usb","remote").contains(value))return;
+                if(!PcChoice.valid(value))return;
                 if("remote".equals(value)&&!routes.available(selected)){feedback("Bật Internet trên PC rồi kết nối qua USB hoặc Wi-Fi một lần.");return;}
-                mode=value;prefs.edit().putString("mode",mode).apply();resetRoute();
+                mode=value;
+                SharedPreferences.Editor choice=prefs.edit();
+                if(known(selected).length()==64)choice.putString("mode."+selected,mode);
+                else choice.putString("mode",mode);
+                choice.apply();resetRoute();
                 if(!selected.isEmpty()&&(working||live==null||!mode.equals("auto")&&!mode.equals(live.via))){
                     cancelConnections();status="reconnecting";error="";startedAt=now();
                 }
@@ -352,8 +404,8 @@ final class Link {
             case "forget":
                 if(!id.matches("[A-F0-9]{24}"))return;
                 routes.forget(id);
-                prefs.edit().remove("pin."+id).remove("name."+id).apply();
-                if(id.equals(selected)||id.equals(prefs.getString("last","")))disconnect();else publish();
+                prefs.edit().remove("pin."+id).remove("name."+id).remove("mode."+id).remove("alias."+id).remove("used."+id).apply();
+                if(id.equals(selected))disconnect();else{if(id.equals(prefs.getString("last","")))prefs.edit().remove("last").apply();publish();}
                 break;
             case "disconnect":disconnect();break;
             case "ready":publish();break;
@@ -362,13 +414,14 @@ final class Link {
     }
     private void disconnect(){
         cancelConnections();manual=false;selected="";display="";status="scanning";error="";
-        if("remote".equals(mode))mode="auto";
+        mode="auto";
         resetRoute();prefs.edit().remove("last").putString("mode",mode).apply();publish();
     }
     private synchronized void cancelConnections(){
+        media.clear(true);
         CastService.stop("");castEnded(castToken,"Đã ngắt kết nối.");
         generation++;working=false;clearChallenge();invitation=null;manual=false;pcApproved=false;needPairAck=false;
-        Session s=live;live=null;if(s!=null)pool.execute(s::close);
+        Session s=live;live=null;if(s!=null){terminal.accept(s,null);pool.execute(s::close);}
         s=handshaking;handshaking=null;if(s!=null)pool.execute(s::close);
         joining="";expected="";code="";stats=null;confirmLocal=false;confirmedPC=false;updatePowerMode();
     }
@@ -383,14 +436,14 @@ final class Link {
     }
     private void discover(){
         while(!closed){
-            if(!foreground||idleConnection()||"remote".equals(mode)&&!manual){nap(500);continue;}
+            if(!discoverable()){nap(500);continue;}
             WifiManager.MulticastLock lock=null;
             try(DatagramSocket udp=new DatagramSocket(null)){
                 WifiManager manager=(WifiManager)app.getSystemService(Context.WIFI_SERVICE);
                 if(manager!=null){lock=manager.createMulticastLock("umi.discovery");lock.setReferenceCounted(false);lock.acquire();multicast=lock;}
                 udp.setReuseAddress(true);udp.setBroadcast(true);udp.bind(new InetSocketAddress(BEACON));udp.setSoTimeout(1700);
                 discovery=udp;
-                while(foreground&&!closed&&!idleConnection()){
+                while(!closed&&discoverable()){
                     DatagramPacket packet=new DatagramPacket(new byte[480],480);
                     try{udp.receive(packet);}catch(SocketTimeoutException timeout){continue;}
                     if(!(packet.getAddress() instanceof Inet4Address)||!packet.getAddress().isSiteLocalAddress())continue;
@@ -450,7 +503,7 @@ final class Link {
     }
     private boolean fresh(String key){Host h=seen.get(key);return h!=null&&now()-h.at<5200;}
     private void usbProbe(){
-        if(!foreground||closed||identity==null||idleConnection()||"wifi".equals(mode)||"remote".equals(mode)||(working&&!waitingForRemote())||(live!=null&&"usb".equals(live.via)))return;
+        if(!foreground||closed||identity==null||idleConnection()||!browsing()&&("wifi".equals(mode)||"remote".equals(mode))||(working&&!waitingForRemote()&&!browsing())||(live!=null&&"usb".equals(live.via)))return;
         try(Socket tcp=new Socket()){
             tcp.connect(new InetSocketAddress("127.0.0.1",USB),800);
             Session s=new Session(identity,tcp,"usb",generation);
@@ -546,12 +599,13 @@ final class Link {
                 if(offer!=null&&(offer!=invitation||!offer.valid(ip)||!uiVisible))return;
                 handshaking=s;selected=s.id;manual=false;confirmLocal=!pin.isEmpty();confirmedPC=false;pcApproved=false;needPairAck=false;
             }
-            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
+            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"terminal",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
             boolean proven=false;
             s.tls.setSoTimeout(remote?12500:100000);
             while(!closed&&gen==generation){
                 byte[] bytes=s.readBytes();
                 if(bytes[0]==0x55&&bytes[1]==0x4c)continue;
+                if(bytes[0]==0x55&&bytes[1]==0x4d){if(s==live)media.bytes(s,bytes);continue;}
                 JSONObject msg=new JSONObject(new String(bytes,StandardCharsets.UTF_8));String kind=msg.optString("kind");
                 if("remoteProof".equals(kind)){
                     if(!remote||s!=handshaking||proven||gen!=generation)throw new IOException();
@@ -575,6 +629,11 @@ final class Link {
                         s.tls.setSoTimeout(12000);
                         commitIfReady();publish();
                     }else if(s==live){
+                        if("terminalRequest".equals(kind)||"terminalCancel".equals(kind)){terminal.accept(s,msg);continue;}
+                        if(kind.startsWith("terminal")&&!"terminalResult".equals(kind))continue;
+                        if("mediaInfo".equals(kind)||"mediaError".equals(kind)||"threadPhoto".equals(kind)||
+                            "error".equals(kind)&&media.owns(msg.optString("rid"))){media.packet(s,msg);continue;}
+                        if(kind.startsWith("media"))continue;
                         // Only native Android code may produce local device, navigation or release state.
                         if("storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
                             "alertSettings".equals(kind)||"focusReply".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
@@ -619,7 +678,7 @@ final class Link {
                         if(offer.valid(ip)&&uiVisible&&!"error".equals(status)){manual=true;selected="";status="scanning";display="";}
                         else{invitation=null;manual=false;}
                     }
-                    if(wasOnline){live=null;stats=null;clearChallenge();resetRoute();if(s==castPeer){CastService.stop("");castEnded(castToken,"Đã mất kết nối.");}if(!working){status="reconnecting";error="";}}
+                    if(wasOnline){media.clear(true);live=null;terminal.accept(s,null);stats=null;clearChallenge();resetRoute();if(s==castPeer){CastService.stop("");castEnded(castToken,"Đã mất kết nối.");}if(!working){status="reconnecting";error="";}}
                     if(!wasOnline&&(s!=null&&s==handshaking||handshaking==null&&via.equals(joining))){
                         handshaking=null;working=false;joining="";retryAt=now()+(remote?0:1000);
                         if(remote){
@@ -638,10 +697,10 @@ final class Link {
     private synchronized void commitIfReady(){
         Session s=handshaking;
         if(s==null||!confirmedPC||!confirmLocal)return;
-        prefs.edit().putString("pin."+s.id,s.pin).putString("name."+s.id,display).putString("last",s.id).apply();
+        prefs.edit().putString("pin."+s.id,s.pin).putString("name."+s.id,display).putString("last",s.id).putString("mode."+s.id,mode).putLong("used."+s.id,System.currentTimeMillis()).apply();
         resetRoute();clearChallenge();
-        Session old=live;live=s;handshaking=null;working=false;stats=null;error="";status="online";code="";joining="";
-        if(old!=null&&old!=live)pool.execute(old::close);
+        Session old=live;if(old!=null&&old!=s)media.clear(true);live=s;handshaking=null;working=false;stats=null;error="";status="online";code="";joining="";
+        if(old!=null&&old!=live){terminal.accept(old,null);pool.execute(old::close);}
         transmit(obj("op","sync"));
     }
     private static void nap(long ms){try{Thread.sleep(ms);}catch(InterruptedException ignored){}}

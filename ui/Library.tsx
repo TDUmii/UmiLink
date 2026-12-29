@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {Archive,ChevronDown,ChevronRight,Clock3,FolderClosed,FolderOpen,FolderTree,Layers,LoaderCircle,MessageSquare,Pin,Plus,RefreshCw,Search,SquarePen,Usb,Wifi,X} from 'lucide-react'
 import {ago,mobile,ms,send,transport,uid,usePackets,type State,type LibraryEntry,type LibraryGroup,type ThreadSection,type Phone} from './link'
 import {Button,ErrorBox,IconButton,Loader} from './Shared'
+import type {ThreadActions} from './ThreadActions'
 
 type Page='projects'|'recent'|'archive'
 type LibraryData={groups:LibraryGroup[];sections:ThreadSection[];rows:LibraryEntry[]}
@@ -11,9 +12,9 @@ function byId<T extends {id:string}>(a:T[],b:T[]){return Array.from(new Map([...
 const modes=[['projects','Dự án',FolderTree],['recent','Gần đây',Clock3],['archive','Lưu trữ',Archive]] as const
 interface Props {
  state:State;phone?:Phone;visible:boolean;show:boolean;current:string;project:string;connection:()=>void;
- pick:(entry:LibraryEntry)=>void;create:(project?:string)=>void;onRows:(rows:LibraryEntry[])=>void
+ actions:ThreadActions;create:(project?:string)=>void;onRows:(rows:LibraryEntry[])=>void
 }
-export function Library({state,phone,visible,show,current,project,connection,pick,create,onRows}:Props){
+export function Library({state,phone,visible,show,current,project,connection,actions,create,onRows}:Props){
  const [page,navigate]=useState<Page>('projects'),[query,search]=useState('')
  const [live,setLive]=useState<LibraryData>(empty),[archive,setArchive]=useState<LibraryData>(empty)
  const [loading,setLoading]=useState(false),[error,warn]=useState('')
@@ -32,7 +33,7 @@ export function Library({state,phone,visible,show,current,project,connection,pic
  const titles=useMemo(()=>new Map([...data.groups.map(g=>[g.id,g.name] as const),['other','Không thuộc dự án']]),[data])
  const filter=accentless(query.trim()),matches=(entry:LibraryEntry)=>!filter||accentless(entry.title+' '+(titles.get(entry.group)||'')+' '+entry.sectionName).includes(filter)
  const rows=data.rows.filter(matches)
- const active=new Set(state.active.map(a=>a.thread)),waiting=new Set(state.pending.map(a=>a.thread))
+ const active=new Set([...state.active.map(a=>a.thread),...(state.desktopActive||[])]),waiting=new Set(state.pending.map(a=>a.thread))
  const pinned=rows.filter(t=>t.pinned||t.sectionName.toLowerCase()==='pinned'),running=rows.filter(t=>active.has(t.id))
  const groups=data.groups.filter(g=>items.has(g.id)||g.pinned)
  const blanks=data.groups.filter(g=>!items.has(g.id)&&!g.pinned)
@@ -54,6 +55,14 @@ export function Library({state,phone,visible,show,current,project,connection,pic
  useEffect(()=>{if(visible&&show&&ready&&!request.current&&Date.now()-since.current>3500)batch()},[show])
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=0},[page,query])
  usePackets(p=>{
+   if(p.kind==='threadChanged'){
+     const remove=(v:LibraryData)=>({...v,rows:v.rows.filter(row=>row.id!==p.thread)})
+     setLive(remove);setArchive(remove);pending.current=remove(pending.current)
+     request.current='';clearTimeout(refresh.current);setLoading(false)
+     window.clearTimeout(refreshing.current)
+     refreshing.current=window.setTimeout(()=>{if(showing.current)batch()},360)
+     return
+   }
    if((p.kind==='changed'||p.kind==='done')&&ready&&visible&&!archived){
      window.clearTimeout(refreshing.current);refreshing.current=window.setTimeout(()=>{if(showing.current&&!request.current)batch()},440);return
    }
@@ -84,8 +93,8 @@ export function Library({state,phone,visible,show,current,project,connection,pic
  useEffect(()=>()=>{clearTimeout(refreshing.current);clearTimeout(refresh.current)},[])
  const row=(t:LibraryEntry,detail=false)=>{
    const isActive=active.has(t.id),message=waiting.has(t.id)
-   return <button key={t.id} className={'lib-entry '+(t.id===current?'selected':'')+(message?' needs-reply':'')} onClick={()=>pick(t)}>
-     <span className="lib-mark">{isActive?<LoaderCircle className="spin"/>:t.pinned?<Pin/>:t.own?<MessageSquare/>:<i/>}</span>
+   return <button key={t.id} className={'lib-entry '+(t.id===current?'selected':'')+(message?' needs-reply':'')} {...actions.bind(t)}>
+     <span className="lib-mark">{actions.mark(t.id)||(isActive?<LoaderCircle aria-label="Đang chạy" className="spin"/>:t.pinned?<Pin/>:t.own?<MessageSquare/>:<i/>)}</span>
      <span className="lib-copy"><span>{t.title}</span>{(detail||message||isActive)&&<small>{message?'Chờ trả lời':isActive?'Đang chạy':titles.get(t.group)||t.sectionName}</small>}</span>
      <time>{ago(t.updated)}</time>
    </button>
@@ -99,7 +108,7 @@ export function Library({state,phone,visible,show,current,project,connection,pic
       <span className={'folder-symbol '+(custom?'special':'')}>{custom?<Layers/>:g.pinned?<Pin/>:open?<FolderOpen/>:<FolderClosed/>}</span>
       <b>{g.name}</b><small>{entries.length}</small>
      </button>
-     {g.project&&<IconButton label={'Trò chuyện mới trong '+g.name} onClick={()=>create(g.project)}><Plus/></IconButton>}
+     {g.project&&!actions.multi&&<IconButton label={'Trò chuyện mới trong '+g.name} onClick={()=>create(g.project)}><Plus/></IconButton>}
     </div>
     {open&&<div className="lib-branch">
       {entries.slice(0,count).map(t=>row(t,detail))}
@@ -123,7 +132,8 @@ export function Library({state,phone,visible,show,current,project,connection,pic
   <div className="search-row"><Search/><input type="search" value={query} placeholder={archived?'Tìm trong kho lưu trữ':'Tìm hội thoại, dự án…'} aria-label="Tìm hội thoại, dự án" onChange={e=>search(e.target.value)}/>
     {query?<IconButton label="Xóa tìm kiếm" onClick={()=>search('')}><X/></IconButton>:<IconButton label="Làm mới thanh bên" disabled={loading||!ready} onClick={()=>batch()}><RefreshCw className={loading?'spin':''}/></IconButton>}
   </div>
-  <div className="library-tabs">{modes.map(([id,label,Icon])=><button key={id} aria-pressed={page===id} onClick={()=>{navigate(id);search('')}}><Icon/>{label}</button>)}</div>
+  {actions.toolbar(rows)}
+  {!actions.multi&&<div className="library-tabs">{modes.map(([id,label,Icon])=><button key={id} aria-pressed={page===id} onClick={()=>{navigate(id);search('')}}><Icon/>{label}</button>)}</div>}
   <div className="thread-list library-list scroll" ref={scroll}>
    {error||state.status==='error'?<ErrorBox text={error||state.error} action={()=>batch()}/>:null}
    {(!ready&&state.status!=='error'||loading&&!data.rows.length)&&<Loader text="Đang tải thanh bên…"/>}

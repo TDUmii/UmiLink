@@ -45,6 +45,7 @@ try{
     $manifest=([xml]([IO.File]::ReadAllText("$root\android\AndroidManifest.xml"))).manifest
     if($manifest.versionCode -ne "$code" -or $manifest.versionName -ne $version){throw 'Android version mismatch'}
     $out=Join-Path $root 'dist\public'
+    $setup=Join-Path $out 'UmiLink-Setup-x64.exe'
     $zip=Join-Path $out 'UmiLink-Windows-x64.zip'
     $apk=Join-Path $out 'UmiLink.apk'
     $meta=Join-Path $out 'UmiLink.update.json'
@@ -53,10 +54,11 @@ try{
         if($proof.signer -ne 'baa3e4b042cf300e4b30353c72d04a26427dac0d4eb9d7db2f8b069e4d37ea08' -or
             $proof.sha256 -ne (Get-UmiAsset "$root\dist\UmiLink-$version-android.apk").sha256){throw 'APK signer or file mismatch'}
         New-Item -ItemType Directory -Path $out -Force|Out-Null
+        Copy-Item -LiteralPath "$root\dist\UmiLink-$version-Setup-x64.exe" -Destination $setup -Force
         Copy-Item -LiteralPath "$root\dist\UmiLink-$version-windows-x64.zip" -Destination $zip -Force
         Copy-Item -LiteralPath "$root\dist\UmiLink-$version-android.apk" -Destination $apk -Force
     }
-    $body=[ordered]@{schema=1;version=$version;code=$code;windows=(Get-UmiAsset $zip);android=(Get-UmiAsset $apk)}
+    $body=[ordered]@{schema=1;version=$version;code=$code;windows=(Get-UmiAsset $zip);android=(Get-UmiAsset $apk);setup=(Get-UmiAsset $setup)}
     $bytes=[Text.Encoding]::UTF8.GetBytes(($body|ConvertTo-Json -Compress))
     if(!$VerifyOnly){
         $envelope=[ordered]@{body=[Convert]::ToBase64String($bytes);signature=[Convert]::ToBase64String($signer.SignData($bytes,$sha,$format))}
@@ -66,10 +68,10 @@ try{
     if([Convert]::ToBase64String($bytes) -cne $signed.body -or !$signer.VerifyData($bytes,[Convert]::FromBase64String($signed.signature),$sha,$format)){
         throw 'Invalid signature or artifact mismatch'
     }
-    $sums=@($zip,$apk,$meta)|ForEach-Object { (Get-UmiAsset $_).sha256+'  '+[IO.Path]::GetFileName($_) }
+    $sums=@($setup,$zip,$apk,$meta)|ForEach-Object { (Get-UmiAsset $_).sha256+'  '+[IO.Path]::GetFileName($_) }
     $sumFile=Join-Path $out 'SHA256SUMS.txt'
     if(!$VerifyOnly){$sums|Set-Content -LiteralPath $sumFile -Encoding ascii}
     if(Compare-Object -ReferenceObject $sums -DifferenceObject @(Get-Content -LiteralPath $sumFile)){throw 'Checksum file mismatch'}
-    "Verified release signature and both artifacts for $version"
+    "Verified release signature and all three artifacts for $version"
     $sums
 }finally{if($null -ne $signer){$signer.Dispose()}}

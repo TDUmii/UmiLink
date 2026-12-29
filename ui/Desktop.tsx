@@ -10,12 +10,12 @@ import {Globe2} from 'lucide-react'
 import {InternetRow,InternetSheet,DeviceRights,PowerBanner} from './Computer'
 import {AndroidDownload,PairComputer} from './Pairing'
 import {Landscape} from './Artwork'
-import {UpdateButton,UpdateRow,UpdateSheet,useUpdates} from './Updates'
+import {UpdateNotice,UpdateButton,UpdateRow,UpdateSheet,useUpdates} from './Updates'
 import {MirrorPage} from './Mirror'
 import {QuotaBar} from './Quota'
 import type {Quota} from './link'
 import {MonitorSmartphone,MessageCircleQuestion,MessagesSquare as Conversation} from 'lucide-react'
-import {send,date,clock,ms,transport,type PC,type State,type Page,type Project} from './link'
+import {send,usePackets,date,clock,ms,transport,type PC,type State,type Page,type Project} from './link'
 import {Badge,Brand,Button,Code,CopyLine,Dot,ErrorBox,GroupTitle,IconButton,Latency,PageHeader,ProgressLine,ProjectMode,Row,Sheet,Switch,TitleBar} from './Shared'
 
 interface Props {pc:PC;state:State;page:Page;go:(tab:Page)=>void;children:ReactNode;usbBusy:boolean;light:boolean;theme:()=>void;choose:(id:string)=>void;openReply:(ticket?:string)=>void;quota?:Quota}
@@ -47,6 +47,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
  const heroIP=network.addresses[0]?.ip
  const opened=network.until>at
  const waiting=network.request
+ usePackets(m=>{if(m.kind==='showUpdates'&&!waiting&&!overlay)openUpdates()})
  const isUSBon=pc.usb&&!pc.paused,usbReady=device.status==='ready'
  const usbStatus=!isUSBon?'Đang tắt':usbReady?device.name+(device.installed?' · Đã cài app':' · Chưa cài app'):
   ({absent:'Chưa cắm điện thoại',unauthorized:'Chờ cho phép gỡ lỗi trên điện thoại',multiple:'Hãy cắm một điện thoại duy nhất',missing:'Cần Android Platform Tools',off:'Đang tắt',error:device.error} as Record<string,string>)[device.status]||'Đang kiểm tra…'
@@ -65,7 +66,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
      <button type="button" key={key} className={'nav-item '+(page===key?'current':'')} onClick={()=>go(key)}><Icon/>{title}
      {key==='devices'&&online?<span className="nav-count">{network.links.length}</span>:key==='chats'&&state.active.length>0?<LoaderCircle className="spin nav-tail"/>:null}</button>)}</div>
     <div className="side-bottom"><button type="button" className={'nav-item '+(page==='settings'?'current':'')} onClick={()=>go('settings')}><Settings2/>Cài đặt</button>
-     <div className="side-engine"><div className="engine-icon"><SquareTerminal/><Dot on={ready}/></div><div><strong>Codex CLI</strong>
+     <div className="side-engine"><div className="engine-icon"><SquareTerminal/><Dot on={ready}/></div><div><strong>Codex</strong>
      <span>{ready?'Sẵn sàng':state.status==='starting'?'Đang khởi động':'Cần kiểm tra'}</span></div>
      {!ready&&<IconButton label="Kết nối lại" onClick={()=>send('retry')}><RefreshCw/></IconButton>}</div>
     </div>
@@ -152,7 +153,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
     return <div key={d.kid} className="trusted-device"><Row title={d.name} icon={<Smartphone/>} color={l?'green':''} sub={l?(l.ip||transport(l.via))+' · '+ms(l.rtt)+' ms':'Đã ghép ngày '+date(d.added)} end={<>
      {l&&network.links.length>1&&<Button className="thin" onClick={()=>setIndex(network.links.indexOf(l))}><Activity/>{transport(l.via)}</Button>}
      <Button className="thin red" onClick={()=>forget(d.kid)}><Unlink/>Hủy ghép</Button></>}/>
-     {pc.remote&&<DeviceRights device={d}/>}
+     {pc.remote&&<DeviceRights device={d} terminalOnline={!!l?.terminal}/>}
     </div>
    })}
   </div>
@@ -169,12 +170,12 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
   <div className="panel"><GroupTitle>Máy tính này</GroupTitle>
     <Row icon={<Monitor/>} color="violet" title={pc.name} end={<Button className="thin" onClick={()=>{setName(pc.name);modal('name')}}><PenLine/>Đổi tên</Button>}/>
     <Row icon={<CirclePause/>} title="Tạm dừng kết nối" end={<Switch label="Tạm dừng kết nối" value={pc.paused} set={v=>setting('paused',v)}/>}/>
-    <Row icon={<Activity/>} title="Hạn mức Cockpit trên điện thoại" end={<Switch label="Chia sẻ hạn mức" value={pc.shareQuota} set={v=>setting('shareQuota',v)}/>}/>
+    <Row icon={<Activity/>} title="Hạn mức Codex trên điện thoại" end={<Switch label="Chia sẻ hạn mức" value={pc.shareQuota} set={v=>setting('shareQuota',v)}/>}/>
     <Row icon={<Laptop/>} title="Thu nhỏ xuống khay hệ thống" end={<Switch label="Thu nhỏ xuống khay hệ thống" value={pc.minimize} set={v=>setting('minimize',v)}/>}/>
     <Row icon={light?<Sun/>:<Moon/>} title="Giao diện sáng" end={<Switch label="Giao diện sáng" value={light} set={theme}/>}/>
   </div>
   <div className="panel"><GroupTitle>Codex và hỗ trợ</GroupTitle>
-   <Row icon={<SquareTerminal/>} title="Codex CLI" sub={state.error|| (ready?'Đang chạy trên PC · '+state.models.length+' mô hình':'Đang khởi động…')} end={<Button className="thin" disabled={state.active.length>0} onClick={()=>send('retry')}><RefreshCw/>Kết nối lại</Button>}/>
+   <Row icon={<SquareTerminal/>} title="Codex trên máy tính" sub={state.error|| (ready?(state.desktopRuntime?'ChatGPT · Codex':'Codex cài riêng')+' · '+state.models.length+' mô hình':'Đang khởi động…')} end={<Button className="thin" disabled={state.active.length>0} onClick={()=>send('retry')}><RefreshCw/>Kết nối lại</Button>}/>
    <Row icon={<CircleHelp/>} title="Hướng dẫn kết nối" action={()=>modal('guide')}/>
    <UpdateRow update={update} open={openUpdates}/>
    <Row icon={<Info/>} title="Umi Link" sub={'Phiên bản '+pc.version+' · Windows x64'} end={<Button className="thin red" onClick={()=>send('window',{action:'quit'})}><Power/>Thoát ứng dụng</Button>}/>
@@ -185,6 +186,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    {pc.cast.state!=='idle'&&page!=='mirror'&&<div className="sharing-banner"><Dot/><span>{pc.cast.name} · {pc.cast.state==='running'?'Đang chiếu điện thoại':'Chờ xác nhận'}</span><button onClick={()=>go('mirror')}>Mở màn hình</button><button onClick={()=>send('castStop')}>Dừng</button></div>}
    {pc.mirror.state==='running'&&page!=='mirror'&&<div className="sharing-banner"><Dot/><span>Đang chiếu Android qua scrcpy</span><button onClick={()=>send('mirror',{action:'stop'})}>Dừng chiếu</button></div>}
    {pc.power&&<PowerBanner pending={pc.power} desktop/>}
+   {!pc.power&&!waiting&&<UpdateNotice update={update} open={openUpdates}/>}
    <div key={page==='chats'?'chat':page} className="scroll body-page" hidden={page==='chats'}><div className="page-width">
     {page==='home'?home:page==='mirror'?<MirrorPage pc={pc} usb={showUSB} guide={()=>modal('mirrorHelp')}/>:page==='devices'?members:page==='projects'?projects:settings}
    </div></div>

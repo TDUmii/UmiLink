@@ -46,7 +46,10 @@ export function timeline(parts:Part[],tools:boolean,render:(row:Part)=>ReactNode
  let group:Part[]=[]
  const flush=()=>{if(group.length){result.push(<ActivityGroup key={'group:'+group[0].id} items={group} open={open}/>);group=[]}}
  for(const row of parts){
-  if(row.role==='tool'){if(tools||row.state==='inProgress')group.push(row)}
+  if(row.role==='tool'){
+    if(tools||row.state==='inProgress')group.push(row)
+    if(row.media?.length){flush();result.push(render({...row,role:'assistant',text:''}))}
+  }
   else{flush();result.push(render(row))}
  }
  flush()

@@ -28,7 +28,15 @@ try{
   if(mobile){
     await page.getByRole('button',{name:'Mở thanh bên',exact:true}).click()
     await page.waitForTimeout(320)
+    await page.evaluate(()=>window.qa.message({kind:'desktopActivity',threads:['thread-2']}))
+    await page.waitForTimeout(160)
     await page.screenshot({path:out+'/android-drawer.png'})
+    await page.evaluate(()=>window.qa.message({kind:'desktopActivity',threads:[]}))
+    await page.locator('.lib-entry').first().click({button:'right'})
+    await page.getByText('Tùy chọn hội thoại',{exact:true}).waitFor()
+    await page.waitForTimeout(300)
+    await page.screenshot({path:out+'/android-manage.png'})
+    await page.getByRole('button',{name:'Đóng',exact:true}).click()
     await page.locator('.drawer-foot').getByRole('button',{name:'Nguồn PC'}).click()
     await page.locator('.power-options').waitFor()
     await page.waitForTimeout(330)
@@ -39,10 +47,16 @@ try{
     await page.evaluate(()=>{
       const qa=window.qa
       const sample={name:'Studio',via:'remote',kid:'example',ip:'',rtt:49.3,series:[58,55,51,52,50,47,53,58,63,59,53,47,49,54,58,50,52,49],testing:false,count:0,measured:null}
-      qa.message({...qa.phone,via:'remote',mode:'remote',stats:sample})
+      qa.message({...qa.phone,via:'remote',mode:'remote',stats:sample,alias:'Máy nhà',
+        saved:[{id:'fixture',name:'Studio',alias:'Máy nhà',mode:'remote',available:true},{id:'studio2',name:'Studio',alias:'Văn phòng',mode:'wifi'}],
+        hosts:[{id:'studio2',name:'Studio',known:true,via:'wifi',ip:'192.0.2.88'}]})
     })
     await page.waitForTimeout(290)
     await page.screenshot({path:out+'/android-connection.png'})
+    await page.getByRole('button',{name:'Đổi PC',exact:true}).click()
+    await page.waitForTimeout(300)
+    await page.screenshot({path:out+'/android-computers.png'})
+    await page.getByRole('button',{name:'Đóng',exact:true}).click()
     await page.locator('.mobile-nav').getByText('Hội thoại').click()
     await page.getByRole('button',{name:'Mở thanh bên',exact:true}).click()
   }else{
@@ -88,6 +102,7 @@ try{
    await page.getByRole('button',{name:'Đóng',exact:true}).click()
    await page.locator('.effort-selector').click()
    await page.waitForTimeout(300)
+   // These shots use only the synthetic conversation above.
    await page.screenshot({path:out+'/android-modes.png'})
    await page.getByRole('button',{name:'Đóng',exact:true}).click()
    await page.evaluate(()=>{
@@ -112,6 +127,26 @@ try{
   }
   if(faults.length)throw Error(faults.join('\n'))
   await page.close()
+ }
+ {
+  const {page:p,faults}=await fixture(browser,393,867,true)
+  await p.evaluate(()=>window.qa.message({kind:'controls',desktopChat:true,terminal:true}))
+  await p.getByRole('button',{name:'Mở thanh bên',exact:true}).click()
+  await p.locator('.lib-entry').first().click()
+  await p.locator('.message.bot').waitFor()
+  await p.evaluate(()=>{
+    const qa=window.qa,now=Date.now()
+    qa.message({kind:'part',thread:'thread-1',project:'paper',part:{id:'gallery',role:'assistant',time:now,text:'Mình đã xuất ảnh bìa và video giới thiệu. Chạm vào từng tệp để xem.',media:[
+      {name:'Anh-bia.png',kind:'image',mime:'image/png',size:1675000,key:'4'.repeat(32)},
+      {name:'Gioi-thieu.mp4',kind:'video',mime:'video/mp4',size:24150000,key:'5'.repeat(32)}
+    ]}})
+    qa.message({kind:'quota',quota:{source:'personal',available:true,five:82,week:67,accounts:[],updated:now}})
+  })
+  await p.locator('.media-file.movie').waitFor()
+  await p.waitForTimeout(310)
+  await p.screenshot({path:out+'/android-media.png'})
+  if(faults.length)throw Error(faults.join('\n'))
+  await p.close()
  }
  // Only deterministic fixtures are used for published onboarding images.
  for(const [w,h,mobile] of [[393,867,true],[1216,810,false]]){
@@ -154,8 +189,12 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.5.1',latest:'1.5.1'}))
+  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.6.0',latest:'1.6.0'}),mobile)
   await snap(mobile?'android-updates':'windows-updates')
+  if(!mobile){
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.5.1',latest:'1.6.0',size:83000000}))
+    await snap('windows-available')
+  }
   if(faults.length)throw Error(faults.join('\n'))
   await p.close()
  }

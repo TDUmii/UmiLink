@@ -1,3 +1,5 @@
+import {SquareTerminal} from 'lucide-react'
+import {TerminalSheet} from './Terminal'
 import {createContext,useContext,useEffect,useRef,useState} from 'react'
 import {AlarmClock,Ban,Check,ChevronRight,Cloud,Ellipsis,Fingerprint,Globe2,KeyRound,LoaderCircle,LockKeyhole,Moon,PlugZap,Power,RefreshCw,RotateCw,ShieldCheck,Smartphone,Timer,Wifi} from 'lucide-react'
 import {Button,CopyLine,Dot,ErrorBox,IconButton,Row,Sheet,Switch} from './Shared'
@@ -62,15 +64,19 @@ export function PowerPanel({phone,controls,close,busy}:{phone:Phone;controls?:Co
    </>}
  </Sheet>
 }
-export function DeviceRights({device:d}:{device:Trusted}){
+export function DeviceRights({device:d,terminalOnline}:{device:Trusted;terminalOnline?:boolean}){
+ const [shell,showTerminal]=useState(false)
  const [confirmChat,askChat]=useState(false)
  const permit=(key:string,value:boolean)=>send('devicePolicy',{kid:d.kid,key,value})
  return <div className="device-rights">
   <div><Globe2/>Internet<Switch label={'Internet · '+d.name} value={!!d.internet} set={v=>permit('internet',v)}/></div>
   <div><Power/>Nguồn PC<Switch label={'Nguồn PC · '+d.name} value={!!d.power} set={v=>permit('power',v)}/></div>
   <div><ShieldCheck/>Toàn quyền Codex<Switch label={'Toàn quyền Codex · '+d.name} value={!!d.desktopChat} set={v=>v?askChat(true):permit('desktopChat',false)}/></div>
+  <div><SquareTerminal/>Terminal<Switch label={'Terminal · '+d.name} value={!!d.terminal} set={v=>permit('terminal',v)}/></div>
+  {d.terminal&&terminalOnline&&<button className="terminal-request" onClick={()=>showTerminal(true)}><SquareTerminal/>Chạy trên Android<ChevronRight/></button>}
+  {shell&&terminalOnline&&d.terminal&&<TerminalSheet name={d.name} kid={d.kid} enabled close={()=>showTerminal(false)}/>}
   {confirmChat&&<Sheet title="Cho phép dùng Codex trên PC?" icon={<ShieldCheck/>} close={()=>askChat(false)}>
-   <p><b>{d.name}</b> có thể gửi ngay hoặc hẹn gửi vào chính các cuộc trò chuyện đã chia sẻ, kể cả khi dùng Internet nếu được cấp quyền.</p>
+   <p><b>{d.name}</b> có thể gửi ngay, hẹn giờ, lưu trữ, khôi phục và xóa các cuộc trò chuyện đã chia sẻ, kể cả qua Internet khi được cấp quyền.</p>
    <p>Codex Desktop dùng quyền của phiên trên PC. Thiết bị này có thể yêu cầu chạy lệnh và sửa tệp ngoài thư mục dự án khi PC đang ở chế độ toàn quyền.</p>
    <div className="sheet-buttons"><Button onClick={()=>askChat(false)}>Hủy</Button><Button className="primary" onClick={()=>{permit('desktopChat',true);askChat(false)}}>Cho phép thiết bị này</Button></div>
   </Sheet>}

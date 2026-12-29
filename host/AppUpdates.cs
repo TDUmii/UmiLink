@@ -9,7 +9,25 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
 {
     private readonly CancellationTokenSource stop=new();
     private readonly object gate=new();
-    private int occupied;
+    private int occupied,watching;
+    private bool notice;
+    private long lastAttempt;
+    private const long Interval=12*60*60*1000L;
+    internal event Action<string>? Available;
+    internal static bool Due(Prefs prefs,long now,long attempt) =>
+        prefs.CheckUpdates && (prefs.LastUpdateCheck>now || now-prefs.LastUpdateCheck>=Interval) &&
+        (attempt>now || now-attempt>=30*60*1000L);
+    internal static bool Announce(Prefs prefs,int code) =>
+        prefs.CheckUpdates && code>ReleaseManifest.CurrentCode && code!=prefs.SkippedVersion;
+    private async Task Monitor()
+    {
+        using var timer=new PeriodicTimer(TimeSpan.FromMinutes(5));
+        try{
+            do{
+                if(Due(store.Current,Json.Now,lastAttempt))await Request("background",false);
+            }while(await timer.WaitForNextTickAsync(stop.Token));
+        }catch(OperationCanceledException)when(stop.IsCancellationRequested){}
+    }
     private byte[]? signed;
     private ReleaseManifest? release;
     private string phase="idle",error="",staging="";
@@ -17,29 +35,50 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
     private long checkedAt;
     private void State(string status,string message="",int percent=0)
     {
-        lock(gate){phase=status;error=message;progress=percent;Publish();}
+        lock(gate){phase=status;error=message;progress=percent;if(status!="available")notice=false;Publish();}
     }
     private void Publish()
     {
         lock(gate)post(new{kind="appUpdate",current=ReleaseManifest.Current,auto=store.Current.CheckUpdates,
-            phase,message=error,progress,latest=release?.Version??"",size=release?.Windows.Size??0,checkedAt});
+            phase,message=error,progress,latest=release?.Version??"",size=release?.Windows.Size??0,checkedAt,notice,
+            skipped=release!=null&&release.Code==store.Current.SkippedVersion});
     }
-    public async Task Request(string action,bool auto)
+    public async Task Request(string action,bool auto,string version="")
     {
-        if(action=="auto"){store.Change(s=>s with{CheckUpdates=auto});Publish();return;}
+        if(stop.IsCancellationRequested)return;
+        if(action=="auto"){
+            store.Change(s=>s with{CheckUpdates=auto});
+            lock(gate){if(!auto)notice=false;Publish();}
+            if(auto&&Due(store.Current,Json.Now,lastAttempt))await Request("background",false);
+            return;
+        }
         if(action=="watch"){
             Publish();
-            if(!store.Current.CheckUpdates||phase!="idle"||Json.Now-store.Current.LastUpdateCheck<43200000)return;
-            action="check";
+            if(Interlocked.Exchange(ref watching,1)==0)_=Monitor();
+            return;
+        }
+        if(action is "skip" or "unskip" or "later"){
+            lock(gate){
+                if(phase!="available"||release==null||version!=release.Version||release.Code<=ReleaseManifest.CurrentCode)return;
+                if(action!="later")store.Change(p=>p with{SkippedVersion=action=="skip"?release.Code:0});
+                notice=false;
+                Publish();
+            }
+            return;
         }
         if(action=="open"){
             Process.Start(new ProcessStartInfo(ReleaseManifest.Releases+"/latest"){UseShellExecute=true});return;
         }
-        if(action is not ("check" or "download" or "apply")||Interlocked.Exchange(ref occupied,1)!=0)return;
+        if(action is not ("check" or "background" or "download" or "apply")||Interlocked.Exchange(ref occupied,1)!=0)return;
         try{
             await Task.Run(async()=>{
-                if(action=="check")await Check();
-                else if(action=="download"&&release?.Code>ReleaseManifest.CurrentCode&&signed!=null)await Download(release,signed);
+                if(action=="background"){
+                    lock(gate)if(phase is "checking" or "downloading" or "verifying" or "ready" or "installing"||
+                        !Due(store.Current,Json.Now,lastAttempt))return;
+                    await Check(true);
+                }
+                else if(action=="check"&&phase!="ready")await Check(false);
+                else if(action=="download"&&phase=="available"&&release?.Code>ReleaseManifest.CurrentCode&&signed!=null)await Download(release,signed);
                 else if(action=="apply"&&phase=="ready"&&release?.Code>ReleaseManifest.CurrentCode&&staging!=""){
                     if(busy()){State("ready","Hãy đợi tác vụ, lệnh nguồn hoặc phiên chiếu kết thúc.",100);return;}
                     State("installing");
@@ -53,14 +92,15 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
             string message=ex switch{
                 HttpRequestException or OperationCanceledException=>"Chưa thể kết nối GitHub. Hãy thử lại sau.",
                 CryptographicException or InvalidDataException or JsonException or FormatException or KeyNotFoundException=>"Không xác minh được bản phát hành. Đã chặn cập nhật.",
-                UnauthorizedAccessException=>"Thư mục ứng dụng không cho phép ghi. Hãy tải bản ZIP từ GitHub.",
+                UnauthorizedAccessException=>"Thư mục ứng dụng không cho phép ghi. Hãy tải bộ cài từ GitHub.",
                 _=>action=="apply"?"Không thể thay thế ứng dụng. Bản đang dùng vẫn được giữ nguyên.":"Không thể hoàn tất. Hãy kiểm tra mạng và dung lượng trống."
             };
             State("error",message);
         }finally{Interlocked.Exchange(ref occupied,0);}
     }
-    private async Task Check()
+    private async Task Check(bool automatic)
     {
+        lastAttempt=Json.Now;
         lock(gate){release=null;signed=null;}
         State("checking");
         using var output=new MemoryStream();
@@ -69,10 +109,15 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
         var parsed=ReleaseManifest.Verify(bytes);
         if(parsed.Code<ReleaseManifest.CurrentCode)throw new InvalidDataException();
         checkedAt=Json.Now;
-        lock(gate){release=parsed;signed=bytes;}
-        if(store.Current.CheckUpdates&&parsed.Code==ReleaseManifest.CurrentCode)
-            store.Change(s=>s with{LastUpdateCheck=checkedAt});
-        State(parsed.Code>ReleaseManifest.CurrentCode?"available":"current");
+        bool fresh;
+        lock(gate){
+            release=parsed;signed=bytes;
+            if(store.Current.CheckUpdates)store.Change(s=>s with{LastUpdateCheck=checkedAt,
+                SkippedVersion=s.SkippedVersion<=ReleaseManifest.CurrentCode?0:s.SkippedVersion});
+            fresh=notice=automatic&&Announce(store.Current,parsed.Code);
+            State(parsed.Code>ReleaseManifest.CurrentCode?"available":"current");
+        }
+        if(fresh)Available?.Invoke(parsed.Version);
     }
     private async Task Download(ReleaseManifest update,byte[] envelope)
     {

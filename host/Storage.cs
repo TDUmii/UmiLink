@@ -40,7 +40,7 @@ internal static class Json
 }
 
 internal record Folder(string Id, string Name, string Path, bool Write);
-internal record Trust(string Kid, string Name, long Added,bool Internet=false,bool Power=false,string Rendezvous="",string PowerKey="",string InternetKey="",bool Provisioned=false,bool DesktopChat=false);
+internal record Trust(string Kid, string Name, long Added,bool Internet=false,bool Power=false,string Rendezvous="",string PowerKey="",string InternetKey="",bool Provisioned=false,bool DesktopChat=false,bool Terminal=false);
 internal record Prefs
 {
     public string Name { get; init; } = Environment.MachineName;
@@ -51,7 +51,8 @@ internal record Prefs
     public string FixedHost { get; init; } = "";
     public bool Locate { get; init; } = true;
     public bool Minimize { get; init; } = true;
-    public bool CheckUpdates { get; init; }
+    public bool CheckUpdates { get; init; } = true;
+    public int SkippedVersion { get; init; }
     public long LastUpdateCheck { get; init; }
     public bool DesktopQuestions { get; init; }=true;
     public bool ShareQuota { get; init; } = true;

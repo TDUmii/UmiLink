@@ -8,6 +8,7 @@ namespace UmiLink;
 // installer command, installation folder, application ID, or archive path.
 internal sealed record ReleaseManifest(string Version,int Code,ReleaseFile Windows,ReleaseFile Android)
 {
+    public ReleaseFile? Setup {get;init;}
     public const string Releases="https://github.com/TDUmii/UmiLink/releases";
     public const string Latest=Releases+"/latest/download/UmiLink.update.json";
     public const int Limit=8192;
@@ -45,7 +46,9 @@ internal sealed record ReleaseManifest(string Version,int Code,ReleaseFile Windo
         var version=data.GetProperty("version").GetString()??"";
         int code=Number(version);
         if(data.Num("schema")!=1||data.Num("code")!=code)throw new InvalidDataException();
-        return new(version,code,ReleaseFile.Read(data.Get("windows"),210*1024*1024),ReleaseFile.Read(data.Get("android"),64*1024*1024));
+        return new(version,code,ReleaseFile.Read(data.Get("windows"),210*1024*1024),ReleaseFile.Read(data.Get("android"),64*1024*1024)){
+            Setup=data.TryGetProperty("setup",out var installer)?ReleaseFile.Read(installer,210*1024*1024):null
+        };
     }
 }
 internal sealed record ReleaseFile(long Size,string Sha256)

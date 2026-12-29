@@ -5,10 +5,10 @@ namespace UmiLink;
 // supplies neither an owner nor a file or workspace path.
 internal sealed class MessageSchedule
 {
-    internal const long Grace=15*60_000, Horizon=366L*24*60*60_000;
+    internal const long Grace=10_000, Horizon=366L*24*60*60_000;
     internal const int Limit=24, TextLimit=12_000;
     internal sealed record Job(string Id,string Owner,string Project,string Path,string Thread,
-        string Text,long Due,string Revision,bool Remote,string State="waiting",long Changed=0);
+        string Text,long Due,string Revision,bool Remote,string State="waiting",long Changed=0,long Sent=0);
 
     private readonly object gate=new();
     private readonly string file;
@@ -21,8 +21,10 @@ internal sealed class MessageSchedule
         jobs=File.Exists(file)?JsonSerializer.Deserialize<Job[]>(Storage.Load(file),Json.Options)??throw new InvalidDataException():[];
         // A process may have stopped between Codex accepting a message and our
         // receipt being saved. Never retry such an entry automatically.
-        if(jobs.Any(j=>j.State=="sending"))
-            Commit(jobs.Select(j=>j.State=="sending"?Status(j,"review"):j));
+        var booted=time();
+        if(jobs.Any(j=>j.State=="sending"||j.State=="waiting"&&j.Due<=booted))
+            Commit(jobs.Select(j=>j.State=="sending"?Status(j,"review"):
+                j.State=="waiting"&&j.Due<=booted?Status(j,"expired"):j));
         Prune();
     }
     private Job Status(Job job,string state)=>job with {State=state,Changed=time(),Revision=Json.Id()};
@@ -35,6 +37,17 @@ internal sealed class MessageSchedule
     internal Job[] View(string owner)
     {
         lock(gate)return jobs.Where(j=>owner==CodexEngine.WindowsOwner||j.Owner==owner).OrderBy(j=>j.Due).ToArray();
+    }
+    internal bool HasPending(string thread)
+    {
+        lock(gate)return jobs.Any(j=>j.Thread==thread&&j.State is "waiting" or "sending" or "queued");
+    }
+    internal bool ForgetFinished(string thread)
+    {
+        lock(gate){
+            if(!jobs.Any(j=>j.Thread==thread)||HasPending(thread))return false;
+            Commit(jobs.Where(j=>j.Thread!=thread));return true;
+        }
     }
     internal void Prune()
     {
@@ -67,14 +80,14 @@ internal sealed class MessageSchedule
                     if(existing.Owner==owner&&existing.Project==folder.Id&&existing.Thread==thread&&existing.Due==due&&existing.Text==text)return existing;
                     throw Stale();
                 }
-                if(jobs.Count(j=>j.Owner==owner)>=Limit||jobs.Length>=128)
+                if(jobs.Count(j=>j.Owner==owner&&j.State is not ("accepted" or "steered"))>=Limit||jobs.Count(j=>j.State is not ("accepted" or "steered"))>=128)
                     throw new InvalidOperationException("Danh sách hẹn gửi đã đầy. Hãy xóa bớt tin cũ.");
                 var entry=new Job(requestId,owner,folder.Id,folder.Path,thread,text,due,Json.Id(),remote,Changed:now);
                 Commit(jobs.Append(entry));return entry;
             }
             var old=jobs.FirstOrDefault(j=>j.Id==edit&&j.Owner==owner&&j.Thread==thread&&j.Project==folder.Id&&j.Revision==revision);
-            if(old==null||old.State is "sending" or "review"||!string.Equals(old.Path,folder.Path,StringComparison.OrdinalIgnoreCase))throw Stale();
-            var updated=Status(old with {Text=text,Due=due,Remote=old.Remote||remote},"waiting");
+            if(old==null||old.State is "sending" or "review" or "queued" or "accepted" or "steered"||!string.Equals(old.Path,folder.Path,StringComparison.OrdinalIgnoreCase))throw Stale();
+            var updated=Status(old with {Text=text,Due=due,Remote=old.Remote||remote,Sent=0},"waiting");
             Commit(jobs.Select(j=>j.Id==edit?updated:j));return updated;
         }
     }
@@ -118,8 +131,36 @@ internal sealed class MessageSchedule
     {
         lock(gate){
             if(!Sending(job))return;
-            if(result=="accepted")Commit(jobs.Where(j=>j.Id!=job.Id));
-            else Commit(jobs.Select(j=>j.Id==job.Id?Status(job,result):j));
+            bool received=result is "accepted" or "queued" or "steered";
+            var next=Status(received?job with{Text="",Sent=time()}:job,result);
+            SaveResult(next);
+        }
+    }
+    private void SaveResult(Job next)
+    {
+        var updated=jobs.Select(j=>j.Id==next.Id?next:j).ToArray();
+        var keep=updated.Where(j=>j.State is "accepted" or "steered")
+            .GroupBy(j=>j.Owner).SelectMany(g=>g.OrderByDescending(j=>j.Changed).Take(24))
+            .OrderByDescending(j=>j.Changed).Take(128).Select(j=>j.Id).ToHashSet();
+        Commit(updated.Where(j=>j.State is not ("accepted" or "steered")||keep.Contains(j.Id)));
+    }
+    internal bool CheckReceipt(Job original,string state)
+    {
+        lock(gate){
+            if(original.State is not ("queued" or "review")||!jobs.Contains(original)||
+                state is not ("accepted" or "review")||original.State==state)return false;
+            var next=Status(original,state);
+            SaveResult(state=="accepted"?next with{Text="",Sent=next.Sent==0?time():next.Sent}:next);
+            return true;
+        }
+    }
+    internal bool ExpireOverdue()
+    {
+        lock(gate){
+            var cutoff=time()-Grace;
+            if(!jobs.Any(j=>j.State=="waiting"&&j.Due<cutoff))return false;
+            Commit(jobs.Select(j=>j.State=="waiting"&&j.Due<cutoff?Status(j,"expired"):j));
+            return true;
         }
     }
 }

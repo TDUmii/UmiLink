@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
     private boolean visible;
     private Link link;
     private PowerAuth powerAuth;
+    private PhoneTerminal terminal;
     private DeviceTools deviceTools;
     private AppUpdates updates;
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -128,6 +129,10 @@ public final class MainActivity extends Activity {
                 String path=r.getUrl().toString();
                 if (path.startsWith(ORIGIN)) {
                     String file=path.substring(ORIGIN.length());
+                    if(file.startsWith("media/")&&link!=null){
+                        WebResourceResponse reply=link.media.resource(file,r.getMethod(),r.getRequestHeaders());
+                        if(reply!=null)return reply;
+                    }
                     if(file.isEmpty())file="index.html";
                     if (file.matches("[a-zA-Z0-9_.-]+")&&!file.contains("..")) try {
                         String mime=file.endsWith(".js")?"text/javascript":file.endsWith(".css")?"text/css":
@@ -143,7 +148,9 @@ public final class MainActivity extends Activity {
         updates=new AppUpdates(this);
         alerts=new ReplyAlerts(this);
         powerAuth=new PowerAuth(this);
-        link=new Link(this,this::emit,alerts::packet,(session,msg)->ui.post(()->{if(!dead&&!deviceTools.locked()&&visible)powerAuth.request(link,session,msg);}));
+        link=new Link(this,this::emit,alerts::packet,(session,msg)->ui.post(()->{if(!dead&&!deviceTools.locked()&&visible)powerAuth.request(link,session,msg);}),
+            (session,msg)->ui.post(()->{if(!dead&&terminal!=null){if(msg==null)terminal.check();else terminal.receive(session,msg);}}));
+        terminal=new PhoneTerminal(this,link);
         alerts.tap(getIntent());
         view.addJavascriptInterface(new Native(),"UmiAndroid");
         view.loadUrl(ORIGIN);
@@ -215,6 +222,7 @@ public final class MainActivity extends Activity {
     void lockChanged(){
         if(deviceTools==null||dead)return;
         boolean interactive=visible&&!deviceTools.locked();
+        if(!interactive&&terminal!=null)terminal.cancel();
         if(link!=null)link.visible(interactive);
         if(alerts!=null)alerts.visible(interactive);
         if(interactive&&ready&&link!=null){link.ready();if(updates!=null)updates.request("watch",false);}
@@ -228,6 +236,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onPause(){if(view!=null)view.onPause();super.onPause();}
     @Override public void onStop(){
+        if(terminal!=null)terminal.cancel();
         visible=false;if(deviceTools!=null)deviceTools.hidden();if(link!=null)link.visible(false);if(alerts!=null)alerts.visible(false);
         super.onStop();ui.postDelayed(pause,20000);
     }
@@ -237,6 +246,7 @@ public final class MainActivity extends Activity {
         if(updates!=null)updates.close();
         if(deviceTools!=null)deviceTools.destroy();
         if(powerAuth!=null)powerAuth.cancel();
+        if(terminal!=null)terminal.cancel();
         if(alerts!=null)alerts.destroy();CastService.stop("");if(link!=null)link.close();if(view!=null){view.removeJavascriptInterface("UmiAndroid");view.destroy();}
         super.onDestroy();
     }

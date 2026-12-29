@@ -26,6 +26,7 @@ internal sealed class App : Application
             // directories. Keep the identity and workspace at one stable user path.
             string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".umilink");
             var main=new HostWindow(new Storage(dir));
+            _=Task.Run(UpdateInstaller.RefreshRegistration);
             _=Task.Run(UpdateInstaller.Prune);
             var registration=ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>main.Dispatcher.BeginInvoke(main.ShowApp),null,-1,false);
             var code=app.Run(main);
@@ -68,6 +69,12 @@ internal sealed class HostWindow : Window
         tray.DoubleClick+=(_,_)=>ShowApp();
         bridge=new Shell(store,Post,action=>Dispatcher.BeginInvoke(()=>WindowAction(action)));
         bridge.Video+=SendVideo;
+        bridge.UpdateAvailable+=version=>Dispatcher.BeginInvoke(()=>{
+            if(closed||IsActive&&IsVisible&&WindowState!=WindowState.Minimized)return;
+            try{tray.ShowBalloonTip(8000,"Umi Link "+version+" đã có","Bấm để xem bản cập nhật trên Windows.",Forms.ToolTipIcon.Info);}
+            catch(InvalidOperationException){}
+        });
+        tray.BalloonTipClicked+=(_,_)=>{ShowApp();Post(new{kind="showUpdates"});};
         Loaded+=async (_,_)=>await Boot();
         Closing+=(_,e)=>
         {
@@ -115,6 +122,14 @@ internal sealed class HostWindow : Window
                 var url=new Uri(e.Request.Uri);
                 var path=url.AbsolutePath.TrimStart('/');
                 if(path=="")path="index.html";
+                if(path.StartsWith("media/",StringComparison.Ordinal)&&url.GetLeftPart(UriPartial.Authority)+"/"==Origin&&
+                    e.Request.Method=="GET"&&url.Query==""&&url.Fragment==""){
+                    var range=e.Request.Headers.Contains("Range")?e.Request.Headers.GetHeader("Range"):"";
+                    if(bridge.Media.Get(path,range) is {} part){
+                        e.Response=env.CreateWebResourceResponse(part.Body,part.Status,part.Reason,part.Headers);
+                        return;
+                    }
+                }
                 var stream=url.GetLeftPart(UriPartial.Authority)+"/"==Origin?
                     Assembly.GetExecutingAssembly().GetManifestResourceStream("www/"+path):null;
                 if (stream==null) {e.Response=env.CreateWebResourceResponse(null,404,"Not Found","");return;}

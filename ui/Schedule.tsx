@@ -3,7 +3,7 @@ import {AlarmClock,ArrowLeft,CalendarDays,Check,ChevronRight,Clock3,LoaderCircle
 import {Button,ErrorBox,IconButton,Sheet} from './Shared'
 import {clock,date,send,uid,usePackets} from './link'
 
-type Entry={id:string;thread:string;project:string;title:string;preview:string;due:number;state:string;revision:string}
+type Entry={id:string;thread:string;project:string;title:string;preview:string;due:number;state:string;revision:string;changed?:number;sent?:number}
 type Target={thread:string;project:string;title:string}
 const pad=(v:number)=>String(v).padStart(2,'0')
 function day(d:Date){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -13,25 +13,43 @@ export function momentLabel(at:number){
  const word=date(at)===date(+t)?'Hôm nay':date(at)===date(+tomorrow)?'Ngày mai':date(at)
  return word+' · '+clock(at)
 }
-const status:Record<string,string>={sending:'Đang chuyển tới PC',review:'Cần kiểm tra trong chat',expired:'Đã lỡ giờ hẹn',blocked:'PC chưa thể gửi'}
+const status:Record<string,string>={sending:'Đang gửi',queued:'PC đã nhận · Chờ Codex',accepted:'Codex đã nhận',steered:'Đã bổ sung vào lượt đang chạy',review:'Chưa xác nhận được',expired:'Lỡ hẹn · Chưa gửi',blocked:'Không gửi được'}
+const delivered=(j:Entry)=>j.state==='accepted'||j.state==='steered'
+export const pendingSchedule=(j:Entry)=>!delivered(j)
 export function useSchedules(enabled:boolean){
  const [jobs,set]=useState<Entry[]>([]),[lastError,fail]=useState('')
+ const history=useRef<Map<string,string>|undefined>(undefined),[receipt,showReceipt]=useState('')
  const list=useRef(''),timer=useRef(0)
  function reload(){
   if(!enabled)return
   list.current=uid()
   send('schedule',{action:'list',rid:list.current})
  }
- useEffect(()=>{if(enabled)reload();else{set([]);list.current='';fail('')}
+ useEffect(()=>{if(enabled)reload();else{set([]);list.current='';fail('');history.current=undefined;showReceipt('')}
   return()=>clearTimeout(timer.current)
  },[enabled])
  usePackets(p=>{
   if(!enabled)return
   if(p.kind==='scheduleChanged'){clearTimeout(timer.current);timer.current=window.setTimeout(reload,130)}
-  if(p.kind==='scheduled'&&(p.rid===list.current||p.saved)){set(p.rows||[]);fail('')}
+  if(p.kind==='scheduled'&&(p.rid===list.current||p.saved)){
+    const rows:Entry[]=p.rows||[]
+    const old=history.current
+    if(old)for(const row of rows){
+      if(old.has(row.id)&&old.get(row.id)!==row.state&&row.state!=='waiting'&&row.state!=='sending'){
+        showReceipt('Tin hẹn '+clock(row.due)+' · '+(status[row.state]||'Đã cập nhật'))
+      }
+    }
+    history.current=new Map(rows.map(j=>[j.id,j.state]))
+    set(rows);fail('')
+  }
   if(p.kind==='error'&&p.rid===list.current)fail(p.message)
  })
- return {jobs,reload,lastError}
+ useEffect(()=>{
+   if(!receipt)return
+   const hide=window.setTimeout(()=>showReceipt(''),8500)
+   return()=>window.clearTimeout(hide)
+ },[receipt])
+ return {jobs,reload,lastError,receipt}
 }
 interface Props{
  book:ReturnType<typeof useSchedules>;target:Target;draft:string;image:boolean;all:boolean
@@ -39,7 +57,7 @@ interface Props{
 }
 export function ScheduleSheet({book,target,draft,image,all,close,saved,visit}:Props){
  const scoped=book.jobs.filter(j=>j.thread===target.thread&&j.project===target.project)
- const rows=all?book.jobs:scoped
+ const rows=[...(all?book.jobs:scoped)].sort((a,b)=>Number(delivered(a))-Number(delivered(b))||(delivered(a)?b.due-a.due:a.due-b.due))
  const [view,show]=useState<'list'|'compose'>(all||(!draft.trim()&&rows.length)?'list':'compose')
  const [editing,edit]=useState<Entry>(),[remove,confirm]=useState('')
  const [text,setText]=useState(draft),[error,fail]=useState(''),[busy,wait]=useState(false)
@@ -91,13 +109,16 @@ export function ScheduleSheet({book,target,draft,image,all,close,saved,visit}:Pr
    {view==='list'?<>
     {!rows.length&&!message&&<div className="schedule-empty"><CalendarDays/><b>Chưa có tin hẹn gửi</b><p>Mở một cuộc trò chuyện rồi chạm Hẹn gửi.</p></div>}
     {rows.map(j=><div className="schedule-row" key={j.id}>
-     <div className="across"><b className={j.state==='waiting'?'':'schedule-alert'}><Clock3/>{status[j.state]||momentLabel(j.due)}</b>
+     <div className="across"><b className={delivered(j)?'color-mint':j.state==='waiting'||j.state==='queued'?'':'schedule-alert'}>{delivered(j)?<Check/>:<Clock3/>}{status[j.state]||momentLabel(j.due)}</b>
      {j.state!=='sending'&&<div className="flex">
-      {j.state!=='review'&&<IconButton disabled={busy} label="Sửa lịch gửi" onClick={()=>submit('detail',j)}><PenLine/></IconButton>}
+      {['waiting','expired','blocked'].includes(j.state)&&<IconButton disabled={busy} label="Sửa lịch gửi" onClick={()=>submit('detail',j)}><PenLine/></IconButton>}
       <IconButton label="Xóa lịch gửi" disabled={busy} onClick={()=>confirm(remove===j.id?'':j.id)}><Trash2/></IconButton>
      </div>}</div>
      {all&&<button className="schedule-visit" onClick={()=>visit(j)}><span>{j.title}</span><ChevronRight/></button>}
-     <p>{j.preview}</p>
+     {j.state!=='waiting'&&<small className="schedule-time">Hẹn {momentLabel(j.due)}{delivered(j)&&j.changed?' · Xác nhận '+clock(j.changed):j.sent?' · Chuyển lúc '+clock(j.sent):''}</small>}
+     {j.preview&&<p>{j.preview}</p>}
+     {j.state==='expired'&&<small>PC không sẵn sàng đúng giờ. Chọn giờ mới để gửi.</small>}
+     {j.state==='queued'&&<small>Chờ Codex ghi tin vào hội thoại. Xóa bản ghi này sẽ không hủy tin đã chuyển.</small>}
      {j.state==='review'&&<small>Chưa có xác nhận. Hãy xem trong chat trước khi gửi lại.</small>}
      {remove===j.id&&<div className="schedule-confirm"><Button disabled={busy} onClick={()=>confirm('')}>Giữ lại</Button><Button disabled={busy} className="danger" onClick={()=>submit('cancel',j)}>{j.state==='waiting'?'Hủy hẹn gửi':'Xóa khỏi danh sách'}</Button></div>}
     </div>)}
@@ -112,7 +133,7 @@ export function ScheduleSheet({book,target,draft,image,all,close,saved,visit}:Pr
      <label>Giờ gửi<input aria-label="Giờ gửi" type="time" value={time(value)} disabled={busy} onChange={e=>custom(day(value)+'T'+e.target.value)}/></label>
     </div>
     {image&&!editing?<p className="schedule-alert">Tin hẹn chỉ hỗ trợ văn bản. Gỡ ảnh khỏi bản nháp trước khi đặt giờ.</p>:
-     <p className="schedule-hint">PC tự gửi kể cả khi điện thoại mất mạng. Nếu PC tắt hoặc ngủ quá giờ hẹn 15 phút, tin sẽ được giữ lại để bạn chọn giờ mới.</p>}
+     <p className="schedule-hint">PC cần bật và chạy Umi Link đúng giờ. Nếu lỡ hẹn, tin sẽ không tự gửi bù.</p>}
     <Button className="full primary schedule-save" disabled={busy||!text.trim()||text.length>12000||image&&!editing} onClick={()=>submit('save',editing)}>
      {busy?<LoaderCircle className="spin"/>:<Send/>}{editing?'Lưu lịch':'Hẹn gửi'} · {momentLabel(+value)}</Button>
     {(rows.length>0||all)&&<Button className="full ghost schedule-back" disabled={busy} onClick={()=>{fail('');confirm('');show('list')}}><ArrowLeft/>Đã hẹn ({rows.length})</Button>}

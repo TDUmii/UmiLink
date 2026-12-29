@@ -597,13 +597,10 @@ small,.fine{font-size:11.5px;line-height:1.6;color:var(--muted)}
 .mobile .cast-alert button{flex-shrink:0}
 
 
-.inline-photos{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;max-width:92%;margin:7px 0 2px}
-.inline-photos button{display:flex;gap:7px;min-height:40px;color:var(--primary);font-size:12.5px;border-radius:12px;border:1px solid var(--line2);padding:6px 13px;background:var(--surface)}
-.inline-photos button svg{width:15px;height:15px}
-.photo-reader{max-height:60dvh;margin-bottom:13px;overflow:auto;border-radius:12px;background:var(--side)}
-.photo-reader img{display:block;width:100%;object-fit:contain;max-height:60dvh;cursor:zoom-in}
-.photo-reader.zoomed img{max-height:none;width:auto;min-width:150%;cursor:zoom-out}
 
 .staged-text,.staged-help{display:flex;align-items:center;gap:8px;background:var(--tint);color:var(--text);font-size:12px;padding:8px 14px}
 .staged-text>span{flex:1}.staged-text .icon-btn{flex:none;width:33px;height:33px}
 .staged-help{border-radius:12px;margin-bottom:6px}
+
+.quota-grid.personal{grid-template-columns:1fr 1fr}
+.mobile .quota-strip.personal .quota-title{display:inline-flex}

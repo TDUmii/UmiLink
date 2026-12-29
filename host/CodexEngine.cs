@@ -83,6 +83,9 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     private readonly ConcurrentDictionary<string, string> scopes = new();
     private readonly ConcurrentDictionary<string, long> sends = new();
     private readonly LiveHistory historyFeed=new();
+    private readonly SteerLane steeringLane=new();
+    private readonly MediaDeltas mediaDeltas=new();
+    public bool Delivering=>steeringLane.Any;
     private readonly SemaphoreSlim mutations = new(1,1);
     private readonly SemaphoreSlim boot = new(1,1);
     private readonly SemaphoreSlim indexing = new(1,1);
@@ -106,17 +109,17 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     public string[] Recent => recent;
     public bool Busy(string project) => active.Values.Any(r=>r.Project==project);
     public bool BusyPath(string path)=>Projects().Any(f=>SameFolder(path,f)&&Busy(f.Id));
-    public object State() => new {kind="state", status, error, models, library=storage.Current.Library, libraryReady, revision, active=active.Values.ToArray(),
+    public object State() => new {kind="state", status, error, models,desktopRuntime=rpc.Desktop, library=storage.Current.Library, libraryReady, revision,desktopActive,active=active.Values.ToArray(),
         pending=Cards(), projects=Projects().Select(p=>new {p.Id,p.Name,p.Write}).ToArray()};
     public void Refresh() => Broadcast?.Invoke(State());
     public async Task Start()
     {
-        if(Interlocked.Exchange(ref watcherStarted,1)==0){_=Task.Run(WatchQuestions);_=Task.Run(WatchSchedule);}
+        if(Interlocked.Exchange(ref watcherStarted,1)==0){_=Task.Run(WatchQuestions);_=Task.Run(WatchSchedule);_=Task.Run(VerifySchedules);_=Task.Run(WatchDesktopActivity);}
         if (!await boot.WaitAsync(0)) return;
         try
         {
-            if (ActiveCount != 0) return;
-            historyFeed.Reset();rpc.Dispose(); pending.Clear(); scopes.Clear(); sessionFiles.Clear(); choices.Clear();
+            if (ActiveCount != 0||Delivering) return;
+            historyFeed.Reset();mediaDeltas.Reset();rpc.Dispose(); pending.Clear(); scopes.Clear(); sessionFiles.Clear();activity.Clear();desktopActive=[]; choices.Clear();
             status="starting"; error=""; Refresh();
             var r = rpc = new CodexRpc();
             r.Event += (method,data,request)=>OnEvent(r,method,data,request);
@@ -132,7 +135,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             try { config=(await r.Request("config/read",new {includeLayers=false},5)).Get("config"); }
             catch(Exception e) when(e is InvalidOperationException or TimeoutException){ }
             models=ModelOptions.Read(list,config);
-            status="ready"; Refresh();
+            status="ready"; Refresh();QuotaChanged?.Invoke();
             await UpdateRecent();
         }
         catch(Exception ex) { status="error"; error=Json.ShortError(ex); Refresh(); }
@@ -161,7 +164,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         await mutations.WaitAsync();
         try
         {
-            update(); RestrictSchedules(); sessionFiles.Clear(); Interlocked.Increment(ref revision);historyFeed.Reset();
+            update(); RestrictSchedules(); sessionFiles.Clear();activity.Clear();desktopActive=[]; Interlocked.Increment(ref revision);historyFeed.Reset();
             if(!storage.Current.Library){listed=[];libraryReady=false;desktopCard=null;threadTitles.Clear();}
             else listed=listed.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal)).ToArray();
             Refresh();
@@ -186,7 +189,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     private void TrackFile(JsonElement thread)
     {
         var id=thread.Str("id",110);
-        if(id.Length>0&&storage.Current.Library)threadTitles[id]=Title(thread);
+        if(id.Length>0)threadTitles[id]=Title(thread);
         var file=ActivityView.SessionFile(DesktopLibrary.Home,id,thread.Str("path",4096));
         if(file!=null)sessionFiles[id]=file;
     }
@@ -251,6 +254,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 return;
             }
             if (status!="ready"&&!(op is "stop" or "decision" or "steer"&&basicWriters.ContainsKey(id))) throw new InvalidOperationException("Codex đang khởi động hoặc đã mất kết nối.");
+            if(op=="manageThreads"){await Manage(p,actor,remote,allowed,send);return;}
             if(op=="library"){await Library(p,rid,send,allowed);return;}
             var f=Project(project);
             var cursor=p.Str("cursor",3000);
@@ -258,12 +262,12 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             {
                 var search=p.Str("search",200).Trim();
                 bool indexed=!f.Path.Contains(@"\AppData\",StringComparison.OrdinalIgnoreCase);
-                var result=await rpc.Request("thread/list",new { limit=35, cwd=f.Path, sourceKinds=Sources, modelProviders=Array.Empty<string>(),
+                var result=await rpc.Request("thread/list",new { limit=35, archived=p.Is("archived"), cwd=f.Path, sourceKinds=Sources, modelProviders=Array.Empty<string>(),
                     cursor=cursor==""?null:cursor, sortKey="updated_at", useStateDbOnly=indexed, searchTerm=search==""?null:search });
-                var rows=result.Values("data").Where(t=>SameFolder(t.Str("cwd"),f)).Select(t=>
+                var rows=result.Values("data").Where(t=>SameFolder(t.Str("cwd"),f)&&!t.Is("ephemeral")&&t.Str("attachedToThreadId")=="").Select(t=>
                 {
                     var tid=t.Str("id"); scopes[tid]=project; TrackFile(t);
-                    return new { id=tid, title=Title(t), updated=t.Num("updatedAt")*1000, own=Own(tid), model=t.Str("model"), effort=t.Str("reasoningEffort",40) };
+                    return new { id=tid, title=Title(t), archived=p.Is("archived"),updated=t.Num("updatedAt")*1000, own=Own(tid), model=t.Str("model"), effort=t.Str("reasoningEffort",40) };
                 }).ToArray();
                 if (allowed() && Projects().Contains(f))
                     send(new {kind="threads", rid, project, rows, search, append=cursor!="", cursor=result.Str("nextCursor",3000)});
@@ -323,7 +327,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 }
                 if(!allowed()||!Projects().Contains(f))return;
                 var response=await rpc.Request("thread/turns/list",new {threadId=id,limit=8,sortDirection="desc",itemsView="full",cursor=source==""?null:source});
-                var page=History(response,source,anchor);
+                var page=History(response,source,anchor,new(f.Path,id,DesktopLibrary.Home));
                 if (permitted() && Projects().Contains(f))
                 {
                     choices.TryGetValue(id,out var used);
@@ -367,7 +371,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 if(permit()&&p.Is("desktop")&&!active.ContainsKey(id))
                 {
                     if(basicWriters.ContainsKey(id))throw new InvalidOperationException("Đang trả hội thoại về Codex PC. Hãy gửi lại sau vài giây.");
-                    if(op=="steer")throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
+                    if(op=="steer"&&id=="")throw new InvalidOperationException("Hãy mở hội thoại đang chạy.");
                     if(!Guid.TryParseExact(rid,"D",out _))throw new InvalidOperationException("Mã yêu cầu không hợp lệ.");
                     bool created=id=="";
                     string display=Json.Limit(Regex.Replace(text,@"\s+"," "),84);
@@ -381,17 +385,28 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     await CheckDesktopThread(id,f);
                     if(!permit())throw PermissionRequired();
                     send(new {kind="opening",project,thread=id,rid,fresh=created,desktop=true,title=display});
-                    await EnqueueDesktop(id,rid,input);
-                    if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=true});
+                    var runningTurn=created?"":DesktopTurn(id);
+                    var steer=runningTurn!=""&&(op=="steer"||p.Is("followUp"));
+                    if(op=="steer"&&!steer)throw new InvalidOperationException("Lượt vừa kết thúc. Kiểm tra tin trước khi gửi lại.");
+                    if(!permit())throw PermissionRequired();
+                    if(steer){
+                        var follow=steeringLane.TryRun(id,()=>AppendDesktop(id,rid,input,text,runningTurn,permit))
+                            ??throw new InvalidOperationException("Đang xác nhận các tin bổ sung. Hãy thử lại sau vài giây.");
+                        if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=false,steering=true});
+                        _=FinishSteer(id,rid,project,follow,allowed,send);
+                    }else{
+                        await EnqueueDesktop(id,rid,input);
+                        if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=true,steering=false});
+                        _=EnsureDesktopOpen(id,rid,actor,remote,created);
+                    }
                     Broadcast?.Invoke(new {kind="changed",project,thread=id});
-                    _=EnsureDesktopOpen(id,rid,actor,remote,created);
                     return;
                 }
                 if(p.Is("desktop")||id!=""&&!Own(id))throw PermissionRequired();
                 if (op=="steer")
                 {
                     if (!active.TryGetValue(id,out var running) || running.Project!=project) throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
-                    await Writer(id).Request("turn/steer",new {threadId=id,expectedTurnId=running.Turn,input});
+                    await Writer(id).Request("turn/steer",new {threadId=id,expectedTurnId=running.Turn,input,clientUserMessageId=rid});
                     send(new {kind="accepted",thread=id,rid,project,steer=true});
                     return;
                 }
@@ -407,7 +422,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         }
     }
 
-    internal sealed record PartView(string Id,string Role,string Text,long Time,string Phase="",string State="",string Label="",string Client="",int Photos=0,string Source="",string Kind="",long? DurationMs=null,int? ExitCode=null);
+    internal sealed record PartView(string Id,string Role,string Text,long Time,string Phase="",string State="",string Label="",string Client="",int Photos=0,string Source="",string Kind="",long? DurationMs=null,int? ExitCode=null,MediaRef[]? Media=null);
     internal static (string Source,string Anchor) HistoryCursor(string cursor)
     {
         if(!cursor.StartsWith("umi.",StringComparison.Ordinal))return(cursor,"");
@@ -416,7 +431,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         return(cursor[(split+1)..],cursor[4..split]);
     }
     private static string Anchor(string id)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..24];
-    internal static (PartView[] Rows,string Cursor,bool Cut) History(JsonElement response,string source,string anchor)
+    internal static (PartView[] Rows,string Cursor,bool Cut) History(JsonElement response,string source,string anchor,MediaScope? scope=null)
     {
         var rows=new List<PartView>();
         int budget=115000;
@@ -424,7 +439,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         var next=response.Str("nextCursor",2900);
         foreach (var turn in response.Values("data"))
         {
-            var parts=turn.Values("items").Select(x=>Part(x,turn.Num("startedAt")*1000)).OfType<PartView>().ToArray();
+            var parts=turn.Values("items").Select(x=>Part(x,turn.Num("startedAt")*1000,scope)).OfType<PartView>().ToArray();
             foreach(var part in parts.Reverse())
             {
                 if(skip)
@@ -432,21 +447,27 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     if(Anchor(part.Id)==anchor)skip=false;
                     continue;
                 }
-                int cost=part.Text.Length+part.Label.Length+240+((part.Photos>0||part.Kind=="command")?source.Length:0);
+                bool contextual=part.Photos>0||part.Media!=null||part.Kind=="command";
+                int cost=part.Text.Length+part.Label.Length+240+(contextual?source.Length:0)+(part.Media?.Length??0)*380;
                 if(rows.Count>0&&(budget<cost||rows.Count>=100))
                 {
                     next="umi."+Anchor(rows[^1].Id)+"."+source;
                     rows.Reverse();return(rows.ToArray(),next,cut);
                 }
-                rows.Add(part.Photos>0||part.Kind=="command"?part with {Source=source}:part);budget-=cost;
+                rows.Add(contextual?part with {Source=source}:part);budget-=cost;
             }
         }
         if(skip)throw new InvalidOperationException("Hội thoại đã thay đổi. Hãy tải lại để xem tin cũ.");
         rows.Reverse();return(rows.ToArray(),next,cut);
     }
-    private static PartView? Part(JsonElement item, long time)
+    private static PartView? Part(JsonElement item,long time,MediaScope? scope=null)
     {
         var id=item.Str("id",200);
+        MediaRef[]? media=null;
+        if(scope!=null){
+            var entries=MediaCatalog.Find(item,scope);
+            if(entries.Length>0)media=Array.ConvertAll(entries,e=>e.View);
+        }
         var created=item.Num("startedAtMs");
         if(created<=0)created=item.Num("completedAtMs");
         if(created>0)time=created;
@@ -457,16 +478,21 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 var text=UserText(string.Join("\n",item.Values("content").Select(c=>c.Str("type") switch
                 {
                     "text"=>c.Str("text",104000),
+                    "image" or "localImage" when media!=null=>"",
                     "image" when count>0=>"",
                     "image" or "localImage"=>"[Ảnh đính kèm · xem trên PC]",
                     _=>""
                 }).Where(s=>s!="")));
-                return text.Length>0||count>0 ? new(id,"user",Json.Limit(text,104000),time,Client:item.Str("clientId",80),Photos:count) : null;
+                return text.Length>0||count>0||media!=null ? new(id,"user",MediaCatalog.CleanText(Json.Limit(text,104000)),time,Client:item.Str("clientId",80),Photos:count,Media:media) : null;
             case "agentMessage":
                 if(item.Get("moderation").Get("display").Str("mode")=="hide")return null;
                 var answer=item.Str("text",104000);
-                return answer.Length>0 ? new(id,"assistant",answer,time,item.Str("phase")) : null;
-            case "plan": return new(id,"assistant",item.Str("text",16000),time,"plan");
+                return answer.Length>0||media!=null ? new(id,"assistant",MediaCatalog.CleanText(answer),time,item.Str("phase"),Media:media) : null;
+            case "imageGeneration":
+            case "imageView":
+            case "functionCallOutput":
+                return media!=null?new(id,"assistant","",time,Media:media):null;
+            case "plan": return new(id,"assistant",MediaCatalog.CleanText(item.Str("text",16000)),time,"plan");
             case "commandExecution":return ActivityView.Summary(item,time);
             case "fileChange":
                 var paths=item.Values("changes").Select(c=>ActivityView.Clean(c.Str("path",260))).Where(s=>s!="").ToArray();
@@ -476,7 +502,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             case "mcpToolCall":
                 var tool=ActivityView.Clean(item.Str("tool",140));
                 return new(id,"tool",tool,time,State:item.Str("status",30),Label:"Công cụ · "+tool,Kind:"mcp",
-                    DurationMs:item.Get("durationMs").ValueKind==JsonValueKind.Number?item.Num("durationMs"):null);
+                    DurationMs:item.Get("durationMs").ValueKind==JsonValueKind.Number?item.Num("durationMs"):null,Media:media);
             case "webSearch":
                 var query=ActivityView.Clean(item.Str("query",420));
                 return new(id,"tool",query,time,State:"completed",Label:query==""?"Tìm trên web":"Tìm · "+Json.Limit(query,120),Kind:"web");
@@ -485,6 +511,13 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     }
     private void OnEvent(CodexRpc source,string method,JsonElement p,JsonElement request)
     {
+        if(source==rpc&&method is "account/updated" or "account/rateLimits/updated"){
+            if(method=="account/updated"||Json.Now-Interlocked.Read(ref lastLimitEvent)>30000){
+                Interlocked.Exchange(ref lastLimitEvent,Json.Now);
+                QuotaChanged?.Invoke();
+            }
+            return;
+        }
         var id=p.Str("threadId");
         if (request.ValueKind!=JsonValueKind.Undefined)
         {
@@ -514,6 +547,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             case "turn/started":
                 active[id]=new Running(id,p.Get("turn").Str("id"),project,Json.Now); Refresh(); break;
             case "turn/completed":
+                mediaDeltas.Complete(id);
                 var t=p.Get("turn");
                 if (!active.TryGetValue(id,out var run) || run.Turn==t.Str("id")) active.TryRemove(id,out _);
                 foreach(var pair in pending.Where(k=>k.Value.Thread==id&&(k.Value.Turn==""||k.Value.Turn==t.Str("id"))))
@@ -523,11 +557,16 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 Broadcast?.Invoke(new {kind="done",thread=id,project,status=t.Str("status"),error=msg==""?"":Json.ShortError(new Exception(msg))});
                 break;
             case "item/agentMessage/delta":
-                Broadcast?.Invoke(new {kind="delta",thread=id,project,item=p.Str("itemId"),text=p.Str("delta",50000)});
+                string itemId=p.Str("itemId",180);
+                var delta=mediaDeltas.Feed(id,itemId,p.Str("delta",50000));
+                if(delta!="")Broadcast?.Invoke(new {kind="delta",thread=id,project,item=itemId,text=delta});
                 break;
             case "item/started":
             case "item/completed":
-                var part=Part(p.Get("item"),Json.Now);
+                if(method=="item/completed")mediaDeltas.Complete(id,p.Get("item").Str("id",180));
+                var folder=Projects().FirstOrDefault(f=>f.Id==project);
+                if(folder==null)break;
+                var part=Part(p.Get("item"),Json.Now,new(folder.Path,id,DesktopLibrary.Home));
                 if (part!=null && (method=="item/completed" || part.Role is "user" or "tool"))
                 {
                     if(part.Role=="tool"&&method=="item/started")part=part with {State="inProgress"};

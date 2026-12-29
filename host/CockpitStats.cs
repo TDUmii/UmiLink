@@ -9,11 +9,15 @@ internal sealed class CockpitStats : IDisposable
 {
     internal record Entry(int Position,int? Five,int? Week,long At);
     internal record Snapshot(bool Available,string Source,int Members,int Loaded,int? Five,int? Week,double? Speed,
-        long SpeedAt,long Updated,Entry[] Accounts,string Message);
+        long SpeedAt,long Updated,Entry[] Accounts,string Message,long FiveReset=0,long WeekReset=0);
     private readonly string path;
     private readonly CancellationTokenSource stop = new();
     private string[] members=[];
-    private long refresh;
+    private long refresh,personalAt;
+    private int invalidate=1;
+    private Snapshot? personal;
+    internal Func<Task<Snapshot?>>? Personal {get;set;}
+    internal void Recheck()=>Interlocked.Exchange(ref invalidate,1);
     private volatile Snapshot latest=Missing("Đang đọc hạn mức…");
     private string previous="";
     public event Action<object>? Updated;
@@ -97,6 +101,23 @@ internal sealed class CockpitStats : IDisposable
             rows.Any(a=>a.Week.HasValue)?rows.Sum(a=>a.Week):null,speed,at,rows.Max(a=>a.At),rows.ToArray(),
             loaded>0?"":"Cockpit chưa có mẫu hạn mức cho nhóm này.");
     }
+    internal async Task<Snapshot> Resolve(long now)
+    {
+        Snapshot? aggregate=null;
+        try{aggregate=Read(members);}catch(Exception e) when(e is IOException or SqliteException or UnauthorizedAccessException or InvalidCastException or OverflowException){}
+        if(aggregate is {Available:true}){personal=null;personalAt=0;return aggregate;}
+        if(Personal==null)return aggregate??Missing("Chưa đọc được hạn mức.");
+        bool changed=Interlocked.Exchange(ref invalidate,0)!=0;
+        // Only a single local request per refresh. A login change invalidates
+        // the last account immediately. Never use the previous user's quota.
+        if(changed||now>=personalAt){
+            personal=null;
+            personalAt=now+90000;
+            try{personal=await Personal();}catch(Exception){}
+            if(Volatile.Read(ref invalidate)!=0)personal=null;
+        }
+        return personal??Missing("Codex chưa cung cấp hạn mức cho tài khoản đang dùng.");
+    }
     public async Task Watch()
     {
         while(!stop.IsCancellationRequested)
@@ -108,16 +129,16 @@ internal sealed class CockpitStats : IDisposable
                     refresh=Json.Now+90000;
                     try {if(Directory.Exists(path))members=await Members();}catch{}
                 }
-                latest=Read(members);
+                latest=await Resolve(Json.Now);
                 string key=JsonSerializer.Serialize(latest,Json.Options);
                 if(key!=previous){previous=key;Updated?.Invoke(View());}
             }
-            catch
+            catch(Exception)
             {
-                if(latest.Available){latest=latest with {Message="Cockpit đang bận. Đang hiển thị lần đọc gần nhất."};Updated?.Invoke(View());}
-                else {latest=Missing("Chưa đọc được dữ liệu Cockpit. Umi Link sẽ thử lại.");Updated?.Invoke(View());}
+                if(latest.Available){latest=latest with {Message="Đang hiển thị lần đọc gần nhất."};Updated?.Invoke(View());}
+                else {latest=Missing("Chưa đọc được hạn mức. Umi Link sẽ thử lại.");Updated?.Invoke(View());}
             }
-            await Task.Delay(latest.Available?4800:15000,stop.Token);
+            try{await Task.Delay(latest.Available?4800:6500,stop.Token);}catch(OperationCanceledException){return;}
         }
     }
     public void Dispose()=>stop.Cancel();
