@@ -1,8 +1,14 @@
-# Kiểm thử Umi Link 1.4.0
+# Kiểm thử Umi Link 1.4.1
 
 Các kết quả dưới đây dùng dữ liệu mẫu hoặc đã bỏ thông tin nhận dạng. Không kèm địa chỉ máy thật, mã ghép, tên miền phiên, thông tin tài khoản hay ảnh chụp hội thoại cá nhân.
 
-## Những gì đã kiểm tra
+## Mã tải Android trên PC
+
+Hai kiểm thử bổ sung dùng ảnh chụp mã QR thật từ **Tổng quan** và **Thiết bị** trong Edge ở 850 × 590 và 1216 × 810 px. Đã kiểm tra giao diện sáng khi tạm dừng và giao diện tối khi có điện thoại kết nối bằng dữ liệu mẫu. Cả bốn ảnh đều giải mã đúng [địa chỉ APK](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk). Nút sao chép gửi cùng liên kết. Xem và đóng mã không yêu cầu ghép thiết bị, bật mạng hay thay đổi cài đặt.
+
+## Kiểm tra nền của bản 1.4.0
+
+Các phép đo trên điện thoại và mạng dưới đây được thực hiện với bản 1.4.0. Bộ kiểm thử tự động của 1.4.1 bổ sung hai trường hợp QR tải Android vào 46 kiểm thử giao diện bên dưới.
 
 | Phạm vi | Cách kiểm tra | Kết quả |
 | --- | --- | --- |

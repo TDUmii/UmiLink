@@ -4,6 +4,16 @@
 
 Tải [ZIP Windows](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Windows-x64.zip) và [APK Android](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk). Giải nén đầy đủ vào thư mục bạn có quyền ghi. Mở **UmiLink.exe** với tài khoản Windows đang dùng Codex. Trên điện thoại, dùng trình mở tệp của Android để cài APK. Xem [hướng dẫn kiểm tra bản phát hành](../SECURITY.md#cập-nhật).
 
+### Điện thoại mới chưa cài ứng dụng
+
+1. Trên PC, chọn **Tổng quan** hoặc **Thiết bị** rồi bấm **Tải app Android**.
+2. Mở camera trên điện thoại, quét mã và mở liên kết GitHub. Nếu camera không đọc QR, bấm **Sao chép link** trên PC. Điện thoại cần Internet để tải tệp, có thể dùng mạng di động.
+3. Mở **UmiLink.apk** trong mục Tải xuống và xác nhận cài đặt trên Android. Sau khi cài xong, chọn **Bắt đầu ghép** trên PC. Nếu PC đang tạm dừng, hãy tiếp tục kết nối khi bạn sẵn sàng ghép.
+
+![Mã tải APK trong Umi Link trên PC](preview/windows-android.png)
+
+Mã tải trên PC chỉ chứa liên kết công khai đến bản Android mới nhất. Để kết nối, dùng mã ghép riêng do ứng dụng trên điện thoại tạo và xác nhận ở cả hai máy.
+
 ### Chỉ dùng Wi-Fi, không cần quyền nâng cao
 
 1. Cho điện thoại và PC vào cùng mạng nội bộ. PC có thể cắm dây Ethernet vào bộ định tuyến Wi-Fi.

@@ -49,6 +49,7 @@ docs/preview/android-security.png
 docs/preview/android-terminal.png
 docs/preview/android-updates.png
 docs/preview/android.png
+docs/preview/windows-android.png
 docs/preview/windows-devices.png
 docs/preview/windows-internet.png
 docs/preview/windows-pair.png

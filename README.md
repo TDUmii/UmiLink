@@ -12,12 +12,14 @@
 
 [**Windows x64**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Windows-x64.zip) · [**Android 8 trở lên**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk) · [Lịch sử phát hành](https://github.com/TDUmii/UmiLink/releases) · [Bảo mật](SECURITY.md)
 
+**Cài trên điện thoại mới** — Trên PC, chọn **Tổng quan → Tải app Android**. Dùng camera điện thoại quét [mã tải APK](docs/preview/windows-android.png). Mã này chỉ chứa liên kết GitHub công khai và không cấp quyền truy cập PC.
+
 Đang dùng 1.3? Cập nhật cả hai máy rồi mở ứng dụng cùng mạng Wi-Fi hoặc qua USB một lần để đăng ký khóa mới. Nên làm trước khi mang điện thoại đi xa. Không gỡ bản cũ nếu muốn giữ cấu hình.
 
 ## Dùng ngay
 
 1. Giải nén trọn gói **UmiLink-Windows-x64.zip**. Mở **UmiLink.exe**, giữ **UmiLink.apk** bên cạnh. Cần Windows x64, Edge WebView2 và Codex đã đăng nhập. Gói Windows đã kèm .NET.
-2. Cài **UmiLink.apk** trên Android. Có thể dùng **Tổng quan → Cáp USB → ⋯** trên PC nếu đã cho phép gỡ lỗi USB, hoặc mở APK trực tiếp trên điện thoại.
+2. Trên Android, mở **UmiLink.apk** đã tải và xác nhận cài đặt. Nếu đã cho phép gỡ lỗi USB, bạn cũng có thể cài qua **Tổng quan → Cáp USB → ⋯** trên PC.
 3. Chọn **Ghép thiết bị** trên PC và **Kết nối → Mã ghép và QR** trên điện thoại. Quét QR bằng camera PC, chọn ảnh QR hoặc nhập 6 số. Với kết nối trực tiếp, có thể chọn PC từ danh sách hoặc nhập IP điện thoại. PC dùng Ethernet được nếu hai máy cùng mạng nội bộ. Chỉ xác nhận khi mã kiểm tra 8 ký tự khớp trên cả hai màn hình.
 4. Trong **Dự án** trên PC, bật **Đồng bộ thanh bên Codex** nếu muốn xem toàn bộ lịch sử cục bộ. Có thể chỉ chia sẻ từng thư mục. Quyền sửa tệp do PC đặt riêng.
 5. Trên Android, cho phép thông báo nếu muốn nhận câu hỏi khi dùng ứng dụng khác. Trong **Tổng quan** trên PC, công tắc **Câu hỏi từ Codex Desktop** cho phép nhận thêm biểu mẫu đang mở trong Codex Desktop.

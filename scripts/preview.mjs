@@ -45,6 +45,11 @@ try{
     await page.locator('.mobile-nav').getByText('Hội thoại').click()
     await page.getByRole('button',{name:'Mở thanh bên',exact:true}).click()
   }else{
+    await page.getByRole('button',{name:'Tải app Android',exact:true}).click()
+    await page.getByRole('img',{name:'Mã QR tải Umi Link cho Android'}).waitFor()
+    await page.waitForTimeout(320)
+    await page.screenshot({path:out+'/windows-android.png'})
+    await page.getByRole('button',{name:'Đóng',exact:true}).click()
     await page.locator('.nav-item').filter({hasText:'Thiết bị'}).click()
     await page.waitForTimeout(300)
     await page.screenshot({path:out+'/windows-devices.png'})
@@ -136,7 +141,7 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.4.0',latest:'1.4.0'}))
+  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.4.1',latest:'1.4.1'}))
   await snap(mobile?'android-updates':'windows-updates')
   if(faults.length)throw Error(faults.join('\n'))
   await p.close()

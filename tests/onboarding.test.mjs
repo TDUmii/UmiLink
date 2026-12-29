@@ -1,5 +1,6 @@
 import {after,before,test} from 'node:test'
 import assert from 'node:assert/strict'
+import jsQR from 'jsqr'
 import {fixture,openBrowser} from './surfaces.mjs'
 
 let browser
@@ -38,6 +39,58 @@ async function fits(p){
   return r.width>0&&(r.left<-.5||r.right>innerWidth+1||e.scrollWidth>e.clientWidth+2)
  }).map(e=>e.getAttribute('class')))
  assert.deepEqual(clipped,[])
+}
+async function readRenderedCode(p,locator){
+ const png=await locator.screenshot({animations:'disabled'})
+ const pixels=await p.evaluate(async src=>{
+  const image=new Image();image.src=src;await image.decode()
+  const canvas=document.createElement('canvas')
+  canvas.width=image.width;canvas.height=image.height
+  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0)
+  return {width:image.width,height:image.height,data:Array.from(ctx.getImageData(0,0,image.width,image.height).data)}
+ },'data:image/png;base64,'+png.toString('base64'))
+ return jsQR(new Uint8ClampedArray(pixels.data),pixels.width,pixels.height)?.data
+}
+for(const [w,h,paused] of [[850,590,true],[1216,810,false]]){
+ test('PC offers a public APK QR without starting a pairing session at '+w,async t=>{
+  const p=await fixtureFor(t,w,h,false)
+  const apk='https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk'
+  if(paused){
+   await button(p,'Cài đặt').click()
+   await p.getByRole('switch',{name:'Giao diện sáng'}).click()
+   await button(p,'Tổng quan').click()
+  }
+  await p.evaluate(paused=>{
+   const q=window.qa
+   q.message({...q.pc,paused,lan:!paused,paired:paused?[]:[{kid:'one',name:'Android',added:Date.now()}],
+    network:{...q.pc.network,addresses:[],links:paused?[]:[{kid:'one',name:'Android',via:'usb',rtt:3,series:[]}]}})
+  },paused)
+  await button(p,'Tải app Android').click()
+  const dialog=p.getByRole('dialog',{name:'Tải Umi Link cho Android'})
+  const image=dialog.getByRole('img',{name:'Mã QR tải Umi Link cho Android'})
+  assert.equal(await readRenderedCode(p,image),apk)
+  await fits(p)
+  assert.ok(await dialog.evaluate(e=>e.scrollHeight<=e.clientHeight+1))
+  assert.ok(await p.locator('.page-header').evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+  await button(p,'Sao chép link').click()
+  assert.deepEqual(await tasks(p,'copy'),[{op:'copy',text:apk}])
+  await p.keyboard.press('Escape')
+  await dialog.waitFor({state:'hidden'})
+  assert.ok(await button(p,'Tải app Android').evaluate(e=>document.activeElement===e))
+  await p.locator('.nav-item').filter({hasText:'Thiết bị'}).click()
+  await button(p,'Tải app Android').click()
+  assert.equal(await readRenderedCode(p,image),apk)
+  for(const op of ['permit','setting','invitation','pairFind','pairCancel','usbAction'])assert.deepEqual(await tasks(p,op),[])
+  if(paused){
+   assert.equal(await button(p,'Bắt đầu ghép').count(),0)
+   await button(p,'Đóng').click()
+  }else{
+   await button(p,'Bắt đầu ghép').click()
+   await p.getByRole('dialog',{name:'Ghép thiết bị'}).waitFor()
+   assert.deepEqual(await tasks(p,'permit'),[{op:'permit',value:true}])
+   assert.equal(await image.count(),0)
+  }
+ })
 }
 for(const [w,h] of [[320,480],[360,780],[393,867],[430,840]]){
  test('Android pairing and optional capabilities at '+w,async t=>{

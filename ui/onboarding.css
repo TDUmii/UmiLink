@@ -68,6 +68,14 @@
 .access-facts b{font-weight:500;color:var(--text)}
 @media(max-width:360px){.mobile .access-panel .row-text strong{font-size:13px}.mobile .access-flag{font-size:11px}.mobile .access-panel .row-icon{width:30px;height:30px}.access-flag svg{display:none}}
 .desktop-actions,.update-end,.release-status,.release-progress,.update-verification{display:flex;align-items:center;gap:10px}
+.android-download{text-align:center}
+.android-download p{margin:0 0 16px}
+.android-download .invite-qr{width:min(270px,44dvh);outline:1px solid var(--line)}
+.apk-source{color:var(--muted);font:12px var(--mono);margin-top:12px;user-select:text}
+.android-download .sheet-buttons{justify-content:center}
+.android-download .btn{flex:1}
+@media(max-width:950px){.desktop-actions{gap:7px}.desktop-actions .btn{padding-inline:11px;gap:6px}}
+@media(max-height:640px){.android-download .invite-qr{width:min(225px,42dvh)}.android-download .sheet-buttons{margin-top:16px}}
 .update-end{font-size:12px;color:var(--quiet);gap:5px}
 .update-end b{background:var(--green-bg);color:var(--mint);border-radius:25px;padding:3px 9px}
 .update-pane{padding-top:3px}

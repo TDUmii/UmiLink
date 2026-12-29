@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 1.4.1 · 29/12/2026
+
+- Trên Windows, chọn **Tải app Android** ở **Tổng quan** hoặc **Thiết bị** để hiện mã QR tải thẳng APK mới nhất từ GitHub. Có thể sao chép cùng liên kết.
+- Xem mã tải khi đang tạm dừng hoặc đang kết nối điện thoại khác. Mã không chứa địa chỉ PC hay thông tin ghép. Chọn **Bắt đầu ghép** sau khi cài để mở phiên ghép riêng.
+
 ## 1.4.0 · 29/12/2026
 
 - Ghép máy qua mã 6 số hoặc QR hiển thị trên Android. PC có thể quét bằng camera hoặc chọn ảnh cục bộ. Cần đối chiếu và xác nhận ở cả hai máy.

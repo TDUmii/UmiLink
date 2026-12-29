@@ -3,12 +3,12 @@ import {
   Activity, ArrowRight, Cable, Check, ChevronRight, CircleHelp, CirclePause, CirclePlay,
   Download, Ellipsis, FolderClosed, FolderOpen, FolderPlus, FolderKanban, Info, Laptop,
   LayoutDashboard, LoaderCircle, LockKeyhole, MessagesSquare, Monitor, Moon, Network,
-  PenLine, Plus, Power, Radio, RefreshCw, Settings2, ShieldCheck, Smartphone,
+  PenLine, Plus, Power, QrCode, Radio, RefreshCw, Settings2, ShieldCheck, Smartphone,
   SquareTerminal, Sun, Trash2, Unlink, Usb, Wifi
 } from 'lucide-react'
 import {Globe2} from 'lucide-react'
 import {InternetRow,InternetSheet,DeviceRights,PowerBanner} from './Computer'
-import {PairComputer} from './Pairing'
+import {AndroidDownload,PairComputer} from './Pairing'
 import {Landscape} from './Artwork'
 import {UpdateButton,UpdateRow,UpdateSheet,useUpdates} from './Updates'
 import {MirrorPage} from './Mirror'
@@ -71,6 +71,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    <Row icon={<Wifi/>} title="Wi-Fi / LAN" sub={lanStatus} color="blue" end={<><IconButton label="Tùy chọn mạng" onClick={()=>modal('wifi')}><Ellipsis/></IconButton><Switch label="Phát hiện trong mạng LAN" disabled={pc.paused} value={pc.lan&&!pc.paused} set={v=>setting('lan',v)}/></>}/>
    <InternetRow pc={pc} open={start=>modal(start?'enableInternet':'internet')}/>
   </div>
+ const downloadButton=<Button onClick={()=>modal('androidDownload')}><QrCode/>Tải app Android</Button>
  const pairButton=<Button className="primary" onClick={pair}><Plus/>Ghép thiết bị</Button>
  const hero=<section className={'hero '+(pc.paused?'paused':'')}>
   <Landscape connected={online}/>
@@ -97,7 +98,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
   {state.pending.length>0&&<Button className="thin full" onClick={()=>openReply()}><MessageCircleQuestion/>{state.pending.length} yêu cầu chờ phản hồi<ChevronRight/></Button>}
  </div>
  const home=<>
-  <PageHeader title="Tổng quan"><div className="desktop-actions"><UpdateButton update={update} open={openUpdates}/>{pairButton}</div></PageHeader>
+  <PageHeader title="Tổng quan"><div className="desktop-actions"><UpdateButton update={update} open={openUpdates}/>{downloadButton}{pairButton}</div></PageHeader>
   {state.status==='error'&&<ErrorBox text={state.error} action={()=>send('retry')}/>}
   {hero}
   <div className="home-grid"><div className="stack">{channels}
@@ -135,7 +136,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    </div>
  </>
  const members=<>
-  <PageHeader title="Thiết bị">{pairButton}</PageHeader>
+  <PageHeader title="Thiết bị"><div className="desktop-actions">{downloadButton}{pairButton}</div></PageHeader>
   <div className="panel">
    <GroupTitle>Điện thoại đã ghép</GroupTitle>
    {!paired.length&&<p className="empty-text">Nhấn Ghép thiết bị để nhập mã hoặc quét QR từ điện thoại.</p>}
@@ -187,7 +188,8 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
     <p>Chỉ cho phép nếu mã dưới đây trùng với mã đang hiện trên điện thoại của bạn.</p>
     <Code value={waiting.code}/>
     <div className="sheet-buttons"><Button onClick={()=>send('confirm',{ticket:waiting.ticket,accept:false})}>Từ chối</Button><Button className="primary" disabled={waiting.confirmed} onClick={()=>send('confirm',{ticket:waiting.ticket,accept:true})}>{waiting.confirmed?<LoaderCircle className="spin"/>:<Check/>}{waiting.confirmed?'Chờ điện thoại':'Khớp mã, cho phép'}</Button></div>
-  </Sheet>:overlay==='updates'?<UpdateSheet update={update} close={close}/>:(overlay==='internet'||overlay==='enableInternet')&&pc.remote?<InternetSheet pc={pc} enableOnOpen={overlay==='enableInternet'} close={close} devices={()=>{close();go('devices')}}/>:overlay==='pair'?<PairComputer pc={pc} close={close} usb={showUSB} ip={()=>modal('wifi')}/>:overlay==='usb'?<Sheet title="Kết nối USB" close={close} icon={<Usb/>}>
+  </Sheet>:overlay==='androidDownload'?<AndroidDownload close={close} pair={pc.paused?undefined:pair}/>:
+   overlay==='updates'?<UpdateSheet update={update} close={close}/>:(overlay==='internet'||overlay==='enableInternet')&&pc.remote?<InternetSheet pc={pc} enableOnOpen={overlay==='enableInternet'} close={close} devices={()=>{close();go('devices')}}/>:overlay==='pair'?<PairComputer pc={pc} close={close} usb={showUSB} ip={()=>modal('wifi')}/>:overlay==='usb'?<Sheet title="Kết nối USB" close={close} icon={<Usb/>}>
     <Row icon={<Cable/>} title="Dùng cáp trực tiếp" sub={usbStatus} end={<Switch label="Dùng USB" value={pc.usb} set={v=>setting('usb',v)}/>}/>
     <ol><li>Cắm cáp dữ liệu và mở khóa điện thoại.</li><li>Bật gỡ lỗi USB trong Tùy chọn nhà phát triển. Chọn Cho phép khi Android hỏi.</li><li>Mở Umi Link trên điện thoại rồi chọn PC này.</li></ol>
     {network.usbError&&<ErrorBox text={network.usbError}/>}
@@ -203,6 +205,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
     <input className="field mono" placeholder="IPv4 của điện thoại" required value={ip} onChange={e=>setIp(e.target.value.trim())}/>
     <div className="sheet-buttons"><Button onClick={close}>Hủy</Button><button className="btn primary" type="submit" disabled={!radio||pc.paused||!ip}>Kết nối<ArrowRight/></button></div></form>
   </Sheet>:overlay==='guide'?<Sheet title="Kết nối điện thoại" close={close} icon={<CircleHelp/>}>
+    <p>Nếu điện thoại chưa cài Umi Link, chọn <b>Tải app Android</b> ở Tổng quan rồi dùng camera điện thoại quét mã.</p>
     <p>Chọn <b>Ghép thiết bị</b>. Trên điện thoại, mở <b>Mã ghép và QR</b>. Dùng PC quét QR hoặc nhập 6 số rồi đối chiếu mã xác nhận trên cả hai màn hình.</p>
     <Row icon={<Usb/>} color="violet" title="Qua cáp USB" sub="Kết nối trực tiếp qua gỡ lỗi USB" action={showUSB}/>
     <Row icon={<Wifi/>} color="blue" title="Qua Wi-Fi" sub="Điện thoại cùng mạng với PC" action={()=>modal('wifi')}/>

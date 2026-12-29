@@ -1,11 +1,11 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowRight,Camera,ChevronRight,FileImage,KeyRound,LoaderCircle,Network,QrCode,RefreshCw,ScanLine,ShieldCheck,Usb,Wifi,X} from 'lucide-react'
+import {ArrowRight,Camera,ChevronRight,Copy,FileImage,KeyRound,LoaderCircle,Network,QrCode,RefreshCw,ScanLine,ShieldCheck,Usb,Wifi,X} from 'lucide-react'
 import qrcode from 'qrcode-generator'
 import jsQR from 'jsqr'
 import {Button,Dot,ErrorBox,IconButton,ProgressLine,Sheet} from './Shared'
-import {send,uid,usePackets,type Invite,type PC} from './link'
+import {copy,send,uid,usePackets,type Invite,type PC} from './link'
 
-function Matrix({value}:{value:string}){
+function Matrix({value,label='Mã QR ghép Umi Link'}:{value:string;label?:string}){
  const {path,size}=useMemo(()=>{
   const matrix=qrcode(0,'M')
   matrix.addData(value,'Byte');matrix.make()
@@ -14,9 +14,24 @@ function Matrix({value}:{value:string}){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(matrix.isDark(y,x))path+='M'+(x+4)+' '+(y+4)+'h1v1h-1z'
   return {path,size:n+8}
  },[value])
- return <svg className="invite-qr" role="img" aria-label="Mã QR ghép Umi Link" viewBox={'0 0 '+size+' '+size} shapeRendering="crispEdges">
+ return <svg className="invite-qr" role="img" aria-label={label} viewBox={'0 0 '+size+' '+size} shapeRendering="crispEdges">
    <rect width={size} height={size} fill="#fff"/><path fill="#0d1025" d={path}/>
  </svg>
+}
+// This public download is independent of the PC, its network and its pairing state.
+const androidApk='https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk'
+export function AndroidDownload({close,pair}:{close:()=>void;pair?:()=>void}){
+ return <Sheet title="Tải Umi Link cho Android" icon={<QrCode/>} close={close}>
+  <div className="android-download">
+   <p>Dùng camera điện thoại quét mã để tải APK mới nhất.</p>
+   <Matrix value={androidApk} label="Mã QR tải Umi Link cho Android"/>
+   <div className="apk-source">https://github.com/TDUmii/UmiLink</div>
+   <div className="sheet-buttons">
+    <Button onClick={()=>copy(androidApk)}><Copy/>Sao chép link</Button>
+    {pair&&<Button className="primary" onClick={pair}>Bắt đầu ghép<ArrowRight/></Button>}
+   </div>
+  </div>
+ </Sheet>
 }
 export function PhoneInvite({offer,close}:{offer:Invite;close:()=>void}){
  const [time,setTime]=useState(Math.max(0,Math.ceil(offer.remaining/1000)))

@@ -56,7 +56,7 @@ internal sealed class CodexRpc : IDisposable
         _process = Process.Start(info) ?? throw new IOException("Không mở được Codex.");
         _ = _process.StandardError.BaseStream.CopyToAsync(Stream.Null).ContinueWith(_=>{});
         _ = Task.Run(Pump);
-        await Request("initialize", new { clientInfo = new { name = "umi_link", title = "Umi Link", version = "1.4.0" },
+        await Request("initialize", new { clientInfo = new { name = "umi_link", title = "Umi Link", version = ReleaseManifest.Current },
             capabilities = new { experimentalApi = true } });
         await Send(new { method = "initialized" });
     }
