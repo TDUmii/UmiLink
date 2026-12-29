@@ -1,4 +1,9 @@
-# Kiểm thử Umi Link 1.9.1
+# Kiểm thử Umi Link 1.9.2
+
+## Phiên bản 1.9.2
+
+- Khi thử chuyển mạng trên Redmi với bản thử 1.9.1, đã gặp tình huống cáp nối lại được nhưng Wi-Fi không tìm được máy. Tách nhịp phát tín hiệu mạng nội bộ khỏi thao tác chờ phản hồi. Ứng dụng giữ một lượt nhận tới khi có dữ liệu hoặc dừng, tránh hủy nhận sau mỗi lần phát.
+- Các bài kiểm thử sử dụng cổng nội bộ tạm thời, kiểm tra 16 lần phát trong lúc không nhận phản hồi ngay, phản hồi đến muộn, tắt nhận diện Wi-Fi giữa chừng và dừng khi còn đang chờ. Không sử dụng điện thoại hoặc tài khoản cá nhân trong những bài thử tự động này.
 
 ## Phiên bản 1.9.1
 

@@ -207,4 +207,54 @@ public sealed class ConnectionTests
         await serving.WaitAsync(TimeSpan.FromSeconds(3));
         Assert.False(stop.IsCancellationRequested);
     }
+    [Fact] public async Task WifiBeaconsContinueAcrossQuietPeriodsAndAcceptLateReplies()
+    {
+        using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var phone=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+        using var host=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+        var target=(IPEndPoint)phone.Client.LocalEndPoint!;
+        var reply=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run=LinkServer.DiscoveryLoop(host,()=>true,async()=>{
+            await host.SendAsync(new byte[]{1},target,stop.Token);
+        },p=>reply.TrySetResult(p.Buffer[0]),TimeSpan.FromMilliseconds(65),stop.Token);
+        try{
+            for(int i=0;i<16;i++){
+                var packet=await phone.ReceiveAsync(stop.Token);
+                Assert.Equal(1,Assert.Single(packet.Buffer));
+                if(i==12)await phone.SendAsync(new byte[]{42},packet.RemoteEndPoint,stop.Token);
+            }
+            Assert.Equal(42,await reply.Task.WaitAsync(stop.Token));
+        }finally{
+            stop.Cancel();
+            await run.WaitAsync(TimeSpan.FromSeconds(3));
+        }
+    }
+    [Fact] public async Task WifiShutdownDoesNotWaitForTheNextBeaconOrLeakTheReceiveSocket()
+    {
+        using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var host=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+        int calls=0;
+        var run=LinkServer.DiscoveryLoop(host,()=>true,()=>{
+            calls++;return Task.CompletedTask;
+        },_=>Assert.Fail("Unexpected packet."),TimeSpan.FromMinutes(5),stop.Token);
+        Assert.False(run.IsCompleted);
+        stop.Cancel();
+        await run.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(1,calls);
+        await Assert.ThrowsAsync<ObjectDisposedException>(async()=>await host.ReceiveAsync());
+    }
+    [Fact] public async Task WifiIgnoresReplyAfterTheAdapterIsDisabled()
+    {
+        using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var host=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+        using var phone=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+        int enabled=1,processed=0;
+        var dest=(IPEndPoint)host.Client.LocalEndPoint!;
+        var run=LinkServer.DiscoveryLoop(host,()=>Volatile.Read(ref enabled)!=0,
+            ()=>Task.CompletedTask,_=>processed++,TimeSpan.FromSeconds(5),stop.Token);
+        Interlocked.Exchange(ref enabled,0);
+        await phone.SendAsync(new byte[]{2},dest,stop.Token);
+        await run.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal(0,processed);
+    }
 }

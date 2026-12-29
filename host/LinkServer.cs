@@ -280,23 +280,51 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var token=exit.Token;
         CancellationTokenSource? generation=null;
         string last="";
+        Task[] workers=[];
         while(!token.IsCancellationRequested)
         {
             try
             {
                 var current=Interfaces();
                 string key=Lan+"|"+string.Join(",",current.Select(a=>a.Ip+"-"+a.Mask));
-                if(key!=last)
+                if(key!=last||workers.Any(t=>t.IsCompleted))
                 {
                     generation?.Cancel(); generation?.Dispose();
                     generation=CancellationTokenSource.CreateLinkedTokenSource(token);
                     adapters=current; last=key; lanError="";
-                    if(Lan) foreach(var a in adapters) _=Announce(a,generation.Token);
+                    workers=Lan?adapters.Select(a=>Announce(a,generation.Token)).ToArray():[];
                     Changed?.Invoke();
                 }
             }
             catch { lanError="Chưa đọc được cấu hình mạng nội bộ."; }
             await Task.Delay(2400,token);
+        }
+    }
+    // One receive per adapter remains outstanding across idle beacon periods.
+    // The next beacon must never depend on cancelling a Windows socket read.
+    internal static async Task DiscoveryLoop(UdpClient udp,Func<bool> enabled,Func<Task> send,
+        Action<UdpReceiveResult> receive,TimeSpan period,CancellationToken stop)
+    {
+        Task<UdpReceiveResult>? incoming=null;
+        try{
+            while(!stop.IsCancellationRequested&&enabled()){
+                await send();
+                var next=Task.Delay(period,stop);
+                while(!next.IsCompleted&&enabled()){
+                    incoming??=udp.ReceiveAsync();
+                    if(await Task.WhenAny(incoming,next)!=incoming)break;
+                    var packet=await incoming;
+                    incoming=null;
+                    if(stop.IsCancellationRequested||!enabled())return;
+                    receive(packet);
+                }
+            }
+        }finally{
+            if(incoming!=null){
+                udp.Dispose();
+                try{await incoming;}
+                catch(Exception e)when(e is SocketException or ObjectDisposedException or OperationCanceledException){}
+            }
         }
     }
     private async Task Announce(Adapter a,CancellationToken token)
@@ -309,31 +337,25 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                 using var udp=new UdpClient(new IPEndPoint(a.Ip,0));
                 udp.EnableBroadcast=true;
                 var target=new IPEndPoint(a.Broadcast,BeaconPort);
-                while(Lan && !token.IsCancellationRequested)
+                async Task SendBeacon()
                 {
-                    string label=Convert.ToBase64String(Encoding.UTF8.GetBytes(window>Json.Now?storage.Current.Name:"PC · "+Id[..4]));
-                    var beacon=Encoding.ASCII.GetBytes($"UML1|{Id}|{nonce}|{label}|{(window>Json.Now?1:0)}");
+                    bool pairing=window>Json.Now;
+                    string label=Convert.ToBase64String(Encoding.UTF8.GetBytes(pairing?storage.Current.Name:"PC · "+Id[..4]));
+                    var beacon=Encoding.ASCII.GetBytes($"UML1|{Id}|{nonce}|{label}|{(pairing?1:0)}");
                     await udp.SendAsync(beacon,target,token);
                     await SendLookup(udp,target,token);
-                    using var tick=CancellationTokenSource.CreateLinkedTokenSource(token);
-                    tick.CancelAfter(1250);
-                    try
-                    {
-                        while(!tick.IsCancellationRequested)
-                        {
-                            var reply=await udp.ReceiveAsync(tick.Token);
-                            var ip=reply.RemoteEndPoint.Address;
-                            if(!InviteTarget.OnLan(ip,a)||reply.Buffer.Length>190)continue;
-                            var text=Encoding.ASCII.GetString(reply.Buffer);
-                            if(text.StartsWith("UML2|OFFER|",StringComparison.Ordinal)){ReceiveLookup(text,ip,a);continue;}
-                            if(text!=$"UML1|JOIN|{nonce}")continue;
-                            _=Dial(a,ip,false);
-                        }
-                    }
-                    catch(OperationCanceledException) {}
                 }
+                void HandleReply(UdpReceiveResult reply)
+                {
+                    var ip=reply.RemoteEndPoint.Address;
+                    if(!InviteTarget.OnLan(ip,a)||reply.Buffer.Length>190)return;
+                    var text=Encoding.ASCII.GetString(reply.Buffer);
+                    if(text.StartsWith("UML2|OFFER|",StringComparison.Ordinal)){ReceiveLookup(text,ip,a);return;}
+                    if(text==$"UML1|JOIN|{nonce}")_=Dial(a,ip,false);
+                }
+                await DiscoveryLoop(udp,()=>Lan,SendBeacon,HandleReply,TimeSpan.FromMilliseconds(1250),token);
             }
-            catch(OperationCanceledException) {return;}
+            catch(OperationCanceledException) when(token.IsCancellationRequested){return;}
             catch(Exception)
             {
                 if(!token.IsCancellationRequested) {lanError="Không phát được tín hiệu trên "+a.Name; Changed?.Invoke();}

@@ -1,6 +1,11 @@
 # Lịch sử phiên bản
 
-## 1.9.1 · 30/12/2026
+## 1.9.2 · 30/12/2026
+
+- Sửa việc tìm PC qua Wi-Fi sau thời gian chờ hoặc khi vừa chuyển từ cáp. PC duy trì tín hiệu tìm máy kể cả khi không có điện thoại trả lời. Tự khôi phục khi thay đổi mạng.
+- Bao gồm bản sửa nhận lại cáp của 1.9.1. Các thay đổi đường truyền nằm ở Windows. Nên cập nhật cả hai thiết bị để dùng đầy đủ tính năng.
+
+## 1.9.1 · Bản thử ngày 30/12/2026
 
 - Sửa lỗi PC có thể ngừng nhận lại kết nối cáp sau khi dùng Wi-Fi hoặc thử Internet. Chế độ Tự động có thể trở về USB khi cáp sẵn sàng. Cập nhật bản Windows để nhận thay đổi này.
 - PC tiếp tục kiểm tra cài đặt USB, trạng thái tạm dừng và danh tính của điện thoại khi kết nối lại.
