@@ -64,16 +64,19 @@ Mở Umi Link trên PC rồi mở ứng dụng trên Android. Sau khi ghép, đi
 Trên điện thoại, bạn sẽ thấy tên **Codex**, thanh hạn mức và ô **Nhắn cho Codex** dưới cùng. Chạm tên thư mục giữa màn hình để đổi dự án trước khi gửi. Dòng **Chỉ đọc tệp** nghĩa là lượt chạy qua Umi Link đang dùng sandbox chỉ đọc. Bạn vẫn có thể hỏi, đọc câu trả lời và yêu cầu Codex phân tích.
 
 - **Nút hai gạch** mở thanh bên. Bạn cũng có thể vuốt từ trái sang phải ngay giữa khu vực đọc chat. Ô nhập, vùng chọn chữ, bảng và khối mã giữ thao tác riêng. Vuốt ngược lại, chạm vùng tối, nút đóng hoặc nút Back của Android để đóng.
+- **Bảng và khối mã** cho phép vuốt dọc ngay trên nội dung để cuộn cả cuộc chat. Kéo ngang trong bảng để đọc các cột phía sau. Trong các bảng tùy chọn, kéo phần nội dung lên xuống để xem các thiết lập bên dưới.
 - **Dự án** nhóm chat theo gán dự án của Codex. Khi chưa có gán tường minh, Umi Link chọn thư mục gốc gần nhất. Các dự án trống nằm dưới mục có thể mở rộng. Bấm **+** cạnh một dự án để tạo chat tại đó.
 - **Gần đây** sắp xếp theo cập nhật mới nhất. **Lưu trữ** đọc lịch sử đã lưu trữ, kể cả các trang tiếp theo. Chat ghim và nhóm tùy chỉnh hiện khi có dữ liệu.
 - Ô tìm kiếm chấp nhận từ khóa tiếng Việt có dấu hoặc không dấu. Khi đang đọc, vào **⋯ → Tìm trong hội thoại** để chuyển giữa các tin đã tải bằng hai mũi tên. Bấm **Tải tin nhắn cũ hơn** nếu cần mở rộng phạm vi.
-- Chạm **Codex** để chọn mô hình có sẵn trên PC. Chạm vào tên mức cạnh nút **+** để đổi mức suy luận. Trong lúc Codex làm việc, bạn có thể gửi bổ sung hoặc nhấn hình vuông để dừng tác vụ do Umi Link khởi chạy.
+- Trong chat mới hoặc chế độ cơ bản, chạm **Codex** để chọn mô hình có sẵn trên PC. Chạm vào tên mức cạnh nút **+** để đổi mức suy luận. Trong lúc Codex làm việc, bạn có thể gửi bổ sung hoặc nhấn hình vuông để dừng tác vụ do Umi Link khởi chạy.
 - Bấm **+ → Đính kèm ảnh** để chọn một ảnh. Ứng dụng tạo JPEG mới trên thiết bị, giảm cạnh dài xuống tối đa 1.680 px và giới hạn khoảng 750 KB. Hãy nhập thêm lời nhắn rồi nhấn gửi. Trên PC có thể dán ảnh vào ô soạn thảo.
 - Nút mic, nếu có, mở trình nhận giọng nói của Android với tiếng Việt và ưu tiên xử lý ngoại tuyến. Kiểm tra bản nháp rồi nhấn gửi. Umi Link không tự ghi âm nền.
 - **⋯** cho chọn một trong bốn cỡ chữ, bật chi tiết lệnh và tệp, tải lại hoặc chọn thư mục cho chat mới. Có thể sao chép tin nhắn và từng khối mã. Ảnh JPEG, PNG hoặc WebP nhỏ được lưu nội tuyến trong tin người dùng có thể mở lại theo yêu cầu. Tệp chỉ có đường dẫn cục bộ, ảnh lớn, giao diện plugin và kết quả đặc biệt cần xem ở cửa sổ thật.
 - Nhấn tên máy tính ở cuối thanh bên để xem trạng thái đường truyền. Biểu tượng cài đặt bên cạnh cho phép đổi giao diện sáng/tối, bật thông báo câu hỏi và quản lý máy đã ghép.
 
 ## Liên tục và Fast
+
+Với chat đã mở trong Codex Desktop, chạm **Codex PC** để xem thông tin. Bạn thay đổi mô hình, tốc độ, mức suy luận và quyền của phiên đó trên Codex Desktop. Các bước dưới đây dành cho chat mới và các lượt do Umi Link trực tiếp xử lý.
 
 1. Chạm tên **Codex** phía trên cùng. Dòng dưới mỗi mô hình cho biết có hỗ trợ Liên tục, Fast hoặc Ultrafast hay không.
 2. Chạm mức suy luận cạnh nút **+**, chọn **∞ Liên tục** nếu có. Mức này dành cho công việc kéo dài. Muốn dừng lượt gửi qua Umi Link, chạm nút vuông.
@@ -155,8 +158,8 @@ Nếu PC thu hồi quyền chia sẻ, Umi Link không đặt bản nháp của d
 
 ### Nguồn câu hỏi
 
-- **Lượt gửi từ Umi Link** nhận biểu mẫu trực tiếp qua Codex App Server, cả khi bạn đang đọc một dự án khác. Chế độ câu hỏi được bật riêng cho phiên do Umi Link mở.
-- **Lượt gửi từ Codex Desktop** cần bật **Dự án → Đồng bộ thanh bên Codex** và **Tổng quan → Câu hỏi từ Codex Desktop** trên PC. Mở đúng cuộc trò chuyện và giữ biểu mẫu trong cửa sổ chính. Umi Link chỉ nhận diện biểu mẫu câu hỏi có nút bỏ qua và gửi hoặc tiếp tục ở giao diện tiếng Việt hoặc tiếng Anh. Việc chuyển chat, thu nhỏ cửa sổ, đổi giao diện hoặc có nhiều biểu mẫu trùng có thể khiến điện thoại không nhận diện được.
+- **Lượt chạy ở chế độ cơ bản** nhận biểu mẫu trực tiếp qua Codex App Server, cả khi bạn đang đọc một dự án khác. Chế độ câu hỏi được bật riêng cho phiên do Umi Link mở.
+- **Lượt do Codex Desktop xử lý**, kể cả tin chuyển vào hàng đợi từ điện thoại, cần bật **Dự án → Đồng bộ thanh bên Codex** và **Tổng quan → Câu hỏi từ Codex Desktop** trên PC. Mở đúng cuộc trò chuyện và giữ biểu mẫu trong cửa sổ chính. Umi Link chỉ nhận diện biểu mẫu câu hỏi có nút bỏ qua và gửi hoặc tiếp tục ở giao diện tiếng Việt hoặc tiếng Anh. Việc chuyển chat, thu nhỏ cửa sổ, đổi giao diện hoặc có nhiều biểu mẫu trùng có thể khiến điện thoại không nhận diện được.
 - Trước khi gửi vào Desktop, ứng dụng kiểm tra lại cửa sổ, câu hỏi, đáp án và ô nhập. Nếu thấy nội dung đang gõ trên máy tính, hãy hoàn tất ở PC. Umi Link không chuyển toàn bộ màn hình hay nhận phím và tọa độ Windows từ điện thoại.
 - Câu hỏi nằm trong một tin nhắn thông thường vẫn là tin nhắn. Hãy trả lời bằng ô chat. Chỉ biểu mẫu có yêu cầu trả lời hoặc xác nhận mới sinh thông báo.
 
@@ -168,9 +171,24 @@ Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im 
 
 ## Tiếp tục chat đang có trên PC
 
-- **Tạo nhánh mới và gửi** tiếp tục từ lịch sử trong một hội thoại riêng.
-- **Phiên trên PC đã dừng** tiếp tục cùng hội thoại nếu Codex cho phép. Khi Desktop còn giữ phiên, hãy chờ lượt cũ dừng hoặc tạo nhánh. Nút dừng tác vụ trong chat chỉ áp dụng cho lượt khởi chạy qua Umi Link.
-- Để trả lời một biểu mẫu đã có, dùng **Cần phản hồi**. Bạn không cần tạo nhánh hay gửi thêm tin nhắn.
+1. Cập nhật Umi Link ở cả hai máy. Dùng cùng tài khoản Windows với Codex Desktop. Mở **Dự án** trên PC, chọn từng thư mục muốn chia sẻ hoặc bật **Đồng bộ thanh bên Codex**.
+2. Vào **Thiết bị** trên PC. Dưới tên đúng điện thoại, bật **Toàn quyền Codex** và chọn **Cho phép thiết bị này**. Nếu bạn dùng Codex Desktop ở chế độ toàn quyền, thiết bị này có thể yêu cầu chạy lệnh, sửa và xóa tệp ngoài dự án. Chỉ cấp cho máy tin cậy. Quyền Internet và Nguồn PC vẫn được quản lý riêng.
+3. Vuốt sang phải trên điện thoại. Chọn **Dự án** hoặc **Gần đây**, chạm tên chat đang dùng. Nếu cạnh ô nhập hiện **Codex PC**, bạn có thể gửi thẳng. Để trả lời biểu mẫu, dùng **Cần phản hồi**.
+4. Tin được đưa vào hàng đợi của đúng cuộc chat hiện có. Khi Codex đang chạy, tin chờ tới lượt kế tiếp. Có thể mất vài giây để Desktop đọc hàng đợi. Nếu chat chưa mở, Umi Link có thể đưa cửa sổ Codex tới chat đó. Lệnh dừng và bổ sung trực tiếp của Umi Link chỉ dành cho lượt chạy ở chế độ cơ bản.
+
+Nếu không nhận được xác nhận, mở lại chat để kiểm tra hàng đợi và lịch sử trước khi gửi lần nữa. Nếu Codex trên PC chưa hỗ trợ hàng đợi, hãy cập nhật Codex. Hội thoại đã lưu trữ chỉ cho đọc. Không cần đóng phiên Desktop, sao chép lịch sử hay tạo nhánh.
+
+Chưa bật quyền này, điện thoại vẫn có thể đọc nội dung được chia sẻ và dùng chế độ cơ bản để tạo chat, tiếp tục các chat do Umi Link quản lý. Chế độ cơ bản tuân theo quyền thư mục. Cả hai chế độ chat đều dùng được qua Wi-Fi mà không cần root, gỡ lỗi USB hoặc Trợ năng.
+
+## Hẹn gửi
+
+- Mở một cuộc trò chuyện có nhãn **Codex PC**. Gõ vào ô nhập rồi chọn **Hẹn gửi** phía trên, hoặc mở **Hẹn gửi** trước rồi soạn tin. Chọn **5 phút**, **15 phút**, **1 giờ**, **Mai 8h** hoặc chọn ngày và giờ theo đồng hồ thiết bị. Kiểm tra tên chat và thời điểm trên nút gửi. Đợi xác nhận đã đặt lịch.
+- Chạm **Đã hẹn** trong chat để xem các tin đang chờ. Biểu tượng đồng hồ cạnh **Trò chuyện mới** trên điện thoại mở danh sách của máy đó. Trên Windows, vào **Hội thoại → Tin nhắn đã hẹn** để xem và quản lý lịch của tất cả thiết bị. Dùng bút chì để sửa, thùng rác để hủy trước khi PC bắt đầu chuyển tin.
+- Máy tính giữ lịch. Điện thoại có thể tắt mạng sau khi PC xác nhận. Đến giờ, PC cần thức, Umi Link đang chạy, kết nối không bị tạm dừng và Codex sẵn sàng. Nếu quá giờ tối đa 15 phút, Umi Link vẫn có thể chuyển tin. Trễ lâu hơn, bạn cần chọn giờ mới. Giờ hẹn là lúc chuyển vào hàng đợi, Codex có thể bắt đầu xử lý sau đó.
+- Mỗi thiết bị giữ tối đa 24 tin văn bản, mỗi tin tối đa 12.000 ký tự, trong vòng 366 ngày. Gỡ ảnh khỏi bản nháp trước khi đặt giờ. Giờ được lưu theo thời điểm tuyệt đối và hiển thị theo múi giờ của thiết bị đang xem.
+- Nếu thấy **Cần kiểm tra trong chat**, hãy kiểm tra lịch sử và hàng đợi. Umi Link không tự gửi lại tin chưa rõ kết quả. Tin đã chuyển thành công được xóa khỏi lịch. Tin đã lỡ, bị chặn hoặc chưa rõ kết quả được dọn sau 7 ngày. Thu hồi Toàn quyền Codex hoặc hủy ghép sẽ xóa các lịch còn lại của thiết bị. Lệnh đã được Codex nhận cần được quản lý trong chính Codex.
+
+![Chọn giờ gửi trong một cuộc trò chuyện](preview/android-schedule.png)
 
 ## Hạn mức và tốc độ
 

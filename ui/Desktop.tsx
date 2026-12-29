@@ -114,11 +114,12 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    <PageHeader title="Dự án"><Button className="primary" onClick={()=>send('folder',{action:'pick'})}><FolderPlus/>Chọn thư mục</Button></PageHeader>
    <div className="panel sidebar-sharing">
     <Row title="Đồng bộ thanh bên Codex" icon={<MessagesSquare/>} color="violet"
-      sub={pc.library?'Mặc định chỉ đọc, trừ thư mục được phép sửa.':undefined}
+      sub={pc.paired.some(d=>d.desktopChat)?'Thiết bị có Toàn quyền Codex dùng quyền của phiên PC.':pc.library?'Mặc định chỉ đọc, trừ thư mục được phép sửa.':undefined}
       end={<Switch label="Đồng bộ thanh bên Codex" value={pc.library} set={v=>v?modal('library'):setting('library',false)}/>}/>
    </div>
    <div className="panel project-list">
     <GroupTitle extra={<span className="tag">{pc.folders.length}</span>}>{pc.library?'Thư mục đặt quyền riêng':'Đã chia sẻ với điện thoại'}</GroupTitle>
+    {pc.paired.some(d=>d.desktopChat)&&<p className="fine">Quyền thư mục bên dưới áp dụng cho chế độ cơ bản. Quản lý Toàn quyền Codex trong Thiết bị.</p>}
     {pc.folders.length?pc.folders.map(f=><div key={f.id} className="project-row">
      <Row icon={<FolderClosed/>} color="gold" title={f.name} sub={f.path} end={<>
       <Button className="thin permission-button" onClick={()=>{pick(f);modal('write')}}>{f.write?<PenLine/>:<LockKeyhole/>}{f.write?'Được sửa':'Chỉ đọc'}</Button>
@@ -218,7 +219,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    overlay==='library'?<Sheet title="Đồng bộ thanh bên Codex?" close={close} icon={<MessagesSquare/>}>
     <p>Điện thoại đã ghép có thể xem tên dự án, mở nội dung các cuộc trò chuyện trên máy này, kể cả kho lưu trữ, và gửi yêu cầu cho Codex.</p>
     {pc.desktopQuestions&&<p>Thiết bị cũng có thể trả lời biểu mẫu đang mở trong Codex Desktop. Có thể tắt riêng quyền này ở Tổng quan.</p>}
-    <p>Dự án đồng bộ mặc định ở chế độ chỉ đọc. Để cho phép sửa, hãy thêm thư mục và bật quyền riêng cho thư mục đó.</p>
+    <p>Điện thoại cơ bản dùng quyền từng thư mục. Với thiết bị đã bật Toàn quyền Codex, các lệnh chạy theo quyền của phiên trên PC.</p>
     <div className="sheet-buttons"><Button onClick={close}>Hủy</Button><Button className="primary" onClick={()=>{setting('library',true);close()}}>Bật đồng bộ</Button></div>
    </Sheet>:overlay==='mirrorHelp'?<Sheet title="Xem Android trên PC" close={close} icon={<MonitorSmartphone/>}>
      <p>Dùng cáp USB đã cấp quyền hoặc kết nối gỡ lỗi không dây Android 11 trở lên. Nhấn Mở màn hình để mở cửa sổ scrcpy, sau đó bấm chuột vào điện thoại để thao tác.</p>

@@ -1,20 +1,21 @@
 import {memo,useEffect,useLayoutEffect,useRef,useState,useCallback,type ReactNode} from 'react'
 import Markdown from 'react-markdown'
 import {Library} from './Library'
+import {ScheduleSheet,useSchedules,momentLabel} from './Schedule'
 import {ReplyStrip} from './Replies'
 import {TurnControls,TurnSheet,useTurnOptions} from './TurnOptions'
 import {ActivitySheet,timeline} from './Activity'
 import {PhoneDrawer,MobileBar,FolderChip,ProjectChooser} from './PhoneChat'
-import {FolderOpen,ImagePlus,Mic,ChevronUp,LockKeyhole} from 'lucide-react'
+import {AlarmClock,CalendarClock,Clock3,Monitor,FolderOpen,ImagePlus,Mic,ChevronUp,LockKeyhole} from 'lucide-react'
 import {resizePhoto} from './photo'
 import {loadDraft,rememberDraft,removeDraft} from './drafts'
 import remarkGfm from 'remark-gfm'
 import {ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, FileSearch, FolderClosed, GitBranch, History, Layers3, LoaderCircle, MessageSquare, MoreHorizontal, Paperclip, Plus, RefreshCw, Search, Square, SquarePen, SquareTerminal, TextSearch, Usb, Wifi, X} from 'lucide-react'
-import {ago,clock,copy,date,mobile,modelName,ms,send,transport,uid,usePackets,type State,type Part,type Thread,type Phone} from './link'
+import {ago,clock,copy,date,efforts,mobile,modelName,ms,send,transport,uid,usePackets,type State,type Part,type Thread,type Phone} from './link'
 import {Button,ErrorBox,GroupTitle,IconButton,Loader,ProjectMode,Row,Sheet} from './Shared'
 
-interface Props {state:State;visible:boolean;project:string;choose:(id:string)=>void;phone?:Phone;detail:boolean;setDetail:(v:boolean)=>void;online:boolean;manage:()=>void;connection:()=>void;openReply:(ticket?:string)=>void;settings:()=>void;quota?:ReactNode}
-type Confirm='resume'|'fork'|''
+interface Props {desktopChat:boolean;state:State;visible:boolean;project:string;choose:(id:string)=>void;phone?:Phone;detail:boolean;setDetail:(v:boolean)=>void;online:boolean;manage:()=>void;connection:()=>void;openReply:(ticket?:string)=>void;settings:()=>void;quota?:ReactNode}
+type QueueRow={client:string;text:string}
 type Draft={rid:string;text:string;prev:string;project:string;time:number;image?:string}
 const newThread:Thread={id:'',title:'Hội thoại mới',updated:0,model:'',own:true}
 const prompts=[
@@ -45,7 +46,10 @@ function merge(previous:Part[],next:Part[]){
  for(const p of next)byId.set(p.id,p)
  return Array.from(byId.values())
 }
-export function Chat({state,visible,project,choose,phone,detail,setDetail,online,manage,connection,openReply,settings,quota}:Props){
+function ClockQueue({count,text}:{count:number;text:string}){
+ return <><Clock3/><span><b>{count>1?count+' tin đang chờ Codex PC':'Đang chờ Codex PC'}</b><small>{text}</small></span></>
+}
+export function Chat({state,desktopChat,visible,project,choose,phone,detail,setDetail,online,manage,connection,openReply,settings,quota}:Props){
  const [list,setList]=useState<Thread[]>([]),[cursor,setCursor]=useState(''),[q,search]=useState(''),[loading,busy]=useState(false)
  const [current,setCurrent]=useState<Thread>(newThread),[parts,setParts]=useState<Part[]>([]),[older,setOlder]=useState(''),[hydrating,hydrate]=useState(false)
  const [text,edit]=useState(''),[dialog,modal]=useState(''),[error,warn]=useState(''),[waiting,setWaiting]=useState(false)
@@ -93,6 +97,14 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
  const draftKey=(projectId:string,threadId='')=>'draft:'+(phone?.selected||'windows')+':'+projectId+':'+threadId
  const pending=state.pending.filter(a=>a.thread===current.id)
  const id=current.id
+ const book=useSchedules(online&&desktopChat)
+ const scheduled=book.jobs.filter(j=>j.thread===id&&j.project===project)
+ const shared=desktopChat&&!!id&&!running
+ const [queue,setQueue]=useState<QueueRow[]>([]),[receipt,receiptText]=useState('')
+ const acceptedAt=useRef(0)
+ useEffect(()=>{setQueue([]);receiptText('');acceptedAt.current=0},[id,project])
+ useEffect(()=>{if(!receipt)return;const job=window.setTimeout(()=>receiptText(''),4800);return()=>clearTimeout(job)},[receipt])
+ useEffect(()=>{if(!online||!desktopChat){setQueue([]);if(dialog==='schedule'||dialog==='agenda')modal('')}},[online,desktopChat,dialog])
  const openPhoto=useCallback((row:Part,index:number)=>{
    if(!activeId.current||!project)return
    photoRequest.current=uid();showPhoto('');previewError('');magnify(false);modal('photo')
@@ -108,7 +120,7 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   if(quiet&&Date.now()-reading.current<15000)return
   reading.current=Date.now();readRID.current=uid();if(!quiet)hydrate(true)
   if(!more&&!quiet)morePages.current=false
-  send('read',{thread,project,rid:readRID.current,known:quiet?headMark.current:'',cursor:more?older:''})
+  send('read',{thread,project,desktopQueue:desktopChat&&!more,rid:readRID.current,known:quiet?headMark.current:'',cursor:more?older:''})
  }
  function rememberImage(){
   const key=project+':'+id
@@ -163,14 +175,14 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   if(!saveComposer(to))return
   rememberImage();choose(to);setDetail(false)
  }
- function sendText(mode:Confirm=''){
+ function sendText(){
    if(!can||!text.trim()||queued.current||hydrating||typing.current||converting||current.archived)return
-   if(id&&!current.own&&!mode){modal('external');return}
+   if(id&&!current.own&&!desktopChat){warn('Trên PC, vào Thiết bị và bật Toàn quyền Codex cho điện thoại này.');return}
    const draft:Draft={rid:uid(),text:text.trim(),prev:id,project,time:Date.now(),image:image||undefined}
    queued.current=draft;setWaiting(true);warn('');interrupt(false);setLost('');modal('')
    attach('');attachments.current.delete(project+':'+id);edit('');removeDraft(draftKey(project,id));stick(true);tail.current=true
    send(running?'steer':'send',{rid:draft.rid,thread:id,project,text:draft.text,image:draft.image,model:selected?.id,effort,serviceTier:tier,
-      fork:mode==='fork',resumeConfirmed:mode==='resume'})
+      desktop:desktopChat&&!running})
    window.setTimeout(()=>{if(queued.current?.rid===draft.rid){
      lostImage.current=draft.image||'';setLost(draft.text);queued.current=null;setWaiting(false);warn('Chưa nhận được xác nhận gửi. Kiểm tra lịch sử trước khi thử lại.')
      if(activeId.current)load(activeId.current,false,true);updateList()
@@ -210,10 +222,12 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
    return()=>window.clearTimeout(timer)
  },[can,visible,project,q,state.library,state.revision])
  useEffect(()=>{
-   if(!can||!visible||!id||current.own||current.archived||hydrating||morePages.current||(mobile&&!detail))return
-   const timer=window.setInterval(()=>{if(document.visibilityState==='visible'&&tail.current&&!morePages.current)load(id,false,true)},1800)
-   return()=>window.clearInterval(timer)
- },[can,visible,id,detail,current.own,current.archived,hydrating,parts.length>90])
+   if(!can||!visible||!id||(!desktopChat&&current.own)||current.archived||hydrating||(mobile&&!detail))return
+   const refresh=()=>{if(document.visibilityState==='visible'&&tail.current&&!waiting)load(id,false,true)}
+   const timer=window.setInterval(refresh,queue.length?780:1450)
+   document.addEventListener('visibilitychange',refresh)
+   return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
+ },[can,visible,id,detail,desktopChat,current.own,current.archived,hydrating,waiting,queue.length])
  useEffect(()=>{
    if(!online&&queued.current){
     lostImage.current=queued.current.image||'';setLost(queued.current.text);queued.current=null;setWaiting(false);warn('Đường truyền bị ngắt. Kiểm tra lịch sử trước khi gửi lại.')
@@ -244,7 +258,14 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   return()=>document.removeEventListener('keydown',key)
  })
  usePackets(p=>{
-  if(p.rid&&p.rid===readRID.current){reading.current=0;if(p.kind==='unchanged')return}
+  if(p.rid&&p.rid===readRID.current){
+    reading.current=0
+    if(p.thread===activeId.current&&p.project===project&&p.queue&&desktopChat){
+      setQueue(p.queue)
+      if(!p.queue.length&&acceptedAt.current&&Date.now()-acceptedAt.current<2400)headMark.current=''
+    }
+    if(p.kind==='unchanged')return
+  }
   if(p.rid&&p.rid===photoRequest.current){
     if(p.kind==='threadPhoto')showPhoto(p.url)
     if(p.kind==='error')previewError(p.message)
@@ -259,7 +280,7 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   if(p.kind==='error'){
     if(p.rid&&p.rid===listRID.current){busy(false);warn(p.message)}
     if(p.rid&&p.rid===readRID.current){hydrate(false);warn(p.message)}
-    if(queued.current&&p.rid===queued.current.rid){edit(queued.current.text);attach(queued.current.image||'');setWaiting(false);queued.current=null;warn(p.message);if(p.writer)modal('external')}
+    if(queued.current&&p.rid===queued.current.rid){edit(queued.current.text);attach(queued.current.image||'');setWaiting(false);queued.current=null;warn(p.message)}
     return
   }
   if(p.project!==project)return
@@ -270,14 +291,18 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   }
   if(p.kind==='opening'&&p.rid===queued.current?.rid){
     activeId.current=p.thread
-    setCurrent(old=>({...old,id:p.thread,own:true,title:p.fresh?p.title:old.title,updated:Date.now()}))
-    if(p.fresh&&!p.fork)setParts([])
-    if(p.fork)setOlder('')
+    setCurrent(old=>({...old,id:p.thread,own:!p.desktop,title:p.fresh?p.title:old.title,updated:Date.now()}))
+    if(p.fresh){setParts([]);setOlder('');headMark.current='';morePages.current=false;reading.current=0}
   }
   if(p.kind==='accepted'&&p.rid===queued.current?.rid){
     const draft=queued.current
     setWaiting(false);queued.current=null
-    if(draft&&draft.text)setParts(old=>old.some(x=>x.role==='user'&&(x.client===draft.rid||x.text===draft.text&&x.time>=draft.time-1000))?old:
+    if(draft&&p.queued){
+      acceptedAt.current=Date.now()
+      setQueue(old=>old.some(x=>x.client===draft.rid)?old:[...old,{client:draft.rid,text:draft.text}])
+      headMark.current='';reading.current=0
+      load(p.thread,false,true)
+    }else if(draft&&draft.text)setParts(old=>old.some(x=>x.role==='user'&&(x.client===draft.rid||x.text===draft.text&&x.time>=draft.time-1000))?old:
       [...old,{id:'local:'+draft.rid,role:'user',text:draft.text,time:draft.time,client:draft.rid}])
     loadSoon()
   }
@@ -286,8 +311,8 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   if(p.kind==='history'&&p.rid===readRID.current){
     if(!p.append){headMark.current=p.mark||'';mode.applied(p)}
     if(p.append){morePages.current=true;prevHeight.current=scroller.current?.scrollHeight||0}
-    setParts(old=>p.append?merge(p.rows,old):running?merge(p.rows,old):p.rows)
-    setCurrent(old=>({...old,own:p.own}));setOlder(p.cursor);cut(p.cut);hydrate(false)
+    setParts(old=>p.append?merge(p.rows,old):running?merge(p.rows,old):morePages.current?merge(old,p.rows):p.rows)
+    setCurrent(old=>({...old,own:p.own}));if(p.append||!morePages.current)setOlder(p.cursor);cut(p.cut);hydrate(false)
   }
   if(p.kind==='progress'){reportProgress(p.message||'');return}
   if(p.kind==='part'){
@@ -335,7 +360,7 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
    </div>
   </div>
  const talk=<div className="talk">
-  {mobile?<><MobileBar title={id?current.title:''} model={selected?modelName(selected.id):''} drawerOpen={()=>{(document.activeElement as HTMLElement)?.blur();setDetail(false)}} pickModel={()=>modal('model')} newChat={()=>createIn()} actions={()=>modal('reader')} hasWork={hasApprovals} canPick={!!selected&&!running&&!waiting}/>
+  {mobile?<><MobileBar shared={shared} title={id?current.title:''} model={selected?modelName(selected.id):''} drawerOpen={()=>{(document.activeElement as HTMLElement)?.blur();setDetail(false)}} pickModel={()=>modal(shared?'reader':'model')} newChat={()=>createIn()} actions={()=>modal('reader')} hasWork={hasApprovals} canPick={!!selected&&!running&&!waiting}/>
    {finding?<div className="phone-find"><Search/><input ref={findField} value={needle} onChange={e=>{findText(e.target.value);moveTo(0)}} onKeyDown={e=>{if(e.key==='Enter')moveTo(v=>(v+1)%Math.max(matches.length,1))}} placeholder="Tìm trong tin đã tải" aria-label="Tìm trong hội thoại"/>
     {needle&&<small>{matches.length?position%matches.length+1:0}/{matches.length}</small>}
     <IconButton label="Kết quả trước" disabled={!matches.length} onClick={()=>moveTo(p=>(p-1+matches.length)%matches.length)}><ChevronUp/></IconButton>
@@ -345,14 +370,14 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
   </>:<div className="talk-bar">
    {mobile&&<IconButton label="Quay lại" onClick={()=>setDetail(false)}><ArrowLeft/></IconButton>}
    <div className="grow"><strong>{current.title}</strong>{mobile&&<span>{folder?.name} · {folder?.write?'Được sửa':'Chỉ đọc'}</span>}</div>
-   {!mobile&&folder&&<ProjectMode project={folder}/>}
+   {!mobile&&desktopChat&&<IconButton className="agenda-key" label="Tin nhắn đã hẹn" onClick={()=>modal('agenda')}><AlarmClock/>{book.jobs.length>0&&<i>{book.jobs.length}</i>}</IconButton>}
+   {!mobile&&folder&&!desktopChat&&<ProjectMode project={folder}/>}
    {!mobile&&id&&<IconButton label="Mở trong Codex Desktop" onClick={()=>send('openCodex',{thread:id})}><ArrowUpRight/></IconButton>}
    {id&&<IconButton label="Tải lại hội thoại" disabled={!!running||hydrating} onClick={()=>{tail.current=true;load(id)}}><RefreshCw className={hydrating?'spin':''}/></IconButton>}
    {mobile&&<IconButton label="Tùy chọn hội thoại" onClick={()=>modal('reader')}><MoreHorizontal/></IconButton>}
   </div>}
   {lead&&!running&&!hasApprovals&&<button className="running-strip" onClick={()=>change(list.find(t=>t.id===lead.thread)||{...newThread,id:lead.thread,title:'Đang xử lý'})}><LoaderCircle className="spin"/>Codex đang chạy ở hội thoại khác<ChevronRight/></button>}
-  {id&&(!mobile&&!current.own||current.archived)&&<div className="external-bar"><History/><span>{current.archived?'Đã lưu trữ trên PC':mobile?'Hội thoại từ PC':'Lịch sử từ Codex trên PC. Chọn cách tiếp tục khi gửi.'}</span>
-  </div>}
+  {id&&current.archived&&<div className="external-bar"><History/><span>Đã lưu trữ trên PC</span></div>}
   <div className="messages scroll" style={mobile?{'--reader':font+'px'} as React.CSSProperties:undefined} ref={scroller} onScroll={e=>{const node=e.currentTarget;tail.current=node.scrollHeight-node.scrollTop-node.clientHeight<82;stick(tail.current)}}>
    {!id&&!waiting&&!parts.length?<div className="welcome">
      <div className="welcome-icon"><SquareTerminal/></div><h2>{folder?mobile?'Bạn muốn làm gì?':'Bạn muốn Codex làm gì?':state.status==='starting'?'Đang mở Codex…':state.libraryReady===false&&state.library?'Đang tải dự án…':'Chưa có dự án'}</h2>
@@ -371,11 +396,14 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
     </div>}
   </div>
   <div className="composer-wrap">
+   {!!queue.length&&shared&&<div className="desktop-queue" role="status"><ClockQueue count={queue.length} text={queue[0].text}/></div>}
+   {!!receipt&&<div className="schedule-receipt" role="status"><Check/>{receipt}</div>}
    {hasApprovals&&<ReplyStrip state={state} current={id} open={openReply}/>}
    {!atBottom&&<IconButton className="jump" label="Cuộn xuống" onClick={bottom}><ArrowDown/></IconButton>}
    {(error||!online||state.status==='error')&&<div className="chat-warning"><ErrorBox text={!online?'Đang kết nối lại với PC…':error||state.error} action={lost?()=>{edit(lost);attach(lostImage.current);setLost('');warn('')}:error?()=>warn(''):undefined} label={lost?'Khôi phục tin':'Đóng'}/></div>}
-   {mobile&&id&&!current.archived&&<div className="chat-context">
-      <button onClick={()=>modal('reader')}><FolderClosed/><span>{folder?.name||'Dự án'}</span>{!folder?.write&&<LockKeyhole/>}</button>
+   {id&&!current.archived&&(mobile||desktopChat)&&<div className="chat-context">
+      <button onClick={()=>modal('reader')}>{desktopChat?<Monitor/>:<FolderClosed/>}<span>{folder?.name||'Dự án'}</span>{!desktopChat&&!folder?.write&&<LockKeyhole/>}</button>
+      {desktopChat&&<button className={'schedule-trigger'+(scheduled.length?' has-time':'')} aria-label="Hẹn gửi" onClick={()=>modal('schedule')} disabled={!can||waiting||hydrating}><AlarmClock/>{scheduled.length?'Đã hẹn · '+scheduled.length:'Hẹn gửi'}</button>}
     </div>}
    {current.archived?<div className="archived-note"><History/>Đọc lại hội thoại đã lưu trữ trên PC.</div>:<div className="composer">
     {!mobile&&<input type="file" ref={picker} hidden accept="image/png,image/jpeg,image/webp,image/bmp,image/avif" onChange={e=>{chooseImage(e.target.files?.[0]);e.target.value=''}}/>}
@@ -388,7 +416,8 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
       }}/>
     <div className="composer-tools">
      {mobile?<IconButton className="attach-file" label="Thêm vào tin nhắn" disabled={!can||waiting||converting} onClick={()=>modal('plus')}>{converting?<LoaderCircle className="spin"/>:<Plus/>}</IconButton>:<IconButton className="attach-file" label="Đính kèm ảnh" disabled={!can||waiting||converting} onClick={selectImage}>{converting?<LoaderCircle className="spin"/>:<Paperclip/>}</IconButton>}
-     <TurnControls value={mode} disabled={!selected||!!running||waiting} modal={modal}/>
+     {shared?<button className="follow-desktop" onClick={()=>modal('reader')} aria-label="Theo cài đặt Codex PC"><i/><span>Codex PC</span><ChevronDown/></button>:
+      <TurnControls value={mode} disabled={!selected||!!running||waiting} modal={modal}/>}
      <span className="grow"/>
      {mobile&&phone?.voiceReady&&<IconButton className="voice-key" label="Nhập bằng giọng nói" disabled={!can||waiting} onClick={startVoice}><Mic/></IconButton>}
      {running&&<IconButton className="stop-btn" label="Dừng tác vụ" onClick={()=>send('stop',{thread:id,project})}><Square fill="currentColor"/></IconButton>}
@@ -403,11 +432,16 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
     onRows={rows=>{setList(rows);const row=rows.find(t=>t.id===activeId.current);if(row)setCurrent(row)}}/>:listPane
  return <div className="chat-layout" hidden={!visible}>
    {mobile&&phone?<PhoneDrawer visible={visible} open={!detail} setOpen={open=>setDetail(!open)} phone={phone} body={talk}
-     settings={settings} connection={connection} replies={()=>openReply()} create={()=>createIn()} pending={state.pending.length}>{library}</PhoneDrawer>:<>{library}{talk}</>}
-   {dialog==='activity'&&inspect?<ActivitySheet row={parts.find(v=>v.id===inspect.id)||inspect} thread={id} project={project} close={close}/>:dialog==='reset'?<Sheet title="Bắt đầu cuộc trò chuyện mới?" close={close} icon={<SquarePen/>}>
+     settings={settings} connection={connection} replies={()=>openReply()} create={()=>createIn()} pending={state.pending.length}
+     scheduled={book.jobs.length} schedules={desktopChat?()=>modal('agenda'):undefined}>{library}</PhoneDrawer>:<>{library}{talk}</>}
+   {(dialog==='schedule'||dialog==='agenda')&&desktopChat?<ScheduleSheet book={book} all={dialog==='agenda'} target={{thread:id,project,title:current.title}} draft={text} image={!!image}
+    close={close} visit={job=>pickThread(list.find(t=>t.id===job.thread)||{...newThread,id:job.thread,own:false,title:job.title},job.project)}
+    saved={(original,due)=>{if(original===text){edit('');removeDraft(draftKey(project,id))}close();receiptText('Đã hẹn · '+momentLabel(due))}}/>:
+    dialog==='activity'&&inspect?<ActivitySheet row={parts.find(v=>v.id===inspect.id)||inspect} thread={id} project={project} close={close}/>:dialog==='reset'?<Sheet title="Bắt đầu cuộc trò chuyện mới?" close={close} icon={<SquarePen/>}>
      <p>Bản nháp hiện tại trong {folder?.name} sẽ được xóa.</p>
      <div className="sheet-buttons"><Button onClick={close}>Giữ bản nháp</Button><Button className="primary" onClick={()=>{close();edit('');attach('');attachments.current.delete(project+':');removeDraft(draftKey(project));setDetail(true)}}>Trò chuyện mới</Button></div>
    </Sheet>:dialog==='plus'?<Sheet title="Thêm vào cuộc trò chuyện" close={close} icon={<Plus/>}>
+     {desktopChat&&id&&<Row icon={<AlarmClock/>} title="Hẹn gửi" action={()=>modal('schedule')}/>}
      <Row icon={<ImagePlus/>} color="violet" title={image?'Thay ảnh':'Đính kèm ảnh'} sub="Chọn ảnh trên điện thoại" action={()=>{close();selectImage()}}/>
      {phone?.voiceReady&&<Row icon={<Mic/>} title="Nhập bằng giọng nói" sub="Dùng trình nhận giọng nói của Android" action={()=>{close();startVoice()}}/>}
      <Row icon={<FolderOpen/>} title={id?'Chat mới ở dự án khác':'Chọn dự án'} sub={folder?.name} action={()=>modal('create')}/>
@@ -415,7 +449,10 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
       {photoError?<ErrorBox text={photoError}/>:photoView?<><div className={'photo-reader scroll '+(zoomPhoto?'zoomed':'')}><img src={photoView} alt="Ảnh trong hội thoại" onClick={()=>magnify(!zoomPhoto)} onError={()=>previewError('Không đọc được ảnh. Hãy mở trên PC.')}/></div>
        <Button className="full" onClick={()=>magnify(!zoomPhoto)}>{zoomPhoto?'Vừa khung':'Phóng to ảnh'}</Button></>:<Loader text="Đang tải ảnh…"/>}
    </Sheet>:dialog==='reader'?<Sheet title="Tùy chọn hội thoại" icon={<MessageSquare/>} close={close}>
-     {mobile&&<div className="selected-thread-info"><b>{id?current.title:'Cuộc trò chuyện mới'}</b><small>{folder?.name} · {folder?.write?'Được sửa tệp':'Chỉ đọc tệp'}</small></div>}
+     {(mobile||desktopChat)&&<div className="selected-thread-info"><b>{id?current.title:'Cuộc trò chuyện mới'}</b><small>{folder?.name} · {desktopChat?'Codex PC':folder?.write?'Được sửa tệp':'Chỉ đọc tệp'}</small></div>}
+     {shared&&<div className="desktop-note"><Monitor/><span>{current.model&&<b>{modelName(current.model)}{current.effort?' · '+(efforts[current.effort]||current.effort):''}<br/></b>}Mô hình, tốc độ và quyền chạy lệnh theo phiên Codex Desktop.</span></div>}
+     {desktopChat&&id&&!current.archived&&<Row title="Hẹn gửi" icon={<AlarmClock/>} action={()=>modal('schedule')}/>}
+     {desktopChat&&<Row title="Tin nhắn đã hẹn" icon={<CalendarClock/>} action={()=>modal('agenda')}/>}
      {id&&<Row title="Tìm trong hội thoại" icon={<TextSearch/>} action={()=>{close();startFind(true)}}/>}
      {id&&!running&&<Row title="Tải lại hội thoại" icon={<RefreshCw/>} action={()=>{close();tail.current=true;load(id)}}/>}
      <Row title={id?'Trò chuyện mới trong dự án…':'Chọn dự án làm việc'} icon={<FolderOpen/>} action={()=>modal('create')}/>
@@ -423,14 +460,10 @@ export function Chat({state,visible,project,choose,phone,detail,setDetail,online
      <div className="segments">{[14,16,18,20].map(px=><button key={px} style={{fontSize:px}} onClick={()=>{fontSize(px);localStorage.setItem('reader-font',String(px))}} aria-pressed={font===px}>{px===14?'Nhỏ':px===16?'Vừa':px===18?'Lớn':'Rất lớn'}</button>)}</div>
      <Row title="Hiện lệnh và hoạt động" icon={<SquareTerminal/>} sub={tools?'Chạm vào lệnh để mở kết quả.':'Chỉ hiện hoạt động đang chạy.'} action={()=>{showTools(!tools);localStorage.setItem('reader-tools',tools?'no':'yes')}} end={tools?<Check className="color-mint"/>:<ChevronRight/>}/>
    </Sheet>:dialog==='create'?<Sheet title="Trò chuyện mới" close={close} icon={<SquarePen/>}>
-      <ProjectChooser projects={state.projects} active={project} select={target=>{if(!id&&target===project){close();setDetail(true)}else pickThread(newThread,target)}}/>
+      <ProjectChooser desktopChat={desktopChat} projects={state.projects} active={project} select={target=>{if(!id&&target===project){close();setDetail(true)}else pickThread(newThread,target)}}/>
    </Sheet>:dialog==='projects'?<Sheet title="Chọn dự án" close={close} icon={<FolderClosed/>}>
-     <div className="option-list">{state.projects.map(f=><Row key={f.id} title={f.name} icon={<FolderClosed/>} color="gold" sub={f.write?'Được sửa tệp':'Chỉ đọc'} end={f.id===project?<Check className="color-mint"/>:<ChevronRight/>} action={()=>switchProject(f.id)}/>)}</div>
+     <div className="option-list">{state.projects.map(f=><Row key={f.id} title={f.name} icon={<FolderClosed/>} color="gold" sub={desktopChat?'Theo quyền Codex PC':f.write?'Được sửa tệp':'Chỉ đọc'} end={f.id===project?<Check className="color-mint"/>:<ChevronRight/>} action={()=>switchProject(f.id)}/>)}</div>
      {!mobile?<Button className="full" onClick={()=>{close();manage()}}><Plus/>Quản lý dự án</Button>:<p className="fine">Thêm thư mục hoặc đổi quyền trong mục Dự án trên PC.</p>}
-   </Sheet>:dialog==='external'?<Sheet title="Tiếp tục hội thoại" close={close} icon={<History/>}>
-     <p>Nếu Codex đang chờ bạn trả lời, hãy chọn Cần phản hồi trong chat. Muốn gửi tin mới, hãy chọn cách tiếp tục bên dưới.</p>
-     <Row icon={<GitBranch/>} color="violet" title="Tạo nhánh mới và gửi" sub="Giữ nguyên lịch sử gốc, tiếp tục trong hội thoại riêng." action={()=>sendText('fork')}/>
-     <Row icon={<MessageSquare/>} title="Phiên trên PC đã dừng" sub="Tiếp tục gửi vào cùng hội thoại. Chỉ chọn khi cửa sổ cũ đã dừng làm việc." action={()=>sendText('resume')}/>
    </Sheet>:['model','effort','speed'].includes(dialog)?<TurnSheet type={dialog} models={state.models} value={mode} close={close}/>:null}
  </div>
 }

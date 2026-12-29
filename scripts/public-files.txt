@@ -47,6 +47,7 @@ docs/preview/android-power.png
 docs/preview/android-reader.png
 docs/preview/android-reply.png
 docs/preview/android-request.png
+docs/preview/android-schedule.png
 docs/preview/android-security.png
 docs/preview/android-terminal.png
 docs/preview/android-storage.png
@@ -69,10 +70,12 @@ host/CockpitStats.cs
 host/CodexEngine.cs
 host/CodexRpc.cs
 host/CodexWindow.cs
+host/DesktopDelivery.cs
 host/DesktopLibrary.cs
 host/DesktopQuestions.cs
 host/InternetProof.cs
 host/LinkServer.cs
+host/MessageSchedule.cs
 host/ModelOptions.cs
 host/packages.lock.json
 host/PairInvites.cs
@@ -104,6 +107,7 @@ scripts/release.ps1
 scripts/sign-update.ps1
 SECURITY.md
 tests/CoreTests.cs
+tests/DeliveryTests.cs
 tests/modes.test.mjs
 tests/ModesAndActivityTests.cs
 tests/onboarding.test.mjs
@@ -114,8 +118,10 @@ tests/reconnect.test.mjs
 tests/remote.test.mjs
 tests/RemotePowerTests.cs
 tests/replies.test.mjs
+tests/schedule.test.mjs
 tests/storage.test.mjs
 tests/surfaces.mjs
+tests/touch.test.mjs
 tests/ui.test.mjs
 tests/UmiLink.Tests.csproj
 tests/StorageMaintenanceTest.java
@@ -129,6 +135,7 @@ ui/Cast.tsx
 ui/Chat.tsx
 ui/computer.css
 ui/Computer.tsx
+ui/conversation.css
 ui/Desktop.tsx
 ui/DeviceAccess.tsx
 ui/drafts.ts
@@ -146,6 +153,7 @@ ui/photo.ts
 ui/Quota.tsx
 ui/replies.css
 ui/Replies.tsx
+ui/Schedule.tsx
 ui/Shared.tsx
 ui/StoragePanel.tsx
 ui/style.css

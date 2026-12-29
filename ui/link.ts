@@ -9,10 +9,10 @@ export interface Sample {n:number;avg:number;min:number;max:number;p50:number;p9
 export interface Peer {name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
 export type PowerAction='lock'|'sleep'|'restart'|'shutdown'
 export interface Countdown {action:PowerAction;name:string;remain:number;seconds:number;mine?:boolean}
-export interface Controls {power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
+export interface Controls {desktopChat?:boolean;power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
 export interface Tunnel {phase:string;problem:string;directory:string;domain:string;managedPort:number}
 export interface Remote {internet:boolean;fixedHost:string;locate:boolean;tunnel:Tunnel}
-export interface Trusted {provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
+export interface Trusted {desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
 export interface PC {
   remote?:Remote;power?:Countdown
   cast:{state:string;name?:string;via?:string;control:boolean;width:number;height:number;message:string}

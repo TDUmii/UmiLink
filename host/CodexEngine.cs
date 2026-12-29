@@ -5,7 +5,7 @@ using System.Text;
 
 namespace UmiLink;
 
-internal sealed class CodexEngine(Storage storage) : IDisposable
+internal sealed partial class CodexEngine(Storage storage) : IDisposable
 {
     private sealed record Pending(JsonElement Request, string Thread, string Project, string Turn, ReplyCard Card);
     private sealed record Running(string Thread, string Turn, string Project, long Started);
@@ -111,7 +111,7 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
     public void Refresh() => Broadcast?.Invoke(State());
     public async Task Start()
     {
-        if(Interlocked.Exchange(ref watcherStarted,1)==0)_=Task.Run(WatchQuestions);
+        if(Interlocked.Exchange(ref watcherStarted,1)==0){_=Task.Run(WatchQuestions);_=Task.Run(WatchSchedule);}
         if (!await boot.WaitAsync(0)) return;
         try
         {
@@ -161,7 +161,7 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
         await mutations.WaitAsync();
         try
         {
-            update(); loaded.Clear(); sessionFiles.Clear(); Interlocked.Increment(ref revision);
+            update(); RestrictSchedules(); loaded.Clear(); sessionFiles.Clear(); Interlocked.Increment(ref revision);
             if(!storage.Current.Library){listed=[];libraryReady=false;desktopCard=null;threadTitles.Clear();}
             else listed=listed.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal)).ToArray();
             Refresh();
@@ -235,13 +235,14 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
         }
         finally{indexing.Release();}
     }
-    public async Task Handle(JsonElement p, Action<object> send, Func<bool> allowed)
+    public async Task Handle(JsonElement p, Action<object> send, Func<bool> allowed,string actor=WindowsOwner,bool remote=false)
     {
         string op=p.Str("op",32), rid=p.Str("rid",80), project=p.Str("project",40), id=p.Str("thread",110);
         try
         {
             if (!allowed()) return;
             if (op=="sync") { send(State()); return; }
+            if(op=="schedule"){await ScheduleCommand(p,actor,remote,rid,allowed,send);return;}
             if(op=="decision"&&p.Str("ticket",60).StartsWith("desk-",StringComparison.Ordinal))
             {
                 await ReplyDesktop(p,p.Str("ticket",60),allowed);
@@ -297,10 +298,14 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
                 await CheckScope(id,f);
                 var (source,anchor)=HistoryCursor(cursor);
                 var known=p.Str("known",64);
+                QueuedView[]? queue=null;
+                if(cursor==""&&Authorized(actor,remote)&&p.Is("desktopQueue")){
+                    try{queue=await QueueState(id);}catch(Exception e) when(e is InvalidOperationException or TimeoutException){ }
+                }
                 var mark=cursor==""?ActivityView.Stamp(sessionFiles.GetValueOrDefault(id)):"";
                 if(known!=""&&mark==known)
                 {
-                    if(allowed()&&Projects().Contains(f))send(new {kind="unchanged",rid,thread=id,project});
+                    if(allowed()&&Projects().Contains(f))send(new {kind="unchanged",rid,thread=id,project,queue});
                     return;
                 }
                 if(!allowed()||!Projects().Contains(f))return;
@@ -310,7 +315,7 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
                 {
                     choices.TryGetValue(id,out var used);
                     send(new {kind="history",rid,thread=id,project,rows=page.Rows,own=Own(id),append=cursor!="",
-                        cursor=page.Cursor,cut=page.Cut,mark,model=used.Model,effort=used.Effort,serviceTier=used.Tier});
+                        cursor=page.Cursor,cut=page.Cut,mark,queue,model=used.Model,effort=used.Effort,serviceTier=used.Tier});
                 }
                 return;
             }
@@ -341,6 +346,31 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
                 if (sends.Count>2048) foreach (var entry in sends.Where(k=>k.Value<Json.Now-3600000)) sends.TryRemove(entry.Key,out _);
                 if (!sends.TryAdd(rid,Json.Now)) throw new InvalidOperationException("Yêu cầu đã được nhận trước đó. Hãy làm mới hội thoại.");
                 var input=Attachment.Input(p,text);
+                if(p.Is("fork"))throw new InvalidOperationException("Đã bỏ chế độ tạo nhánh. Hãy cập nhật Umi Link trên điện thoại.");
+                bool permit()=>allowed()&&Authorized(actor,remote)&&Projects().Contains(f);
+                if(permit()&&!active.ContainsKey(id))
+                {
+                    if(op=="steer")throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
+                    if(!Guid.TryParseExact(rid,"D",out _))throw new InvalidOperationException("Mã yêu cầu không hợp lệ.");
+                    bool created=id=="";
+                    string display=Json.Limit(Regex.Replace(text,@"\s+"," "),84);
+                    if(created){
+                        var selected=p.Str("model",100);
+                        var m=selected==""?models.FirstOrDefault(m=>m.Default)??models.FirstOrDefault():models.FirstOrDefault(m=>m.Id==selected);
+                        if(m==null)throw new InvalidOperationException("Chọn lại mô hình để bắt đầu cuộc trò chuyện.");
+                        var choice=m.Resolve(p);
+                        id=await NewDesktopChat(f,display,m,choice.Effort,choice.Tier,permit);
+                    }
+                    await CheckDesktopThread(id,f);
+                    if(!permit())throw PermissionRequired();
+                    send(new {kind="opening",project,thread=id,rid,fresh=created,desktop=true,title=display});
+                    await EnqueueDesktop(id,rid,input);
+                    if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=true});
+                    Broadcast?.Invoke(new {kind="changed",project,thread=id});
+                    _=EnsureDesktopOpen(id,rid,actor,remote,created);
+                    return;
+                }
+                if(p.Is("desktop")||id!=""&&!Own(id))throw PermissionRequired();
                 if (op=="steer")
                 {
                     if (!active.TryGetValue(id,out var running) || running.Project!=project) throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
@@ -354,13 +384,10 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
                 var (effort,tier)=model.Resolve(p);
                 if (id!="" && active.ContainsKey(id)) throw new InvalidOperationException("Codex đang làm việc. Chọn Bổ sung để gửi thêm yêu cầu.");
                 var sandbox=f.Write ? "workspace-write" : "read-only";
-                var fork=id!="" && p.Is("fork");
-                var fresh=id=="" || fork;
-                if (id!="" && !fork && !Own(id) && !p.Is("resumeConfirmed"))
-                    throw new InvalidOperationException("Hãy xác nhận phiên trên PC đã dừng trước khi tiếp tục.");
+                var fresh=id=="";
                 if (fresh || !loaded.TryGetValue(id,out var mode) || mode!=f.Write)
                 {
-                    string method=id=="" ? "thread/start" : fork ? "thread/fork" : "thread/resume";
+                    string method=fresh ? "thread/start" : "thread/resume";
                     var config=new Dictionary<string,object?> {["cwd"]=f.Path,["sandbox"]=sandbox,["approvalPolicy"]="on-request",["approvalsReviewer"]="user"};
                     if (id!="") {config["threadId"]=id; config["excludeTurns"]=true;}
                     model.Apply(config,effort,tier,false);
@@ -375,7 +402,7 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
                         threadTitles[id]=Json.Limit(Regex.Replace(text,@"\s+"," "),95);
                 }
                 if (!allowed()) return;
-                send(new {kind="opening",project,thread=id,rid,fresh,fork,title=Json.Limit(text,95)});
+                send(new {kind="opening",project,thread=id,rid,fresh,title=Json.Limit(text,95)});
                 var turnRequest=new Dictionary<string,object?> {["threadId"]=id,["input"]=input,["approvalPolicy"]="on-request",["clientUserMessageId"]=rid};
                 model.Apply(turnRequest,effort,tier,true);
                 var started=await rpc.Request("turn/start",turnRequest);
@@ -389,7 +416,7 @@ internal sealed class CodexEngine(Storage storage) : IDisposable
         {
             bool writer=ex.Message.Contains("active writer",StringComparison.OrdinalIgnoreCase);
             if(allowed())send(new {kind="error",rid,op,thread=id,project,writer,
-                message=writer?"Codex trên PC đang giữ phiên này. Dùng cửa sổ PC để tiếp tục hoặc tạo nhánh mới.":Json.ShortError(ex)});
+                message=writer?"Codex PC đang giữ hội thoại. Trên PC, bật Toàn quyền Codex cho điện thoại này để gửi trực tiếp.":Json.ShortError(ex)});
         }
     }
 

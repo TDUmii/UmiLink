@@ -7,6 +7,7 @@ try{
  for(const [name,w,h,mobile] of [['android',393,867,true],['windows',1216,810,false]]){
   const {page,faults}=await fixture(browser,w,h,mobile)
   if(mobile){
+    await page.evaluate(()=>window.qa.message({kind:'controls',power:true,registered:true,remote:true,busy:false,pending:null,desktopChat:true}))
     await page.locator('.effort-selector').click()
     await page.locator('.mode-options .pick-row').filter({hasText:'Liên tục'}).click()
     await page.locator('.speed-choice').click()
@@ -16,7 +17,7 @@ try{
   if(!mobile){
     await page.evaluate(()=>{
      const qa=window.qa
-     qa.pc.paired=[{kid:'example',name:'Android mẫu',added:Date.now(),internet:true,provisioned:true,power:true,registered:true}]
+     qa.pc.paired=[{kid:'example',name:'Android mẫu',added:Date.now(),internet:true,provisioned:true,power:true,registered:true,desktopChat:true}]
      qa.pc.network.links=[{kid:'example',name:'Android mẫu',ip:'',via:'remote',rtt:49.3,series:[58,55,51,52,50,47,53,58,63,59,53,47,49,54,58,50,52,49],testing:false,count:0,measured:null}]
      qa.pc.device.name='Android mẫu'
      qa.message({...qa.pc})
@@ -63,6 +64,14 @@ try{
   await page.locator('.message.bot').waitFor();await page.waitForTimeout(300)
   await page.screenshot({path:out+'/'+name+'-reader.png'})
   if(mobile){
+   await page.getByRole('textbox',{name:'Tin nhắn cho Codex'}).fill('Kiểm tra bản dựng mới và tổng hợp các lỗi cần xử lý trước buổi họp.')
+   await page.getByRole('button',{name:'Hẹn gửi',exact:true}).click()
+   await page.getByRole('button',{name:'Mai 8h',exact:true}).click()
+   await page.waitForTimeout(300)
+   await page.screenshot({path:out+'/android-schedule.png'})
+   await page.getByRole('button',{name:'Đóng',exact:true}).click()
+   await page.getByRole('textbox',{name:'Tin nhắn cho Codex'}).fill('')
+   await page.evaluate(()=>window.qa.message({kind:'controls',power:true,registered:true,remote:true,busy:false,pending:null,desktopChat:false}))
    await page.evaluate(()=>{
     const send=part=>window.qa.message({kind:'part',thread:'thread-1',project:'paper',part})
     const time=Date.now()
@@ -145,7 +154,7 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.4.2',latest:'1.4.2'}))
+  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.5.0',latest:'1.5.0'}))
   await snap(mobile?'android-updates':'windows-updates')
   if(faults.length)throw Error(faults.join('\n'))
   await p.close()

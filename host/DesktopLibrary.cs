@@ -103,7 +103,7 @@ internal sealed class DesktopLibrary
         catch(Exception e) when(e is SqliteException or IOException or UnauthorizedAccessException){}
         return new(projects.ToArray(),assignments,unfiled,pins,positions,sections.ToArray());
     }
-    private static string FolderId(string path)=>"pc-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..24].ToLowerInvariant();
+    internal static string FolderId(string path)=>"pc-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..24].ToLowerInvariant();
     internal static Result Build(Layout view,Folder[] manual,JsonElement page,bool archived,Func<string,bool> own)
     {
         var folders=new Dictionary<string,Folder>(Paths);

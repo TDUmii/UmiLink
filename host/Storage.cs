@@ -40,7 +40,7 @@ internal static class Json
 }
 
 internal record Folder(string Id, string Name, string Path, bool Write);
-internal record Trust(string Kid, string Name, long Added,bool Internet=false,bool Power=false,string Rendezvous="",string PowerKey="",string InternetKey="",bool Provisioned=false);
+internal record Trust(string Kid, string Name, long Added,bool Internet=false,bool Power=false,string Rendezvous="",string PowerKey="",string InternetKey="",bool Provisioned=false,bool DesktopChat=false);
 internal record Prefs
 {
     public string Name { get; init; } = Environment.MachineName;
@@ -99,8 +99,8 @@ internal sealed class Storage : IDisposable
         finally { CryptographicOperations.ZeroMemory(data); }
         Key = Json.Fingerprint(Cert);
     }
-    private static byte[] Load(string path) => ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
-    private static void Save(string path, byte[] data)
+    internal static byte[] Load(string path) => ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
+    internal static void Save(string path, byte[] data)
     {
         var temp = path + ".tmp";
         File.WriteAllBytes(temp, ProtectedData.Protect(data, null, DataProtectionScope.CurrentUser));

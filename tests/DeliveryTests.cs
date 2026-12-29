@@ -1,0 +1,152 @@
+using System.Text;
+using UmiLink;
+
+namespace UmiLink.Tests;
+
+public sealed class DeliveryTests : IDisposable
+{
+    private readonly DirectoryInfo area=Directory.CreateTempSubdirectory("umi-delivery-");
+    private readonly string thread=Guid.NewGuid().ToString("D");
+    private readonly string owner=Json.Id();
+    private readonly Folder folder;
+    private long now=1_800_000_000_000;
+    private static string Id()=>Guid.NewGuid().ToString("D");
+    private MessageSchedule Open()=>new(area.FullName,()=>now);
+    public DeliveryTests()=>folder=new Folder("work","Work",area.FullName,false);
+    private MessageSchedule.Job Add(MessageSchedule b,string? request=null,bool remote=false)=>
+        b.Store(owner,folder,thread,"Nội dung tin mẫu",now+60_000,request??Id(),remote);
+    private static JsonElement Element(object o)=>JsonSerializer.SerializeToElement(o,Json.Options);
+    [Fact]
+    public void QueueReceiptMustBelongToTheExactSend()
+    {
+        var id=Id(); var a=Element(new {queuedSubmission=new {clientUserMessageId=id,id="q",input=new[]{new {type="text",text="a"}}}});
+        Assert.True(CodexEngine.ValidReceipt(a,id));
+        Assert.False(CodexEngine.ValidReceipt(a,Id()));
+        Assert.False(CodexEngine.ValidReceipt(default,id));
+        Assert.False(CodexEngine.ValidReceipt(Element(new {queuedSubmission=new{clientUserMessageId=id}}),id));
+    }
+    [Fact]
+    public void NeverSendPathsOrAttachmentsInQueuePreview()
+    {
+        var sample=Element(new {data=new[]{new {clientUserMessageId=Id(),input=new object[]{new {type="image",url="secret"},new {type="localImage",path="private"},new {type="text",text=new string('x',800)}}}}});
+        var item=Assert.Single(CodexEngine.QueuePreview(sample));
+        Assert.Equal(new string('x',320),item.Text);
+    }
+    [Fact]
+    public void DesktopSendRequiresOriginalUnarchivedProjectThread()
+    {
+        string home=area.FullName;
+        string good=Path.Combine(home,"sessions","2026","day","rollout-"+thread+".jsonl");
+        JsonElement Read(string path,bool ephemeral=false,string parent="")=>Element(new {id=thread,path,cwd=home,ephemeral,attachedToThreadId=parent});
+        Assert.True(CodexEngine.DesktopTarget(Read(good),thread,folder,home));
+        Assert.False(CodexEngine.DesktopTarget(Read(good),Id(),folder,home));
+        Assert.False(CodexEngine.DesktopTarget(Read(good.Replace("sessions","archived_sessions")),thread,folder,home));
+        Assert.False(CodexEngine.DesktopTarget(Read(good),thread,folder with {Path=Path.Combine(home,"else")},home));
+        Assert.False(CodexEngine.DesktopTarget(Read(good,true),thread,folder,home));
+        Assert.False(CodexEngine.DesktopTarget(Read(good,false,Id()),thread,folder,home));
+    }
+    [Fact]
+    public void FullAccessCannotBeRequestedByAnUntrustedOrDifferentPhone()
+    {
+        var device=new Trust(owner,"QA",now);
+        var p=new Prefs{Paired=[device],Internet=true};
+        Assert.False(CodexEngine.CanUseDesktop(p,owner));
+        p=p with {Paired=[device with {DesktopChat=true}]};
+        Assert.True(CodexEngine.CanUseDesktop(p,owner));Assert.False(CodexEngine.CanUseDesktop(p,owner,true));
+        Assert.False(CodexEngine.CanUseDesktop(p,Id()));Assert.False(CodexEngine.CanUseDesktop(p,CodexEngine.WindowsOwner,true));
+        p=p with {Paired=[device with {DesktopChat=true,Internet=true,Provisioned=true}]};
+        Assert.True(CodexEngine.CanUseDesktop(p,owner,true));
+        Assert.False(CodexEngine.CanUseDesktop(p with {Internet=false},owner,true));
+        Assert.False(CodexEngine.CanUseDesktop(p with {Paired=[]},owner));
+    }
+    [Fact]
+    public void JobsAreEncryptedScopedBoundedAndIdempotent()
+    {
+        var b=Open();var request=Id();var j=Add(b,request);Add(b,request);
+        Assert.Equal(j,Assert.Single(Open().View(owner)));
+        Assert.Empty(b.View(Id()));
+        Assert.DoesNotContain("Nội dung tin mẫu",Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(area.FullName,"scheduled-messages.dat"))));
+        Assert.Throws<InvalidOperationException>(()=>b.Cancel("other",j.Id,j.Revision));
+        Assert.Throws<InvalidOperationException>(()=>b.Store(owner,folder,Id(),"other",now+60000,request,false));
+        for(int i=1;i<MessageSchedule.Limit;i++)Add(b);
+        Assert.Throws<InvalidOperationException>(()=>Add(b));
+    }
+    [Fact]
+    public void OnlyTheLocalDashboardSeesAllDevicesAndPreservesRemoteRestrictions()
+    {
+        var b=Open();var remote=Add(b,remote:true);var other=Id();
+        var second=b.Store(other,folder,thread,"second",now+120_000,Id(),false);
+        b.Store(CodexEngine.WindowsOwner,folder,thread,"local",now+180_000,Id(),false);
+        var visible=b.View(CodexEngine.WindowsOwner);
+        Assert.Equal(3,visible.Length);Assert.Equal(remote,visible.First());
+        Assert.Equal(remote,Assert.Single(b.View(owner)));Assert.Equal(second,Assert.Single(b.View(other)));
+        var edited=b.Store(visible[0].Owner,folder,thread,"edited",now+120_000,Id(),false,remote.Id,remote.Revision);
+        Assert.True(edited.Remote);Assert.Equal(owner,edited.Owner);Assert.Equal(edited,Assert.Single(b.View(owner)));
+        b.Cancel(visible[1].Owner,second.Id,second.Revision);
+        Assert.Empty(b.View(other));Assert.Equal(2,b.View(CodexEngine.WindowsOwner).Length);
+    }
+    [Fact]
+    public void EditAndCancelUseRevisionAndOwnerEvenAfterReconnect()
+    {
+        var b=Open();var j=Add(b);
+        var edit=b.Store(owner,folder,thread,"edited",now+120_000,Id(),false,j.Id,j.Revision);
+        Assert.NotEqual(j.Revision,edit.Revision);
+        Assert.Throws<InvalidOperationException>(()=>b.Cancel(owner,j.Id,j.Revision));
+        Assert.Throws<InvalidOperationException>(()=>b.Store("other",folder,thread,"other",now+60000,Id(),false,j.Id,edit.Revision));
+        now+=61_000;Assert.Null(b.Due());b.Cancel(owner,j.Id,edit.Revision);
+        Assert.Empty(Open().View(owner));
+    }
+    [Fact]
+    public void SuccessClearsTextAndConcurrentTicksHaveOnlyOneWinner()
+    {
+        var b=Open();var j=Add(b);Assert.Null(b.Due());now=j.Due;
+        var result=new System.Collections.Concurrent.ConcurrentBag<MessageSchedule.Job>();
+        Parallel.For(0,18,_=>{if(b.Claim(j,true) is {} claim)result.Add(claim);});
+        var sending=Assert.Single(result);Assert.True(b.Sending(sending));Assert.Null(b.Due());
+        Assert.Throws<InvalidOperationException>(()=>b.Cancel(owner,sending.Id,sending.Revision));
+        b.Finish(sending,"accepted");Assert.Empty(Open().View(owner));
+    }
+    [Fact]
+    public void CrashAfterClaimDoesNotResendAndReviewExpires()
+    {
+        var b=Open();var j=Add(b);now=j.Due;Assert.NotNull(b.Claim(j,true));
+        b=Open();Assert.Null(b.Due());var row=Assert.Single(b.View(owner));Assert.Equal("review",row.State);
+        Assert.Throws<InvalidOperationException>(()=>b.Store(owner,folder,thread,"x",now+8000,Id(),false,row.Id,row.Revision));
+        now+=8L*86400_000;b.Prune();Assert.Empty(Open().View(owner));
+    }
+    [Fact]
+    public void RevocationAndMissedDeadlineBlockDispatch()
+    {
+        var b=Open();var j=Add(b);now=j.Due+MessageSchedule.Grace+1;
+        Assert.Null(b.Claim(j,true));Assert.Equal("expired",Assert.Single(b.View(owner)).State);
+        var remote=Add(b,remote:true);var local=Add(b);
+        b.Revoke(owner,true);Assert.DoesNotContain(b.View(owner),i=>i.Id==remote.Id);
+        now=local.Due;Assert.Null(b.Claim(local,false));Assert.Null(b.Due());
+        b.Revoke(owner);Assert.Empty(Open().View(owner));
+    }
+    [Fact]
+    public void AccessIsCheckedAgainstSavedPathAndAutomaticFolderIdentity()
+    {
+        var b=Open();var j=Add(b);var p=new Prefs{Folders=[folder]};
+        Assert.True(CodexEngine.MatchesProject(p,j));
+        Assert.False(CodexEngine.MatchesProject(p,j with {Path=Path.Combine(folder.Path,"another")}));
+        var auto=j with {Project=DesktopLibrary.FolderId(folder.Path)};
+        Assert.True(CodexEngine.MatchesProject(new Prefs{Library=true},auto));
+        Assert.False(CodexEngine.MatchesProject(new Prefs{Library=false},auto));
+        b.Restrict(_=>false);Assert.Equal("blocked",Assert.Single(b.View(owner)).State);
+    }
+    [Fact]
+    public void ValidateTimeAndTextBeforeScheduling()
+    {
+        Assert.Throws<InvalidOperationException>(()=>MessageSchedule.Validate(now,now+4999,"x"));
+        Assert.Throws<InvalidOperationException>(()=>MessageSchedule.Validate(now,long.MaxValue,"x"));
+        Assert.Throws<InvalidOperationException>(()=>MessageSchedule.Validate(now,now+60000," \t"));
+        Assert.Throws<InvalidOperationException>(()=>MessageSchedule.Validate(now,now+60000,new string('x',12001)));
+        MessageSchedule.Validate(now,now+5000,"x");
+    }
+    public void Dispose()
+    {
+        if(area.FullName.StartsWith(Path.GetFullPath(Path.GetTempPath()),StringComparison.OrdinalIgnoreCase)&&area.Name.StartsWith("umi-delivery-")&&area.LinkTarget==null)
+            area.Delete(true);
+    }
+}

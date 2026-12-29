@@ -13,13 +13,13 @@ async function within(p,selector){
  assert.deepEqual(bad,[])
 }
 
-test('Mobile never opens a PC stream and keeps a Desktop draft until user chooses a safe continuation',async t=>{
+test('A phone without Desktop permission keeps the draft and cannot take over or fork a PC conversation',async t=>{
  const {page:p,faults}=await fixture(browser,393,867);t.after(()=>p.close())
  await button(p,'Mở thanh bên').click();await button(p,'Gần đây').click()
  await p.locator('.lib-entry').filter({hasText:'Kiểm tra bản cập nhật'}).click()
  const box=p.getByRole('textbox',{name:'Tin nhắn cho Codex'})
  await box.fill('Bản nháp cần kiểm tra');await button(p,'Gửi tin nhắn').click()
- await p.getByRole('dialog',{name:'Tiếp tục hội thoại'}).waitFor()
+ await p.locator('.chat-warning').filter({hasText:'Toàn quyền Codex'}).waitFor()
  assert.equal(await p.getByText('Mang bản nháp sang PC').count(),0)
  await button(p,'Đóng').click()
  assert.equal(await box.inputValue(),'Bản nháp cần kiểm tra')
@@ -122,7 +122,7 @@ for(const [width,height] of [[320,640],[360,760],[393,867],[430,932]]){
    assert.equal(await p.locator('.message.bot .message-body').evaluate(el=>getComputedStyle(el).fontSize),'20px')
    await p.getByRole('textbox',{name:'Tin nhắn cho Codex'}).fill('Nội dung chờ xác nhận')
    await button(p,'Gửi tin nhắn').click()
-   await p.getByRole('dialog',{name:'Tiếp tục hội thoại'}).waitFor()
+   await p.locator('.chat-warning').filter({hasText:'Toàn quyền Codex'}).waitFor()
    assert.equal(await p.evaluate(()=>window.qa.tasks.some(t=>t.op==='send')),false)
    await button(p,'Đóng').click();await button(p,'Mở thanh bên').click()
    assert.equal(await p.getByRole('searchbox').inputValue(),'kiem tra')

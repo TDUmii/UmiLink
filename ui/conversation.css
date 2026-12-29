@@ -1,0 +1,133 @@
+/* Vertical gestures belong to the nearest vertical reader. Wide content
+   contains only the horizontal axis. Do not turn a table into a swipe handle. */
+.mobile .phone-chat .table-scroll,.mobile .phone-chat .code-block pre{
+  overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:auto;
+  touch-action:pan-x pan-y pinch-zoom;max-width:100%;-webkit-overflow-scrolling:touch
+}
+.mobile .message-width{flex:none;min-width:0}
+.mobile .phone-chat .message-body,.mobile .phone-chat .message{min-width:0}
+.mobile .phone-chat .table-scroll{border:1px solid var(--line2);border-radius:14px;margin:14px 0}
+.mobile .phone-chat .table-scroll table{border-collapse:separate;border-spacing:0;font-size:14px;line-height:1.52;min-width:100%}
+.mobile .phone-chat .table-scroll :is(td,th){border:0;border-bottom:1px solid var(--line);padding:11px 14px;vertical-align:top;min-width:min(110px,32vw);overflow-wrap:normal;word-break:normal}
+.mobile .phone-chat .table-scroll :is(th,td)+:is(th,td){border-left:1px solid var(--line)}
+.mobile .phone-chat .table-scroll th{font-weight:600;background:var(--surface2);white-space:nowrap;color:var(--text)}
+.mobile .phone-chat .table-scroll tbody tr:last-child td{border-bottom:0}
+.mobile .phone-chat .code-block pre{white-space:pre;word-break:normal;overflow-wrap:normal}
+.mobile .phone-chat .code-block pre code{overflow-wrap:normal}
+.mobile .code-block{overflow:clip}
+.mobile .phone-chat .messages,.mobile .library-list,.mobile .mobile-scroll,.mobile .sheet,.mobile .reply-body{touch-action:pan-y pinch-zoom}
+.mobile .sheet{overscroll-behavior:contain;scroll-padding-top:78px;max-height:93dvh;overflow-x:hidden;overflow-y:auto;min-height:0}
+.mobile .sheet:not(:has(.reply-body)) .sheet-head{
+ position:sticky;top:-19px;z-index:4;margin:-19px -21px 8px;padding:13px 21px 9px;
+ background:var(--surface);border-bottom:1px solid var(--line)
+}
+.mobile .sheet-head h2{letter-spacing:-.4px}
+.mobile .sheet-head .icon-btn,.mobile .sheet .schedule .icon-btn{width:44px;height:44px}
+.mobile .sheet .row,.mobile .sheet .pick-row{min-height:52px}
+.mobile .sheet :is(.option-list,.phone-projects){max-height:none;overflow:visible;overscroll-behavior-y:auto}
+.mobile .sheet .act-code pre{max-height:none;overscroll-behavior-y:auto;overflow:visible}
+.mobile .sheet :is(.photo-reader,textarea,.scroll){overscroll-behavior-y:auto}
+.mobile .sheet .photo-reader,.mobile .sheet:has(.photo-reader){touch-action:pan-x pan-y pinch-zoom}
+.mobile .sheet:has(.reply-body){max-height:94dvh}
+.mobile .sheet .sheet-buttons{flex-wrap:wrap}
+.mobile .sheet .btn{min-height:46px;white-space:normal}
+.mobile .sheet .schedule-fields input,.mobile .sheet .field,.mobile .sheet textarea{font-size:16px}
+.mobile .phone-drawer :is(.drawer-actions,.drawer-title,.drawer-foot,.library-tabs,.search-row){flex-shrink:0}
+.mobile .phone-drawer .thread-list{min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
+.mobile .phone-chat .side-dim{touch-action:pan-y}
+.mobile .phone-chat:not(.drawer-open) :is(.side-dim,.phone-drawer){pointer-events:none}
+.mobile .phone-chat.drawer-open .side-dim{pointer-events:auto}
+.mobile .phone-chat .codex-mobile-bar>.icon-btn{width:44px}
+.mobile .phone-chat .codex-mobile-bar>.drawer-key{margin-right:3px}
+.mobile .phone-chat .codex-mobile-bar .chat-model-title{max-width:calc(100% - 138px)}
+.mobile .chat-model-title b{font-size:18px;letter-spacing:-.45px}
+.mobile .chat-model-title small{font-size:12px}
+.mobile .phone-chat .composer{border-radius:25px;background:var(--paper);padding:9px 9px 8px;transition:border-color .16s}
+.mobile .phone-chat .composer:focus-within{border-color:color-mix(in srgb,var(--primary) 55%,var(--line2));box-shadow:none}
+.mobile .phone-chat .composer textarea{padding:5px 9px;caret-color:var(--primary);overscroll-behavior-y:auto}
+.mobile .phone-chat .composer-tools .icon-btn,.mobile .phone-chat .composer-tools .attach-file{width:42px;height:42px}
+.mobile .phone-chat .composer-tools .attach-file{margin-left:0;border-color:transparent;background:var(--surface3)}
+.mobile .phone-chat .composer-tools .send-btn:not(:disabled){background:var(--primary);color:var(--btn-text)}
+.mobile .phone-chat .composer-tools .send-btn:disabled{opacity:.5;background:var(--surface3);color:var(--muted)}
+.mobile .phone-chat .quota-strip{border-radius:12px;min-height:35px;border:0}
+.mobile .phone-chat .message.mine .message-body{border-radius:21px 21px 6px 21px}
+.mobile .phone-chat .message-foot .icon-btn{height:36px;width:38px}
+.mobile .phone-chat .message-person+ .message-body p{line-height:1.68}
+.mobile .phone-chat .message-body ::selection,.schedule-text::selection{background:var(--tint);color:var(--primary)}
+.mobile .phone-drawer .drawer-actions>button:first-child{border-radius:14px;font-weight:500}
+.mobile .phone-drawer .lib-entry.selected{background:var(--tint);color:var(--primary);border-radius:12px}
+.mobile .phone-drawer .lib-entry.selected time{color:var(--primary)}
+.mobile .phone-drawer .lib-branch{border-left:1px solid var(--line2)}
+.mobile .phone-drawer .library-tabs{gap:4px}
+.mobile .phone-drawer .drawer-foot{gap:5px}
+.mobile .phone-chat .welcome h2{font-size:25px;letter-spacing:-.7px}
+.mobile .phone-chat .welcome-icon{background:none;color:var(--primary);width:48px;height:47px;margin-bottom:12px}
+.mobile .phone-chat .welcome-icon svg{height:39px;width:39px}
+.mobile .phone-chat .quick-prompts{margin-top:22px}
+.mobile .phone-chat .quick-prompts button{min-height:54px}
+.agenda-key{position:relative}
+.agenda-key i{position:absolute;right:-2px;top:-3px;background:var(--primary);color:var(--btn-text);font-size:10px;font-style:normal;line-height:18px;min-width:18px;border-radius:12px;font-weight:600;padding:0 3px}
+.chat-context,.desktop-queue,.schedule-receipt{width:min(100%,840px);margin-inline:auto}
+.chat-context{gap:8px;margin-bottom:2px}
+.chat-context button{font-size:12.5px;min-height:39px;gap:6px}
+.chat-context button:first-child{min-width:0;flex:1}
+.chat-context .schedule-trigger{color:var(--primary);padding-inline:4px 6px;font-weight:500}
+.chat-context .schedule-trigger svg.lucide{height:17px;width:17px}
+.chat-context .schedule-trigger.has-time{color:var(--mint)}
+.follow-desktop{min-width:0;min-height:40px;gap:7px;padding:4px 10px;font-weight:500;color:var(--muted);font-size:13px}
+.follow-desktop span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.follow-desktop>i{width:7px;height:7px;background:var(--mint);border-radius:50%;flex:none}
+.follow-desktop>svg.lucide{width:14px}
+.desktop-note,.desktop-queue,.schedule-receipt,.schedule-target,.schedule-visit,.schedule-row b{display:flex;align-items:center;gap:9px}
+.desktop-note,.desktop-queue,.schedule-receipt{line-height:1.55;color:var(--muted);font-size:13px}
+.desktop-note{align-items:flex-start;border-bottom:1px solid var(--line);padding:0 3px 15px}
+.desktop-note svg,.desktop-queue svg,.schedule-receipt svg,.schedule-target svg,.schedule-visit svg{color:var(--primary);flex:none;width:17px;height:17px}
+.desktop-queue{padding:9px 12px;border-radius:14px;background:var(--side)}
+.desktop-queue span,.desktop-queue small,.schedule-target span,.schedule-visit span{display:block;text-align:left;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.desktop-queue span{flex:1}
+.desktop-queue b{font-size:12px;color:var(--muted);font-weight:500}
+.schedule-receipt{color:var(--mint);padding:4px 6px}
+.schedule-receipt svg{color:inherit}
+.schedule-target{min-height:36px;margin:0 0 10px;font-size:13.5px;color:var(--muted);font-weight:500}
+.schedule-text.field{display:block;padding:13px;border-radius:14px;font-size:15px;line-height:1.6;max-height:32dvh;min-height:90px;resize:vertical}
+.schedule-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:15px 0 17px}
+.schedule-quick button{font-size:13px;gap:3px;border:1px solid var(--line2);border-radius:13px;min-height:44px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.schedule-quick svg.lucide{width:14px;height:14px}
+.schedule-quick button[aria-pressed=true]{border-color:var(--primary);color:var(--primary);background:var(--tint);font-weight:600}
+.schedule-fields{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+.schedule-fields label{font-size:13px;line-height:1.4;color:var(--muted)}
+.schedule-fields input{display:block;background:var(--surface2);color:var(--text);border:1px solid var(--line2);border-radius:12px;width:100%;padding:0 10px;min-height:48px;font-size:15px;margin-top:6px;font-variant-numeric:tabular-nums}
+.schedule-fields input::-webkit-calendar-picker-indicator{margin:0;padding:0;opacity:.78}
+.sheet .schedule .schedule-hint{color:var(--muted);font-size:12.5px;line-height:1.55;margin-block:15px}
+.sheet .schedule .schedule-save{min-height:48px;border-radius:15px;gap:8px;line-height:1.5;white-space:normal}
+.schedule-back{margin-top:7px}
+.schedule-visit{max-width:100%;font-weight:500;min-height:40px;color:var(--primary);font-size:14px}
+.schedule-row{padding:10px 0 14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;margin:0 0 10px}
+.schedule-row>.across{gap:5px}
+.schedule-row b{font-size:14px;line-height:1.4}
+.schedule-row b svg{flex:none;color:var(--primary);height:16px;width:16px}
+.sheet .schedule-row p{margin:2px 0 4px;overflow-wrap:anywhere;color:var(--text);line-height:1.65}
+.schedule-row small,.schedule .schedule-alert{color:var(--gold)}
+.schedule-confirm{display:flex;gap:8px;margin-top:10px}
+.schedule-confirm .btn{flex:1}
+.schedule-empty{text-align:center;padding:24px 0 15px}
+.schedule-empty>svg.lucide{display:block;margin:0 auto 14px;width:32px;height:32px;color:var(--primary)}
+.schedule .error-box{margin-top:10px}
+@media(max-width:370px){
+ .schedule-quick button{font-size:12px}.schedule-quick button svg{display:none}
+ .schedule-fields input{padding-inline:6px;font-size:14px!important}
+ .mobile .phone-chat .composer-tools{gap:2px}
+ .mobile .phone-chat .composer-tools .icon-btn{width:39px;height:41px}
+ .follow-desktop{padding-inline:6px;font-size:12px}
+ .mobile .phone-drawer .library-tabs button{font-size:11.5px}
+}
+@media(max-height:540px){
+ .mobile .phone-chat .codex-mobile-bar{min-height:49px;padding-block:0}
+ .mobile .phone-chat .quota-strip,.mobile .phone-chat .chat-context:has(+.composer:focus-within){display:none}
+ .mobile .phone-chat .composer textarea{max-height:22dvh}
+ .mobile .phone-drawer :is(.drawer-title,.drawer-actions,.drawer-foot){padding-block:3px;min-height:44px}
+ .mobile .sheet{max-height:97dvh}
+ .mobile .phone-chat .welcome{padding:6px 16px 12px;justify-content:flex-start}
+ .mobile .phone-chat .welcome-icon,.mobile .phone-chat .quick-prompts{display:none}
+}
+@media(prefers-reduced-motion:reduce){.app *,.app *::before,.app *::after{transition-duration:0s!important;animation-duration:.001s!important;scroll-behavior:auto!important}}

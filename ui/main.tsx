@@ -16,6 +16,7 @@ import './phone-chat.css'
 import './activity.css'
 import './computer.css'
 import './onboarding.css'
+import './conversation.css'
 import type {Controls} from './link'
 
 function App(){
@@ -75,7 +76,7 @@ function App(){
  })
  useEffect(()=>{send('ready')},[])
  const mode=()=>{theme(!light);localStorage.setItem('theme',light?'dark':'light')}
- const chat=<Chat key={mobile?known.current||'phone':'desktop'} state={state} visible={page==='chats'&&online} project={project} choose={choose} phone={phone} detail={detail} setDetail={setDetail} online={online} manage={()=>go('projects')} connection={()=>{setDetail(true);go('home')}} settings={()=>{setDetail(true);go('settings')}} quota={mobile?<QuotaBar q={quota} enabled={shareQuota}/>:undefined} openReply={openReply}/>
+ const chat=<Chat key={mobile?known.current||'phone':'desktop'} state={state} desktopChat={!mobile||!!controls?.desktopChat} visible={page==='chats'&&online} project={project} choose={choose} phone={phone} detail={detail} setDetail={setDetail} online={online} manage={()=>go('projects')} connection={()=>{setDetail(true);go('home')}} settings={()=>{setDetail(true);go('settings')}} quota={mobile?<QuotaBar q={quota} enabled={shareQuota}/>:undefined} openReply={openReply}/>
  return <div className={'app '+(mobile?'mobile':'desktop')+(light?' light':'')}>
   {mobile&&phone?<Mobile controls={controls} phone={phone} state={state} page={page} go={go} light={light} theme={mode} inChat={detail} back={()=>setDetail(true)} alerts={alerts}>
     <CastConsent phone={phone}/>

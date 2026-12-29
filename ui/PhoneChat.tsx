@@ -1,5 +1,5 @@
 import {useEffect,useRef,type ReactNode} from 'react'
-import {Check,ChevronDown,ChevronRight,FolderClosed,FolderOpen,MessageSquare,MoreHorizontal,Search,Settings2,SquarePen,SquareTerminal,Usb,Wifi,X} from 'lucide-react'
+import {AlarmClock,Check,ChevronDown,ChevronRight,FolderClosed,FolderOpen,MessageSquare,MoreHorizontal,Search,Settings2,SquarePen,SquareTerminal,Usb,Wifi,X} from 'lucide-react'
 import {PowerShortcut} from './Computer'
 import {Globe2} from 'lucide-react'
 import {IconButton,Dot} from './Shared'
@@ -7,10 +7,10 @@ import {ms,transport,type Phone,type Project} from './link'
 
 type DrawerProps={
  open:boolean;visible:boolean;setOpen:(v:boolean)=>void;phone:Phone;children:ReactNode;body:ReactNode
- settings:()=>void;connection:()=>void;replies:()=>void;create:()=>void;pending:number
+ settings:()=>void;connection:()=>void;replies:()=>void;create:()=>void;pending:number;schedules?:()=>void;scheduled:number
 }
 type Gesture={x:number;y:number;time:number;dragging:boolean;start:number;fraction:number}
-export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,connection,replies,create,pending}:DrawerProps){
+export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,connection,replies,create,pending,schedules,scheduled}:DrawerProps){
  const ref=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null),shade=useRef<HTMLButtonElement>(null)
  const action=useRef(setOpen);action.current=setOpen
  useEffect(()=>{
@@ -76,6 +76,7 @@ export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,c
       </div>
       <div className="drawer-actions">
         <button onClick={create}><SquarePen/>Trò chuyện mới</button>
+        {schedules&&<IconButton label="Tin nhắn đã hẹn" className="agenda-key" onClick={()=>choose(schedules)}><AlarmClock/>{scheduled>0&&<i>{scheduled}</i>}</IconButton>}
       </div>
       {pending>0&&<button className="drawer-pending" onClick={()=>choose(replies)}><MessageSquare/>Cần phản hồi<span>{pending}</span><ChevronRight/></button>}
       {children}
@@ -90,13 +91,13 @@ export function PhoneDrawer({open,visible,setOpen,phone,children,body,settings,c
     </aside>
  </div>
 }
-export function MobileBar({title,model,drawerOpen,pickModel,newChat,actions,hasWork,canPick}:{title:string;model:string;drawerOpen:()=>void;pickModel:()=>void;newChat:()=>void;actions:()=>void;hasWork:boolean;canPick:boolean}){
+export function MobileBar({title,model,drawerOpen,pickModel,newChat,actions,hasWork,canPick,shared}:{shared:boolean;title:string;model:string;drawerOpen:()=>void;pickModel:()=>void;newChat:()=>void;actions:()=>void;hasWork:boolean;canPick:boolean}){
  return <div className="talk-bar codex-mobile-bar">
    <IconButton label="Mở thanh bên" className="drawer-key" onClick={drawerOpen}>
     <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><path d="M3.5 7.8h16M3.5 16.1h10.3"/></svg>
     {hasWork&&<Dot/>}
    </IconButton>
-   <button className="chat-model-title" aria-label="Chọn mô hình Codex" onClick={pickModel} disabled={!canPick}>
+   <button className="chat-model-title" aria-label={shared?'Thông tin phiên Codex PC':'Chọn mô hình Codex'} onClick={pickModel} disabled={!canPick}>
     <b>Codex<ChevronDown/></b>{(title||model)&&<small>{title||model}</small>}
    </button>
    <div className="grow"/>
@@ -107,7 +108,7 @@ export function MobileBar({title,model,drawerOpen,pickModel,newChat,actions,hasW
 export function FolderChip({project,choose}:{project?:Project;choose:()=>void}){
  return <button className="chat-folder" onClick={choose} aria-label="Chọn dự án làm việc"><FolderClosed/><span>{project?.name||'Chọn dự án'}</span><ChevronDown/></button>
 }
-export function ProjectChooser({projects,active,select}:{projects:Project[];active:string;select:(id:string)=>void}){
+export function ProjectChooser({projects,active,select,desktopChat}:{projects:Project[];active:string;select:(id:string)=>void;desktopChat:boolean}){
  const field=useRef<HTMLInputElement>(null),list=useRef<HTMLDivElement>(null),empty=useRef<HTMLParagraphElement>(null)
  function filter(query:string){
   const norm=(s:string)=>s.toLocaleLowerCase('vi-VN').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
@@ -119,7 +120,7 @@ export function ProjectChooser({projects,active,select}:{projects:Project[];acti
     <div className="search-row project-search"><Search/><input ref={field} type="search" placeholder="Tìm dự án…" aria-label="Tìm dự án" onChange={e=>filter(e.target.value)}/></div>
     <div ref={list} className="phone-projects scroll">
      {projects.slice().sort((a,b)=>Number(b.id===active)-Number(a.id===active)).map(p=>
-       <button key={p.id} className={active===p.id?'is-current':''} onClick={()=>select(p.id)}><FolderOpen/><span><b>{p.name}</b><small>{p.write?'Được sửa tệp':'Chỉ đọc tệp'}</small></span>{active===p.id?<Check/>:<ChevronRight/>}</button>)}
+       <button key={p.id} className={active===p.id?'is-current':''} onClick={()=>select(p.id)}><FolderOpen/><span><b>{p.name}</b><small>{desktopChat?'Theo quyền Codex PC':p.write?'Được sửa tệp':'Chỉ đọc tệp'}</small></span>{active===p.id?<Check/>:<ChevronRight/>}</button>)}
      <p ref={empty} className="empty-text" hidden={!!projects.length}>{projects.length?'Không tìm thấy dự án.':'Hãy chia sẻ thư mục trong Umi Link trên PC.'}</p>
     </div>
  </>

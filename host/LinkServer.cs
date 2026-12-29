@@ -48,7 +48,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var d=prefs.Paired.FirstOrDefault(a=>a.Kid==wire.Kid);
         if(d==null||!Allowed(wire))return;
         var granted=d.Internet&&prefs.Internet;
-        wire.Send(new {kind="controls",power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0,remote=granted});
+        wire.Send(new {kind="controls",desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0,remote=granted});
         // Never provision or rotate a discovery key through a public route.
         if(wire.Via!="remote"&&wire.SupportsBoundInternet)wire.Send(new {kind="routeConfig",enabled=granted,
             internetKey=granted?d.InternetKey:"",receipt=granted&&!d.Provisioned,
@@ -94,10 +94,10 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
     }
     public void DevicePolicy(string kid,string option,bool value)
     {
-        if(option is not ("internet" or "power"))throw new InvalidOperationException("Quyền không hợp lệ.");
+        if(option is not ("internet" or "power" or "desktopChat"))throw new InvalidOperationException("Quyền không hợp lệ.");
         lock(guard){
             if(!storage.Current.Paired.Any(t=>t.Kid==kid))throw new InvalidOperationException("Điện thoại chưa ghép.");
-            storage.Change(p=>p with {Paired=p.Paired.Select(d=>d.Kid!=kid?d:option=="power"?d with { Power=value,PowerKey=value?d.PowerKey:"" }:
+            storage.Change(p=>p with {Paired=p.Paired.Select(d=>d.Kid!=kid?d:option=="desktopChat"?d with{DesktopChat=value}:option=="power"?d with { Power=value,PowerKey=value?d.PowerKey:"" }:
                 d with{Internet=value,Provisioned=value&&d.Internet&&d.Provisioned,
                     InternetKey=value?(InternetProof.ValidKey(d.InternetKey)?d.InternetKey:InternetProof.NewKey()):"",
                     Rendezvous=value?(RouteDirectory.Valid(d.Rendezvous)?d.Rendezvous:RouteDirectory.Create()):""}).ToArray()});
@@ -106,6 +106,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                 if(option=="internet"&&current.Via=="remote")current.Dispose();
             }
         }
+        if(!value&&option is "internet" or "desktopChat")engine.RevokeScheduled(kid,option=="internet");
         SettingsChanged();
     }
     private readonly object guard=new();
@@ -179,6 +180,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         lock(guard)
         {
             storage.Change(s=>s with { Paired=s.Paired.Where(d=>d.Kid!=kid).ToArray() });
+            engine.RevokeScheduled(kid);
             if(peers.TryRemove(kid,out var wire)) wire.Dispose();
             if(request?.Kid==kid)request.Deny();
             window=0;
@@ -491,7 +493,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                     SendOptions(wire);
                     if(storage.Current.ShareQuota&&Quota?.Invoke() is object snapshot)wire.Send(snapshot);
                 }
-                return engine.Handle(p,wire.Send,()=>Allowed(wire));
+                return engine.Handle(p,wire.Send,()=>Allowed(wire),wire.Kid,wire.Via=="remote");
             });
         }
         catch(Exception ex) when(ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException or AuthenticationException or JsonException) {}

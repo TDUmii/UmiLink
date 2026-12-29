@@ -1,6 +1,6 @@
 # Umi Link for Codex
 
-**Dùng Codex trên Android qua USB, Wi-Fi hoặc Internet.** Điện thoại mở thẳng vào chat, có thanh bên theo dự án, thao tác với lệnh và câu hỏi của Codex. Trên Windows, mục **Điện thoại** cho phép xem và điều khiển Android.
+**Dùng chung cuộc trò chuyện Codex trên Windows và Android qua USB, Wi-Fi hoặc Internet.** Mở dự án trên điện thoại, gửi tiếp vào đúng chat trên PC, xem lệnh và trả lời câu hỏi của Codex. Trên Windows, mục **Điện thoại** cho phép xem và điều khiển Android.
 
 | Chat mới | Thanh bên | Đọc hội thoại |
 | --- | --- | --- |
@@ -22,7 +22,8 @@
 2. Trên Android, mở **UmiLink.apk** đã tải và xác nhận cài đặt. Nếu đã cho phép gỡ lỗi USB, bạn cũng có thể cài qua **Tổng quan → Cáp USB → ⋯** trên PC.
 3. Chọn **Ghép thiết bị** trên PC và **Kết nối → Mã ghép và QR** trên điện thoại. Quét QR bằng camera PC, chọn ảnh QR hoặc nhập 6 số. Với kết nối trực tiếp, có thể chọn PC từ danh sách hoặc nhập IP điện thoại. PC dùng Ethernet được nếu hai máy cùng mạng nội bộ. Chỉ xác nhận khi mã kiểm tra 8 ký tự khớp trên cả hai màn hình.
 4. Trong **Dự án** trên PC, bật **Đồng bộ thanh bên Codex** nếu muốn xem toàn bộ lịch sử cục bộ. Có thể chỉ chia sẻ từng thư mục. Quyền sửa tệp do PC đặt riêng.
-5. Trên Android, cho phép thông báo nếu muốn nhận câu hỏi khi dùng ứng dụng khác. Trong **Tổng quan** trên PC, công tắc **Câu hỏi từ Codex Desktop** cho phép nhận thêm biểu mẫu đang mở trong Codex Desktop.
+5. Muốn gửi vào cùng chat trên cả hai máy, cập nhật Umi Link trên Windows và Android. Vào **Thiết bị** trên Windows, bật **Toàn quyền Codex** dưới đúng điện thoại tin cậy. Khi đó, điện thoại có thể yêu cầu Codex thực hiện mọi thao tác mà phiên Desktop được phép làm, kể cả ngoài thư mục dự án. Xem [quyền của từng máy](SECURITY.md#dữ-liệu-và-quyền).
+6. Trên Android, cho phép thông báo nếu muốn nhận câu hỏi khi dùng ứng dụng khác. Trong **Tổng quan** trên PC, công tắc **Câu hỏi từ Codex Desktop** cho phép nhận thêm biểu mẫu đang mở trong Codex Desktop.
 
 ![Tổng quan Umi Link trên Windows](docs/preview/windows.png)
 
@@ -67,8 +68,10 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 | Việc cần làm | Vị trí |
 | --- | --- |
 | Tìm hội thoại, đổi dự án, xem kho lưu trữ | Vuốt từ trái sang phải hoặc bấm nút hai gạch ở góc trên |
-| Đổi mô hình, mức suy luận | Tên **Codex** ở đầu màn hình và nút hình bộ não cạnh ô nhập. **Liên tục** có biểu tượng ∞ |
-| Bật hoặc tắt Fast | Bấm tia sét cạnh mức suy luận. Chọn **Fast** hoặc **Tiêu chuẩn** |
+| Gửi vào đúng chat trên PC | Mở **Dự án** hoặc **Gần đây**, chọn cuộc trò chuyện có nhãn **Codex PC** rồi gửi |
+| Đặt giờ, đổi nội dung hoặc hủy | Chạm **Hẹn gửi** trên ô nhập. Biểu tượng đồng hồ ở thanh bên mở tất cả lịch của điện thoại |
+| Đổi mô hình, mức suy luận cho chat mới | Tên **Codex** ở đầu màn hình và nút hình bộ não cạnh ô nhập. **Liên tục** có biểu tượng ∞ |
+| Bật hoặc tắt Fast cho chat mới | Bấm tia sét cạnh mức suy luận. Chọn **Fast** hoặc **Tiêu chuẩn** |
 | Đọc lệnh, thời gian và kết quả | Bấm dòng terminal trong chat. Mở nhóm hoạt động nếu có nhiều lệnh |
 | Chọn ảnh, nhập bằng giọng nói | Nút **+** hoặc mic nếu Android có trình nhận giọng nói |
 | Chỉnh cỡ chữ, tìm tin đã tải, ẩn hoặc hiện lệnh | Nút **⋯** trong chat |
@@ -83,18 +86,19 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 | --- | --- | --- |
 | ![Câu hỏi trong chat](docs/preview/android-request.png) | ![Trả lời Codex](docs/preview/android-reply.png) | ![Mức suy luận](docs/preview/android-modes.png) |
 
-| Hoạt động trong chat | Chi tiết lệnh |
-| --- | --- |
-| ![Hoạt động](docs/preview/android-activity.png) | ![Kết quả lệnh](docs/preview/android-terminal.png) |
+| Hẹn gửi | Hoạt động trong chat | Chi tiết lệnh |
+| --- | --- | --- |
+| ![Hẹn gửi vào cuộc trò chuyện](docs/preview/android-schedule.png) | ![Hoạt động](docs/preview/android-activity.png) | ![Kết quả lệnh](docs/preview/android-terminal.png) |
 
 [Hướng dẫn đầy đủ và cách xử lý lỗi](docs/HUONG-DAN.md) · [Kết quả kiểm thử](docs/KIEM-THU.md) · [Thay đổi](CHANGELOG.md) · [Thành phần sử dụng](THIRD-PARTY.md)
 
 ## Giới hạn cần biết
 
-- Với lượt do Umi Link gửi, câu hỏi và yêu cầu xác nhận được nhận trực tiếp từ Codex. Với Codex Desktop, biểu mẫu phải đang hiển thị trong cửa sổ chính thức trên PC. Để tiếp tục một chat cũ, tạo nhánh hoặc xác nhận phiên đang xử lý trên PC đã dừng.
+- [Chế độ dùng chung](docs/HUONG-DAN.md#tiếp-tục-chat-đang-có-trên-pc) cần Codex Desktop hỗ trợ hàng đợi. Nếu đang làm việc, Codex nhận tin ở lượt tiếp theo. Mô hình, Fast, mức suy luận và phê duyệt của chat đã mở theo phiên Desktop. Biểu mẫu câu hỏi từ Desktop phải đang hiển thị trong cửa sổ chính thức.
+- [Hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi) cần PC thức và Umi Link đang chạy. Quá giờ hơn 15 phút, tin được giữ lại để bạn chọn giờ mới. Khi chưa rõ Codex đã nhận chưa, ứng dụng không tự gửi lần hai.
 - Android chỉ báo khi có câu hỏi hoặc yêu cầu xác nhận. Dòng trạng thái kết nối nền im lặng có nút **Ngắt kết nối**. Không có thông báo hoàn tất. Nội dung câu hỏi chỉ hiện bên trong ứng dụng.
 - Điện thoại và PC xác thực chứng chỉ của nhau qua TLS. Khi bật Internet, lớp TLS bên trong đi qua kết nối WebSocket bảo mật và Cloudflare Tunnel. Nếu bật tự tìm, ntfy.sh nhận một bản tin mã hóa chứa địa chỉ cùng mốc thời gian. Các dịch vụ trung gian vẫn có thể thấy thông tin kết nối như địa chỉ IP và thời điểm kết nối. Việc gửi yêu cầu, ảnh và sử dụng công cụ của Codex vẫn theo tài khoản, nhà cung cấp và thiết lập trên PC. Trình nhận giọng nói do Android cung cấp có thể dùng mạng.
-- Chỉ ghép máy mình tin cậy. Các thao tác trong chat tuân theo quyền của thư mục trên PC. Umi Link không phát hình cửa sổ PC cho điện thoại. Khi chiếu Android lên Windows, hãy kiểm tra quyền xem và điều khiển trước khi bắt đầu.
+- Chỉ ghép máy mình tin cậy. Ở chế độ cơ bản, lượt do Umi Link xử lý tuân theo quyền thư mục. Khi cấp Toàn quyền Codex, hãy kiểm tra riêng quyền của phiên Desktop. Umi Link không phát hình cửa sổ PC cho điện thoại. Khi chiếu Android lên Windows, hãy kiểm tra quyền xem và điều khiển trước khi bắt đầu.
 - Umi Link là ứng dụng độc lập. Không sửa bộ cài Codex, tài khoản Cockpit, thiết lập tự khởi động Windows hay quy tắc tường lửa.
 
 ## Dành cho người phát triển

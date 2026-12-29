@@ -63,10 +63,17 @@ export function PowerPanel({phone,controls,close,busy}:{phone:Phone;controls?:Co
  </Sheet>
 }
 export function DeviceRights({device:d}:{device:Trusted}){
+ const [confirmChat,askChat]=useState(false)
  const permit=(key:string,value:boolean)=>send('devicePolicy',{kid:d.kid,key,value})
  return <div className="device-rights">
   <div><Globe2/>Internet<Switch label={'Internet · '+d.name} value={!!d.internet} set={v=>permit('internet',v)}/></div>
   <div><Power/>Nguồn PC<Switch label={'Nguồn PC · '+d.name} value={!!d.power} set={v=>permit('power',v)}/></div>
+  <div><ShieldCheck/>Toàn quyền Codex<Switch label={'Toàn quyền Codex · '+d.name} value={!!d.desktopChat} set={v=>v?askChat(true):permit('desktopChat',false)}/></div>
+  {confirmChat&&<Sheet title="Cho phép dùng Codex trên PC?" icon={<ShieldCheck/>} close={()=>askChat(false)}>
+   <p><b>{d.name}</b> có thể gửi ngay hoặc hẹn gửi vào chính các cuộc trò chuyện đã chia sẻ, kể cả khi dùng Internet nếu được cấp quyền.</p>
+   <p>Codex Desktop dùng quyền của phiên trên PC. Thiết bị này có thể yêu cầu chạy lệnh và sửa tệp ngoài thư mục dự án khi PC đang ở chế độ toàn quyền.</p>
+   <div className="sheet-buttons"><Button onClick={()=>askChat(false)}>Hủy</Button><Button className="primary" onClick={()=>{permit('desktopChat',true);askChat(false)}}>Cho phép thiết bị này</Button></div>
+  </Sheet>}
   {d.internet&&d.provisioned===false&&<span className="power-ready"><Wifi/>Đăng ký qua USB hoặc Wi-Fi</span>}
   {d.power&&<span className={'power-ready '+(d.registered?'ok':'')}>{d.registered?<><Fingerprint/>Đã đăng ký</>:<><Wifi/>Cần USB hoặc Wi-Fi</>}</span>}
  </div>

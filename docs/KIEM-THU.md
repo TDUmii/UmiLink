@@ -1,4 +1,14 @@
-# Kiểm thử Umi Link 1.4.2
+# Kiểm thử Umi Link 1.5.0
+
+## Cùng hội thoại và hẹn gửi
+
+- Gửi qua hàng đợi ở hai tiến trình Codex cục bộ đang mở cùng một kho hội thoại thử. Tách trường hợp chờ và đang chạy. Kiểm tra mã tin, số lần nhận, thứ tự và quyền giữ phiên của tiến trình ban đầu.
+- Trên Codex Desktop thật, mở một cuộc trò chuyện thử riêng. Đã nhận được phản hồi cho tin đầu và tin hẹn gửi từ bộ chạy thử khi điện thoại giả lập đã rời luồng xử lý. Hai tin có cùng mã hội thoại, mỗi mã gửi chỉ xuất hiện một lần. Kiểm tra riêng tạo chat mới trên PC, nhận một lượt trả lời và xác nhận không có hội thoại cha.
+- Kiểm tra lịch đặt từ một thiết bị, xem và sửa ở giao diện máy chủ, đọc lại trên thiết bị rồi hủy từ PC. Kiểm thử đơn vị bao gồm mã hóa trên Windows, giới hạn số lượng, thu hồi quyền, ngăn sửa nhầm thiết bị, thay đổi dự án, cập nhật cùng lúc, lỡ giờ và khởi động lại khi chưa có biên nhận.
+- Kiểm thử giao diện bằng sự kiện chạm trên trình duyệt. Kéo dọc trên bảng và khối mã phải làm thay đổi vị trí cuộn của cuộc chat. Kéo ngang phải cuộn nội dung rộng và giữ thanh bên đóng. Kiểm tra bảng tùy chọn dài, đặt giờ, sửa, hủy và giữ bản nháp ở các chiều rộng 320, 393 và 430 px.
+- Phiên Desktop đã mở giữ thiết lập phê duyệt và mô hình của nó. Kết quả thử không bảo đảm thời gian phản hồi của nhà cung cấp, không xác nhận mọi cấu hình Codex hoặc mọi phiên bản WebView của Android.
+
+## Kiểm tra nền của bản 1.4.2
 
 ## Dung lượng trên Android và Windows
 

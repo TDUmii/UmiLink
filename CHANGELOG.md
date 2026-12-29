@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.5.0 · 29/12/2026
+
+- Tiếp tục đúng cuộc trò chuyện trong Codex Desktop từ Android. Khi Codex bận, tin nằm trong hàng đợi của cuộc trò chuyện đó. Đã bỏ bước chọn nhánh và bước xác nhận dừng phiên PC.
+- Trên Windows, vào **Thiết bị → Toàn quyền Codex** để cấp riêng cho từng điện thoại tin cậy. Khi đã bật, thiết bị dùng quyền của Codex Desktop. Cài đặt ban đầu của điện thoại mới vẫn là chế độ cơ bản.
+- **Hẹn gửi** cho phép chọn thời điểm, sửa và hủy tin văn bản. Windows lưu lịch đã mã hóa và có thể gửi khi điện thoại ngoại tuyến. PC quản lý tất cả lịch, mỗi điện thoại chỉ thấy lịch do chính nó tạo.
+- Vuốt dọc ngay trên bảng và khối mã để cuộn hội thoại. Kéo ngang để đọc các cột hoặc dòng dài. Tinh gọn ô nhập, thanh bên và các bảng tùy chọn cho màn hình nhỏ.
+
 ## 1.4.2 · 29/12/2026
 
 - **Cài đặt → Bộ nhớ tạm** hiển thị lượng tệp tạm và tổng dung lượng Umi Link khi Android cung cấp số đo. Kiểm tra khi mở app và mỗi 6 giờ trong phiên. Tự dọn nếu tệp tạm vượt 24 MB.
