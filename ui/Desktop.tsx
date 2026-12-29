@@ -27,6 +27,12 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
  const [overlay,modal]=useState('')
  const update=useUpdates()
  const openUpdates=()=>modal('updates')
+ const pendingTurn=state.pending.find(p=>p.source!=='desktop'&&state.active.some(a=>a.thread===p.thread&&a.project===p.project))
+ const inProgress=state.active[0]
+ const updateWait=pc.power?{text:'Có lệnh nguồn đang đếm ngược. Chờ lệnh kết thúc hoặc hủy trước khi cài.',label:'Xem lệnh nguồn',show:()=>go('home')}:
+   pendingTurn?{text:'Codex đang chờ bạn trả lời. Hãy xử lý yêu cầu trước khi mở lại Umi Link.',label:'Xem yêu cầu',show:()=>openReply(pendingTurn.ticket)}:
+   inProgress?{text:'Umi Link đang chạy tác vụ. Chờ đến khi xong để cài bản mới.',label:'Xem hội thoại',show:()=>{choose(inProgress.project);go('chats')}}:
+   pc.cast.state!=='idle'||!['idle','error'].includes(pc.mirror.state)?{text:'Kết thúc phiên chiếu điện thoại trước khi cài bản mới.',label:'Xem phiên chiếu',show:()=>go('mirror')}:undefined
  const [at,setAt]=useState(Date.now())
  const [name,setName]=useState(pc.name)
  const [ip,setIp]=useState('')
@@ -190,7 +196,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
     <Code value={waiting.code}/>
     <div className="sheet-buttons"><Button onClick={()=>send('confirm',{ticket:waiting.ticket,accept:false})}>Từ chối</Button><Button className="primary" disabled={waiting.confirmed} onClick={()=>send('confirm',{ticket:waiting.ticket,accept:true})}>{waiting.confirmed?<LoaderCircle className="spin"/>:<Check/>}{waiting.confirmed?'Chờ điện thoại':'Khớp mã, cho phép'}</Button></div>
   </Sheet>:overlay==='androidDownload'?<AndroidDownload close={close} pair={pc.paused?undefined:pair}/>:
-   overlay==='updates'?<UpdateSheet update={update} close={close}/>:(overlay==='internet'||overlay==='enableInternet')&&pc.remote?<InternetSheet pc={pc} enableOnOpen={overlay==='enableInternet'} close={close} devices={()=>{close();go('devices')}}/>:overlay==='pair'?<PairComputer pc={pc} close={close} usb={showUSB} ip={()=>modal('wifi')}/>:overlay==='usb'?<Sheet title="Kết nối USB" close={close} icon={<Usb/>}>
+   overlay==='updates'?<UpdateSheet update={update} close={close} waitingFor={updateWait}/>:(overlay==='internet'||overlay==='enableInternet')&&pc.remote?<InternetSheet pc={pc} enableOnOpen={overlay==='enableInternet'} close={close} devices={()=>{close();go('devices')}}/>:overlay==='pair'?<PairComputer pc={pc} close={close} usb={showUSB} ip={()=>modal('wifi')}/>:overlay==='usb'?<Sheet title="Kết nối USB" close={close} icon={<Usb/>}>
     <Row icon={<Cable/>} title="Dùng cáp trực tiếp" sub={usbStatus} end={<Switch label="Dùng USB" value={pc.usb} set={v=>setting('usb',v)}/>}/>
     <ol><li>Cắm cáp dữ liệu và mở khóa điện thoại.</li><li>Bật gỡ lỗi USB trong Tùy chọn nhà phát triển. Chọn Cho phép khi Android hỏi.</li><li>Mở Umi Link trên điện thoại rồi chọn PC này.</li></ol>
     {network.usbError&&<ErrorBox text={network.usbError}/>}

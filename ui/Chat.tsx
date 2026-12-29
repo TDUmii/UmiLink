@@ -1,6 +1,7 @@
 import {memo,useEffect,useLayoutEffect,useRef,useState,useCallback,type ReactNode} from 'react'
 import Markdown from 'react-markdown'
 import {Library} from './Library'
+import {assemblePage,type LastPage} from './LiveReader'
 import {ScheduleSheet,useSchedules,momentLabel} from './Schedule'
 import {ReplyStrip} from './Replies'
 import {TurnControls,TurnSheet,useTurnOptions} from './TurnOptions'
@@ -58,6 +59,9 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const [photoView,showPhoto]=useState(''),[photoError,previewError]=useState(''),[zoomPhoto,magnify]=useState(false)
  const photoRequest=useRef('')
  const headMark=useRef(''),reading=useRef(0)
+ const watch=useRef(''),lastPage=useRef<LastPage|undefined>(undefined)
+ const [live,connectedFeed]=useState(false),[news,flagNews]=useState(false)
+ const [missed,requestRefresh]=useState(0)
  const nextThread=useRef<{thread:Thread;target:string}|null>(null),morePages=useRef(false)
  const [font,fontSize]=useState(()=>Number(localStorage.getItem('reader-font')||'16'))
  const [finding,startFind]=useState(false),[needle,findText]=useState(''),[position,moveTo]=useState(0)
@@ -115,12 +119,21 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   listRID.current=uid();busy(true)
   send('list',{project,search:q,cursor:more?cursor:'',rid:listRID.current})
  }
+ function releaseFeed(reset=false){
+   if(watch.current&&online)send('unwatch',{watch:watch.current})
+   watch.current='';connectedFeed(false)
+   if(reset){requestRefresh(0);lastPage.current=undefined;flagNews(false);headMark.current=''}
+ }
  function load(thread:string,more=false,quiet=false){
   if(!can||!thread)return
   if(quiet&&Date.now()-reading.current<15000)return
   reading.current=Date.now();readRID.current=uid();if(!quiet)hydrate(true)
   if(!more&&!quiet)morePages.current=false
-  send('read',{thread,project,desktopQueue:desktopChat&&!more,rid:readRID.current,known:quiet?headMark.current:'',cursor:more?older:''})
+  const known=quiet?headMark.current:''
+  const previous=lastPage.current
+  const baseline=known&&previous?.thread===thread&&previous.project===project?previous.rid:''
+  send('read',{thread,project,desktopQueue:desktopChat&&!more,rid:readRID.current,known,cursor:more?older:'',
+   watch:!more&&document.visibilityState==='visible',baseline})
  }
  function rememberImage(){
   const key=project+':'+id
@@ -150,7 +163,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   if(!switched)rememberImage()
   imageRID.current='';processImage(false);attach(attachments.current.get(project+':'+t.id)||'')
   edit(loadDraft(draftKey(project,t.id)))
-  activeId.current=t.id;setCurrent(t);setParts([]);setOlder('');cut(false);hydrate(false);warn('');interrupt(false);streaming('');setLost('')
+  releaseFeed(true);activeId.current=t.id;setCurrent(t);setParts([]);setOlder('');cut(false);hydrate(false);warn('');interrupt(false);streaming('');setLost('')
   setDetail(open);tail.current=true;stick(true);readRID.current='';headMark.current='';reading.current=0
   mode.open(t)
   if(t.id)load(t.id)
@@ -196,7 +209,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  useEffect(()=>{
   if(!online||state.status!=='ready'||folder||state.library&&state.libraryReady===false)return
   // An empty, fully loaded catalog means access was withdrawn, not a transient reconnect.
-  activeId.current='';fetchProject.current='';nextThread.current=null;readRID.current='';photoRequest.current=''
+  releaseFeed(true);activeId.current='';fetchProject.current='';nextThread.current=null;readRID.current='';photoRequest.current=''
   imageRID.current='';voiceId.current='';lostImage.current=''
   attachments.current.clear();queued.current=null;setWaiting(false);setLost('');attach('');edit('');showPhoto('')
   setCurrent(newThread);setList([]);setParts([]);setOlder('');warn('');hydrate(false);modal('');inspectItem(undefined)
@@ -211,7 +224,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   }
   if(fetchProject.current!==project){
    imageRID.current='';processImage(false);attach(attachments.current.get(project+':')||'')
-   fetchProject.current=project;search('');setList([]);setCursor('');setCurrent(newThread);activeId.current=''
+   releaseFeed(true);fetchProject.current=project;search('');setList([]);setCursor('');setCurrent(newThread);activeId.current=''
    setParts([]);setOlder('');warn('');edit(loadDraft(draftKey(project)));hydrate(false);cut(false);streaming('');interrupt(false);setLost('');reportProgress('');mode.open(newThread);inspectItem(undefined);modal('')
   }else if(id&&!morePages.current)load(id,false,true)
   booted.current=true
@@ -221,13 +234,35 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    const timer=window.setTimeout(()=>updateList(),q?240:0)
    return()=>window.clearTimeout(timer)
  },[can,visible,project,q,state.library,state.revision])
+ const watching=can&&visible&&!!id&&(desktopChat||!current.own)&&!current.archived&&(!mobile||detail)
  useEffect(()=>{
-   if(!can||!visible||!id||(!desktopChat&&current.own)||current.archived||hydrating||(mobile&&!detail))return
-   const refresh=()=>{if(document.visibilityState==='visible'&&tail.current&&!waiting)load(id,false,true)}
-   const timer=window.setInterval(refresh,queue.length?780:1450)
-   document.addEventListener('visibilitychange',refresh)
-   return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
- },[can,visible,id,detail,desktopChat,current.own,current.archived,hydrating,waiting,queue.length])
+   if(!watching){releaseFeed();return}
+   const visibility=()=>{
+     if(document.visibilityState!=='visible'){releaseFeed();return}
+     requestRefresh(n=>n+1)
+   }
+   document.addEventListener('visibilitychange',visibility)
+   return()=>document.removeEventListener('visibilitychange',visibility)
+ },[watching,id,live])
+ useEffect(()=>{
+   if(!watching||hydrating||waiting||news)return
+   const refresh=()=>{
+     if(document.visibilityState==='visible'&&(tail.current||live))load(id,false,true)
+   }
+   // Old hosts continue to work. On a live host the timer is just a lease
+   // renewal and recovery path for a missed packet or a sleeping PC.
+   const timer=window.setInterval(refresh,queue.length?850:live?12000:1450)
+   return()=>window.clearInterval(timer)
+ },[watching,id,hydrating,waiting,queue.length,live,news])
+ useEffect(()=>{
+   if(!watching||!missed||hydrating||waiting||document.visibilityState!=='visible')return
+   requestRefresh(0)
+   if(!tail.current){flagNews(true);return}
+   load(id,false,true)
+ },[missed,watching,id,waiting,hydrating])
+ useEffect(()=>{
+   if(news&&atBottom&&watching&&!hydrating&&!waiting){flagNews(false);load(id,false,true)}
+ },[news,atBottom,watching,hydrating,waiting,id])
  useEffect(()=>{
    if(!online&&queued.current){
     lostImage.current=queued.current.image||'';setLost(queued.current.text);queued.current=null;setWaiting(false);warn('Đường truyền bị ngắt. Kiểm tra lịch sử trước khi gửi lại.')
@@ -258,10 +293,20 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   return()=>document.removeEventListener('keydown',key)
  })
  usePackets(p=>{
+  if(p.kind==='historyChanged'){
+    if(p.watch&&p.watch===watch.current&&watching)requestRefresh(n=>n+1)
+    return
+  }
   if(p.rid&&p.rid===readRID.current){
     reading.current=0
+    if(p.thread===activeId.current&&p.project===project&&!p.append&&(p.kind==='history'||p.kind==='unchanged')){
+      const foreground=p.live&&document.visibilityState==='visible'&&visible
+      watch.current=foreground?p.rid:''
+      connectedFeed(!!foreground)
+      if(p.live&&!foreground)send('unwatch',{watch:p.rid})
+    }
     if(p.thread===activeId.current&&p.project===project&&p.queue&&desktopChat){
-      setQueue(p.queue)
+      setQueue(old=>!old.length&&!p.queue.length?old:p.queue)
       if(!p.queue.length&&acceptedAt.current&&Date.now()-acceptedAt.current<2400)headMark.current=''
     }
     if(p.kind==='unchanged')return
@@ -292,7 +337,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   if(p.kind==='opening'&&p.rid===queued.current?.rid){
     activeId.current=p.thread
     setCurrent(old=>({...old,id:p.thread,own:!p.desktop,title:p.fresh?p.title:old.title,updated:Date.now()}))
-    if(p.fresh){setParts([]);setOlder('');headMark.current='';morePages.current=false;reading.current=0}
+    if(p.fresh){releaseFeed(true);setParts([]);setOlder('');headMark.current='';morePages.current=false;reading.current=0}
   }
   if(p.kind==='accepted'&&p.rid===queued.current?.rid){
     const draft=queued.current
@@ -309,9 +354,21 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   if(p.kind==='changed'||p.kind==='done'){if(visible)loadSoon()}
   if(!p.thread||p.thread!==activeId.current)return
   if(p.kind==='history'&&p.rid===readRID.current){
-    if(!p.append){headMark.current=p.mark||'';mode.applied(p)}
+    if(!p.append&&p.live&&!tail.current&&!hydrating&&headMark.current&&p.mark!==headMark.current){
+      flagNews(true);return
+    }
+    const rows=assemblePage(p,lastPage.current)
+    if(!rows){
+     if(p.reuse&&lastPage.current){releaseFeed(true);load(p.thread,false,true)}
+     else{hydrate(false);warn('Chưa đồng bộ được tin mới. Hãy tải lại hội thoại.')}
+     return
+    }
+    if(!p.append){
+     headMark.current=p.mark||'';mode.applied(p);flagNews(false)
+     lastPage.current=p.live?{thread:p.thread,project:p.project,rid:p.rid,rows}:undefined
+    }
     if(p.append){morePages.current=true;prevHeight.current=scroller.current?.scrollHeight||0}
-    setParts(old=>p.append?merge(p.rows,old):running?merge(p.rows,old):morePages.current?merge(old,p.rows):p.rows)
+    setParts(old=>p.append?merge(rows,old):running?merge(rows,old):morePages.current?merge(old,rows):rows)
     setCurrent(old=>({...old,own:p.own}));if(p.append||!morePages.current)setOlder(p.cursor);cut(p.cut);hydrate(false)
   }
   if(p.kind==='progress'){reportProgress(p.message||'');return}
@@ -399,7 +456,8 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    {!!queue.length&&shared&&<div className="desktop-queue" role="status"><ClockQueue count={queue.length} text={queue[0].text}/></div>}
    {!!receipt&&<div className="schedule-receipt" role="status"><Check/>{receipt}</div>}
    {hasApprovals&&<ReplyStrip state={state} current={id} open={openReply}/>}
-   {!atBottom&&<IconButton className="jump" label="Cuộn xuống" onClick={bottom}><ArrowDown/></IconButton>}
+   {!atBottom&&(news?<button type="button" className="jump jump-news" onClick={bottom}><ArrowDown/>Xem cập nhật</button>:
+     <IconButton className="jump" label="Cuộn xuống" onClick={bottom}><ArrowDown/></IconButton>)}
    {(error||!online||state.status==='error')&&<div className="chat-warning"><ErrorBox text={!online?'Đang kết nối lại với PC…':error||state.error} action={lost?()=>{edit(lost);attach(lostImage.current);setLost('');warn('')}:error?()=>warn(''):undefined} label={lost?'Khôi phục tin':'Đóng'}/></div>}
    {id&&!current.archived&&(mobile||desktopChat)&&<div className="chat-context">
       <button onClick={()=>modal('reader')}>{desktopChat?<Monitor/>:<FolderClosed/>}<span>{folder?.name||'Dự án'}</span>{!desktopChat&&!folder?.write&&<LockKeyhole/>}</button>

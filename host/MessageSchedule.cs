@@ -100,9 +100,9 @@ internal sealed class MessageSchedule
                 Commit(jobs.Select(j=>j.State=="waiting"&&!allowed(j)?Status(j,"blocked"):j));
         }
     }
-    internal Job? Due()
+    internal Job? Due(Func<string,bool>? canQueue=null)
     {
-        lock(gate)return jobs.Where(j=>j.State=="waiting"&&j.Due<=time()).MinBy(j=>j.Due);
+        lock(gate)return jobs.Where(j=>j.State=="waiting"&&j.Due<=time()&&(canQueue==null||canQueue(j.Thread)||time()-j.Due>Grace)).MinBy(j=>j.Due);
     }
     internal Job? Claim(Job job,bool authorized)
     {

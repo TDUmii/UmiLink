@@ -154,7 +154,7 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.5.0',latest:'1.5.0'}))
+  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:false,current:'1.5.1',latest:'1.5.1'}))
   await snap(mobile?'android-updates':'windows-updates')
   if(faults.length)throw Error(faults.join('\n'))
   await p.close()

@@ -93,7 +93,7 @@ internal sealed partial class CodexEngine
         {
             try{
                 if(Json.Now-lastClean>3600_000){schedule.Prune();lastClean=Json.Now;}
-                if(status=="ready"&&!storage.Current.Paused&&schedule.Due() is {} due)
+                if(status=="ready"&&!storage.Current.Paused&&schedule.Due(thread=>!basicWriters.ContainsKey(thread)) is {} due)
                     await DeliverDue(due,stop);
             }
             catch(OperationCanceledException) when(stop.IsCancellationRequested){return;}
@@ -107,6 +107,7 @@ internal sealed partial class CodexEngine
         try
         {
             if(storage.Current.Paused||status!="ready"||stop.IsCancellationRequested)return;
+            if(basicWriters.ContainsKey(waiting.Thread)&&Json.Now-waiting.Due<=MessageSchedule.Grace)return;
             bool Permit()=>Authorized(waiting.Owner,waiting.Remote)&&MatchesProject(storage.Current,waiting);
             var job=Book.Claim(waiting,Permit());
             ScheduleChanged();

@@ -53,7 +53,7 @@ Mở **Cài đặt → Quyền và kết nối nền**. Các tính năng bổ su
 
 Trong **Tổng quan** trên Windows chọn **Cập nhật**, hoặc vào **Cài đặt → Cập nhật ứng dụng** trên Android. Nhấn **Kiểm tra bản mới**. Công tắc **Tự kiểm tra bản mới** là tùy chọn riêng của mỗi máy. Khi sử dụng, lần mở ứng dụng sẽ kiểm tra lại nếu lần xác nhận đang dùng bản mới nhất đã cách ít nhất 12 giờ. Không gửi thông báo cập nhật trên điện thoại.
 
-- **Windows** — Nhấn **Tải bản cập nhật**, đợi kiểm tra tệp và bấm **Cài và mở lại**. Đợi các tác vụ do Umi Link chạy, thao tác nguồn và phiên chiếu kết thúc trước khi cài. Nếu thư mục không cho phép ghi, dùng bản ZIP từ GitHub, thoát Umi Link rồi giải nén vào thư mục riêng có quyền ghi.
+- **Windows** — Nhấn **Tải bản cập nhật**, đợi kiểm tra tệp và bấm **Cài và mở lại**. Đợi các tác vụ do Umi Link chạy, thao tác nguồn và phiên chiếu kết thúc trước khi cài. Nếu nút cài được thay bằng **Xem yêu cầu**, chạm để mở đúng câu hỏi cần trả lời. Khi đang chạy tác vụ, đang chiếu hoặc chờ lệnh nguồn, bảng cập nhật cũng có nút đưa đến mục tương ứng. Umi Link không tự trả lời hay dừng thay bạn. Nếu thư mục không cho phép ghi, dùng bản ZIP từ GitHub, thoát Umi Link rồi giải nén vào thư mục riêng có quyền ghi.
 - **Android** — Bấm **Tải APK đã ký**. Mở tệp trong **Tải xuống** và chọn **Cập nhật**. Android 8 và 9 có thể hỏi nơi lưu. Khi gặp lỗi chữ ký, hãy dừng lại, kiểm tra nguồn cài và tránh gỡ ứng dụng đang dùng vì gỡ sẽ mất danh tính ghép.
 - **Lần nâng cấp từ 1.3** — Cài bản mới ở cả hai đầu rồi kết nối USB hoặc Wi-Fi một lần. Điện thoại đã được cấp Internet sẽ nhận khóa mới qua kết nối này. Không cần xóa cặp máy cũ.
 
@@ -90,7 +90,13 @@ Với chat đã mở trong Codex Desktop, chạm **Codex PC** để xem thông t
 - Nhiều hoạt động liên tiếp được gom thành một dòng. Chạm để mở danh sách, cuộn tới hoạt động muốn đọc rồi chạm lần nữa. Có thể xem tên tệp thay đổi, công cụ và từ khóa tìm kiếm. Bước đang xử lý hiện khi Codex gửi tiến độ.
 - Lệnh và kết quả được lấy qua kết nối đã ghép. Umi Link chỉ yêu cầu phần kết quả đầy đủ khi bạn bấm vào một lệnh. Với lệnh đang chạy, có thể cần đợi Codex lưu đầu ra hoặc bấm tải lại. Ứng dụng đã giới hạn độ dài và che một số chuỗi bí mật phổ biến. Đầu ra vẫn có thể chứa dữ liệu riêng tư.
 - Để giảm chi tiết, vào **⋯ → Hiện lệnh và hoạt động**. Nếu tắt mục này, các lệnh đang chạy vẫn hiện. Dùng **Tải tin nhắn cũ hơn** để xem các đợt hoạt động trước.
-- Tác vụ do Umi Link khởi chạy nhận sự kiện trực tiếp. Với hội thoại đang mở ở Codex Desktop, điện thoại theo dõi thay đổi lịch sử khi đang ở cuối trang và đồng bộ theo phần dữ liệu PC đã ghi. Giao diện gốc có thể hiện thêm nhãn trạng thái riêng.
+- Tác vụ ở chế độ cơ bản nhận sự kiện trực tiếp. Với chat do Desktop xử lý, tốc độ hiển thị phụ thuộc lúc Codex ghi lịch sử trên PC. Một số nhãn trạng thái có thể chỉ hiện trong giao diện Codex.
+
+## Xem tin mới khi đang đọc
+
+Trên bản 1.5.1, nếu đang ở cuối chat, bạn thấy các thay đổi mới ngay khi ứng dụng đồng bộ. Vuốt lên đọc phần trước, ứng dụng giữ vị trí của bạn và hiện **Xem cập nhật** khi lịch sử thay đổi. Chạm nút hoặc trở xuống cuối chat để xem. Dấu này chỉ xuất hiện trong chat. Điện thoại vẫn chỉ phát thông báo khi Codex cần bạn trả lời.
+
+Umi Link chỉ theo dõi cuộc chat hiện tại. Khi mở thanh bên, chuyển sang ứng dụng khác hoặc ngắt kết nối, điện thoại ngừng theo dõi. Nếu tín hiệu bị bỏ lỡ, ứng dụng tự kiểm tra lại. Khi dữ liệu không còn khớp, ứng dụng tải lại trang tin mới nhất. Nâng cấp cả hai máy để dùng cơ chế này.
 
 ## Truy cập qua Internet
 
@@ -178,7 +184,7 @@ Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im 
 
 Nếu không nhận được xác nhận, mở lại chat để kiểm tra hàng đợi và lịch sử trước khi gửi lần nữa. Nếu Codex trên PC chưa hỗ trợ hàng đợi, hãy cập nhật Codex. Hội thoại đã lưu trữ chỉ cho đọc. Không cần đóng phiên Desktop, sao chép lịch sử hay tạo nhánh.
 
-Chưa bật quyền này, điện thoại vẫn có thể đọc nội dung được chia sẻ và dùng chế độ cơ bản để tạo chat, tiếp tục các chat do Umi Link quản lý. Chế độ cơ bản tuân theo quyền thư mục. Cả hai chế độ chat đều dùng được qua Wi-Fi mà không cần root, gỡ lỗi USB hoặc Trợ năng.
+Chưa bật quyền này, điện thoại vẫn có thể đọc nội dung được chia sẻ và dùng chế độ cơ bản để tạo chat, tiếp tục các chat do Umi Link quản lý. Chế độ cơ bản tuân theo quyền thư mục. Trong lúc lượt cơ bản đang chạy, chờ nó kết thúc trước khi nhập ở Codex Desktop. Umi Link đóng tiến trình giữ quyền ghi khi xử lý xong. Cả hai chế độ chat đều dùng được qua Wi-Fi mà không cần root, gỡ lỗi USB hoặc Trợ năng.
 
 ## Hẹn gửi
 

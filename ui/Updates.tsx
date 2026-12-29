@@ -9,7 +9,7 @@ interface Update {
 }
 const act=(action:string,value?:boolean)=>send('update',{action,value})
 export function useUpdates(){
- const [state,set]=useState<Update>({current:'1.5.0',phase:'idle',auto:false,message:'',latest:'',size:0,progress:0})
+ const [state,set]=useState<Update>({current:'1.5.1',phase:'idle',auto:false,message:'',latest:'',size:0,progress:0})
  usePackets(m=>{if(m.kind==='appUpdate')set(m as unknown as Update)})
  useEffect(()=>{act('watch')},[])
  return state
@@ -22,7 +22,8 @@ export function UpdateRow({update,open}:{update:Update;open:()=>void}){
 export function UpdateButton({update,open}:{update:Update;open:()=>void}){
  return <Button onClick={open}><Download/>{hasUpdate(update)?'Bản '+update.latest:'Cập nhật'}</Button>
 }
-export function UpdateSheet({update:u,close}:{update:Update;close:()=>void}){
+interface WaitingFor {text:string;label:string;show:()=>void}
+export function UpdateSheet({update:u,close,waitingFor}:{update:Update;close:()=>void;waitingFor?:WaitingFor}){
  const {phase,latest,current,message}=u
  const busy=['checking','downloading','verifying','saving','installing'].includes(phase)
  const ready=phase==='ready'&&!mobile,saved=phase==='saved'&&mobile
@@ -38,13 +39,14 @@ export function UpdateSheet({update:u,close}:{update:Update;close:()=>void}){
     <div>{icon}</div><section><strong>{heading}</strong><span>{mobile?'Android':'Windows x64'} · {current}{phase==='available'?' → '+latest+' · '+size:''}</span></section>
    </div>
    {phase==='downloading'&&<div className="release-progress"><progress max={100} value={u.progress}/><b>{u.progress}%</b></div>}
-   {message&&<p className="update-problem">{message}</p>}
+   {ready&&waitingFor?<p className="update-problem" role="status">{waitingFor.text}</p>:message&&<p className="update-problem">{message}</p>}
    {saved?<p>Mở <strong>{u.file||'tệp APK'}</strong> trong Tải xuống và chọn <b>Cập nhật</b> khi Android hỏi.</p>:
-    ready?<p>Umi Link sẽ mở lại, sau đó kết nối lại với điện thoại. Các thiết bị đã ghép vẫn được giữ.</p>:
+    ready&&waitingFor?null:ready?<p>Umi Link sẽ mở lại, sau đó kết nối lại với điện thoại. Các thiết bị đã ghép vẫn được giữ.</p>:
     phase==='current'&&u.checkedAt?<p>Đã kiểm tra lúc {new Date(u.checkedAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}.</p>:null}
    <div className="update-cta">
     {busy?<Button className="full" disabled><LoaderCircle className="spin"/>{phase==='downloading'?'Đang tải…':'Vui lòng đợi…'}</Button>:
      saved?<Button className="primary full" onClick={()=>act('downloads')}><FolderOpen/>Mở Tải xuống</Button>:
+     ready&&waitingFor?<Button className="primary full" onClick={()=>{close();waitingFor.show()}}>{waitingFor.label}<ChevronRight/></Button>:
      ready?<Button className="primary full" onClick={()=>act('apply')}><RotateCw/>Cài và mở lại</Button>:
      phase==='available'?<Button className="primary full" onClick={()=>act('download')}><Download/>{mobile?'Tải APK đã ký':'Tải bản cập nhật'}</Button>:
      <Button className={phase==='current'?'full':'primary full'} onClick={()=>act('check')}><RefreshCw/>{phase==='current'||phase==='error'?'Kiểm tra lại':'Kiểm tra bản mới'}</Button>}

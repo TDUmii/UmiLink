@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.5.1 · 29/12/2026
+
+- Khi đang đọc một hội thoại, PC báo cho ứng dụng ngay khi lịch sử thay đổi. Điện thoại dùng lại phần tin đã có, giảm số lần hỏi PC khi chat đang yên.
+- Nếu bạn đang đọc tin cũ, **Xem cập nhật** đưa bạn xuống phần mới. Vị trí đọc được giữ cho đến khi bạn chọn xem.
+- Ở chế độ cơ bản, Umi Link đóng phiên ghi riêng sau mỗi lượt để Codex Desktop có thể tiếp tục đúng chat. Lịch hẹn đợi lượt cơ bản kết thúc và vẫn áp dụng giới hạn trễ 15 phút.
+- Khi cập nhật Windows bị chặn, nút trong bảng cập nhật đưa tới yêu cầu cần phản hồi, hội thoại đang chạy, phiên chiếu hoặc lệnh nguồn liên quan.
+
 ## 1.5.0 · 29/12/2026
 
 - Tiếp tục đúng cuộc trò chuyện trong Codex Desktop từ Android. Khi Codex bận, tin nằm trong hàng đợi của cuộc trò chuyện đó. Đã bỏ bước chọn nhánh và bước xác nhận dừng phiên PC.

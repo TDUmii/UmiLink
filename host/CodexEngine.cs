@@ -7,7 +7,7 @@ namespace UmiLink;
 
 internal sealed partial class CodexEngine(Storage storage) : IDisposable
 {
-    private sealed record Pending(JsonElement Request, string Thread, string Project, string Turn, ReplyCard Card);
+    private sealed record Pending(CodexRpc Source,JsonElement Request, string Thread, string Project, string Turn, ReplyCard Card);
     private sealed record Running(string Thread, string Turn, string Project, long Started);
     private readonly ConcurrentDictionary<string,string> sessionFiles=new();
     private readonly ConcurrentDictionary<string,(string Model,string Effort,string Tier)> choices=new();
@@ -81,8 +81,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         finally{desktopInput.Release();}
     }
     private readonly ConcurrentDictionary<string, string> scopes = new();
-    private readonly ConcurrentDictionary<string, bool> loaded = new();
     private readonly ConcurrentDictionary<string, long> sends = new();
+    private readonly LiveHistory historyFeed=new();
     private readonly SemaphoreSlim mutations = new(1,1);
     private readonly SemaphoreSlim boot = new(1,1);
     private readonly SemaphoreSlim indexing = new(1,1);
@@ -102,7 +102,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     public event Action<object>? Broadcast;
     public event Action? AdminChanged;
     public event Action<string>? Notice;
-    public int ActiveCount => active.Count;
+    public int ActiveCount => Math.Max(active.Count,basicWriters.Count);
     public string[] Recent => recent;
     public bool Busy(string project) => active.Values.Any(r=>r.Project==project);
     public bool BusyPath(string path)=>Projects().Any(f=>SameFolder(path,f)&&Busy(f.Id));
@@ -115,16 +115,16 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         if (!await boot.WaitAsync(0)) return;
         try
         {
-            if (active.Count != 0) return;
-            rpc.Dispose(); loaded.Clear(); pending.Clear(); scopes.Clear(); sessionFiles.Clear(); choices.Clear();
+            if (ActiveCount != 0) return;
+            historyFeed.Reset();rpc.Dispose(); pending.Clear(); scopes.Clear(); sessionFiles.Clear(); choices.Clear();
             status="starting"; error=""; Refresh();
             var r = rpc = new CodexRpc();
-            r.Event += OnEvent;
+            r.Event += (method,data,request)=>OnEvent(r,method,data,request);
             r.Disconnected += () =>
             {
                 if (r!=rpc) return;
                 status="error"; error="Codex đã ngắt kết nối. Mở Umi Link trên PC để thử lại.";
-                active.Clear(); pending.Clear(); loaded.Clear(); Refresh();
+                Refresh();
             };
             await r.Start(storage.Dir);
             var list = await r.Request("model/list", new { limit=80 });
@@ -161,7 +161,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         await mutations.WaitAsync();
         try
         {
-            update(); RestrictSchedules(); loaded.Clear(); sessionFiles.Clear(); Interlocked.Increment(ref revision);
+            update(); RestrictSchedules(); sessionFiles.Clear(); Interlocked.Increment(ref revision);historyFeed.Reset();
             if(!storage.Current.Library){listed=[];libraryReady=false;desktopCard=null;threadTitles.Clear();}
             else listed=listed.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal)).ToArray();
             Refresh();
@@ -172,7 +172,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     private void Remember(string thread, Folder f)
     {
         if (!Own(thread)) storage.Change(s=>s with { Own=s.Own.Prepend(thread).Take(2000).ToArray() });
-        scopes[thread]=f.Id; loaded[thread]=f.Write;
+        scopes[thread]=f.Id;
     }
     private async Task CheckScope(string id, Folder f)
     {
@@ -242,6 +242,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         {
             if (!allowed()) return;
             if (op=="sync") { send(State()); return; }
+            if(op=="unwatch"){historyFeed.Forget(actor,p.Str("watch",40));return;}
             if(op=="schedule"){await ScheduleCommand(p,actor,remote,rid,allowed,send);return;}
             if(op=="decision"&&p.Str("ticket",60).StartsWith("desk-",StringComparison.Ordinal))
             {
@@ -249,7 +250,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 if(allowed())send(new {kind="decisionAck",rid,ticket=p.Str("ticket",60),accepted=p.Is("accept")});
                 return;
             }
-            if (status!="ready") throw new InvalidOperationException("Codex đang khởi động hoặc đã mất kết nối.");
+            if (status!="ready"&&!(op is "stop" or "decision" or "steer"&&basicWriters.ContainsKey(id))) throw new InvalidOperationException("Codex đang khởi động hoặc đã mất kết nối.");
             if(op=="library"){await Library(p,rid,send,allowed);return;}
             var f=Project(project);
             var cursor=p.Str("cursor",3000);
@@ -296,25 +297,40 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             if (op=="read")
             {
                 await CheckScope(id,f);
+                var generation=Volatile.Read(ref revision);
                 var (source,anchor)=HistoryCursor(cursor);
                 var known=p.Str("known",64);
                 QueuedView[]? queue=null;
                 if(cursor==""&&Authorized(actor,remote)&&p.Is("desktopQueue")){
                     try{queue=await QueueState(id);}catch(Exception e) when(e is InvalidOperationException or TimeoutException){ }
                 }
-                var mark=cursor==""?ActivityView.Stamp(sessionFiles.GetValueOrDefault(id)):"";
+                var file=cursor==""?sessionFiles.GetValueOrDefault(id):null;
+                var mark=ActivityView.Stamp(file);
+                bool permitted()=>allowed()&&generation==Volatile.Read(ref revision)&&status=="ready";
+                bool observe=cursor==""&&p.Is("watch")&&mark.Length==24;
+                var baseline=p.Str("baseline",40);
+                LiveHistory.Page Track(PartView[]? rows)=>observe
+                    ?historyFeed.Observe(actor,rid,project,id,file,mark,rows,baseline,permitted,send)
+                    :new LiveHistory.Page(rows??[],null,false);
                 if(known!=""&&mark==known)
                 {
-                    if(allowed()&&Projects().Contains(f))send(new {kind="unchanged",rid,thread=id,project,queue});
+                    if(permitted()&&Projects().Contains(f)){
+                        bool live=Track(null).Live;
+                        if(!Authorized(actor,remote))queue=null;
+                        if(permitted())send(new {kind="unchanged",rid,thread=id,project,queue,live});
+                    }
                     return;
                 }
                 if(!allowed()||!Projects().Contains(f))return;
                 var response=await rpc.Request("thread/turns/list",new {threadId=id,limit=8,sortDirection="desc",itemsView="full",cursor=source==""?null:source});
                 var page=History(response,source,anchor);
-                if (allowed() && Projects().Contains(f))
+                if (permitted() && Projects().Contains(f))
                 {
                     choices.TryGetValue(id,out var used);
-                    send(new {kind="history",rid,thread=id,project,rows=page.Rows,own=Own(id),append=cursor!="",
+                    var delivery=Track(page.Rows);
+                    if(!Authorized(actor,remote))queue=null;
+                    if(!permitted())return;
+                    send(new {kind="history",rid,thread=id,project,delivery.Rows,delivery.Live,delivery.Reuse,own=Own(id),append=cursor!="",
                         cursor=page.Cursor,cut=page.Cut,mark,queue,model=used.Model,effort=used.Effort,serviceTier=used.Tier});
                 }
                 return;
@@ -329,7 +345,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 if (op=="stop")
                 {
                     if (!active.TryGetValue(id,out var running) || running.Project!=f.Id) throw new InvalidOperationException("Lượt này đã kết thúc.");
-                    await rpc.Request("turn/interrupt",new {threadId=id,turnId=running.Turn});
+                    await Writer(id).Request("turn/interrupt",new {threadId=id,turnId=running.Turn});
                     return;
                 }
                 if (op=="decision")
@@ -348,8 +364,9 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 var input=Attachment.Input(p,text);
                 if(p.Is("fork"))throw new InvalidOperationException("Đã bỏ chế độ tạo nhánh. Hãy cập nhật Umi Link trên điện thoại.");
                 bool permit()=>allowed()&&Authorized(actor,remote)&&Projects().Contains(f);
-                if(permit()&&!active.ContainsKey(id))
+                if(permit()&&p.Is("desktop")&&!active.ContainsKey(id))
                 {
+                    if(basicWriters.ContainsKey(id))throw new InvalidOperationException("Đang trả hội thoại về Codex PC. Hãy gửi lại sau vài giây.");
                     if(op=="steer")throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
                     if(!Guid.TryParseExact(rid,"D",out _))throw new InvalidOperationException("Mã yêu cầu không hợp lệ.");
                     bool created=id=="";
@@ -374,41 +391,11 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 if (op=="steer")
                 {
                     if (!active.TryGetValue(id,out var running) || running.Project!=project) throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
-                    await rpc.Request("turn/steer",new {threadId=id,expectedTurnId=running.Turn,input});
+                    await Writer(id).Request("turn/steer",new {threadId=id,expectedTurnId=running.Turn,input});
                     send(new {kind="accepted",thread=id,rid,project,steer=true});
                     return;
                 }
-                var modelId=p.Str("model",100);
-                var model=modelId!=""?models.FirstOrDefault(m=>m.Id==modelId):models.FirstOrDefault(m=>m.Default)??models.FirstOrDefault();
-                if(model==null)throw new InvalidOperationException("Mô hình này không còn khả dụng. Hãy chọn lại trên PC.");
-                var (effort,tier)=model.Resolve(p);
-                if (id!="" && active.ContainsKey(id)) throw new InvalidOperationException("Codex đang làm việc. Chọn Bổ sung để gửi thêm yêu cầu.");
-                var sandbox=f.Write ? "workspace-write" : "read-only";
-                var fresh=id=="";
-                if (fresh || !loaded.TryGetValue(id,out var mode) || mode!=f.Write)
-                {
-                    string method=fresh ? "thread/start" : "thread/resume";
-                    var config=new Dictionary<string,object?> {["cwd"]=f.Path,["sandbox"]=sandbox,["approvalPolicy"]="on-request",["approvalsReviewer"]="user"};
-                    if (id!="") {config["threadId"]=id; config["excludeTurns"]=true;}
-                    model.Apply(config,effort,tier,false);
-                    var res=await rpc.Request(method,config);
-                    var thread=res.Get("thread");
-                    id=thread.Str("id");
-                    if (id=="" || !SameFolder(thread.Str("cwd"),f)) throw new InvalidOperationException("Codex trả về sai thư mục dự án.");
-                    var policy=res.Get("sandbox").Str("type");
-                    if (policy!=(f.Write?"workspaceWrite":"readOnly")) throw new InvalidOperationException("Codex chưa áp dụng đúng quyền của dự án. Đã chặn gửi.");
-                    Remember(id,f); TrackFile(thread);
-                    if(fresh&&storage.Current.Library&&threadTitles.GetValueOrDefault(id)=="Hội thoại mới")
-                        threadTitles[id]=Json.Limit(Regex.Replace(text,@"\s+"," "),95);
-                }
-                if (!allowed()) return;
-                send(new {kind="opening",project,thread=id,rid,fresh,title=Json.Limit(text,95)});
-                var turnRequest=new Dictionary<string,object?> {["threadId"]=id,["input"]=input,["approvalPolicy"]="on-request",["clientUserMessageId"]=rid};
-                model.Apply(turnRequest,effort,tier,true);
-                var started=await rpc.Request("turn/start",turnRequest);
-                choices[id]=(model.Id,effort,tier);
-                send(new {kind="accepted",thread=id,project,rid,model=model.Id,effort,serviceTier=tier,turn=started.Get("turn").Str("id")});
-                Broadcast?.Invoke(new {kind="changed",project,thread=id});
+                await StartBasic(p,f,id,rid,text,input,allowed,send);
             }
             finally { mutations.Release(); }
         }
@@ -496,12 +483,12 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             default: return null;
         }
     }
-    private void OnEvent(string method,JsonElement p,JsonElement request)
+    private void OnEvent(CodexRpc source,string method,JsonElement p,JsonElement request)
     {
         var id=p.Str("threadId");
         if (request.ValueKind!=JsonValueKind.Undefined)
         {
-            RequestDecision(method,p,request.Clone());
+            RequestDecision(source,method,p,request.Clone());
             return;
         }
         if (id=="" || !scopes.TryGetValue(id,out var project) || !Projects().Any(f=>f.Id==project)) return;
@@ -550,13 +537,13 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             case "thread/name/updated": Broadcast?.Invoke(new {kind="changed",thread=id,project}); break;
         }
     }
-    private void RequestDecision(string method,JsonElement p,JsonElement request)
+    private void RequestDecision(CodexRpc source,string method,JsonElement p,JsonElement request)
     {
         var id=p.Str("threadId");
-        if (method=="item/permissions/requestApproval") { _=rpc.Reply(request,new {permissions=new {},scope="turn"}); return; }
-        if (method=="mcpServer/elicitation/request") { _=rpc.Reply(request,new {action="decline",content=(string?)null}); return; }
+        if (method=="item/permissions/requestApproval") { _=source.Reply(request,new {permissions=new {},scope="turn"}); return; }
+        if (method=="mcpServer/elicitation/request") { _=source.Reply(request,new {action="decline",content=(string?)null}); return; }
         if (!scopes.TryGetValue(id,out var project) || !Projects().Any(f=>f.Id==project))
-        { _=rpc.Deny(request); return; }
+        { _=source.Deny(request); return; }
         string type=method switch
         {
             "item/commandExecution/requestApproval"=>"command",
@@ -564,10 +551,10 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             "item/tool/requestUserInput"=>"question",
             _=>""
         };
-        if(type=="") { _=rpc.Deny(request); return; }
+        if(type=="") { _=source.Deny(request); return; }
         var f=Project(project);
         var card=QuestionForms.Card(p,project,type,f.Write) with {Title=threadTitles.GetValueOrDefault(id,"")};
-        pending[card.Ticket]=new(request,id,project,p.Str("turnId",110),card);
+        pending[card.Ticket]=new(source,request,id,project,p.Str("turnId",110),card);
         Refresh(); Notice?.Invoke("Codex đang chờ bạn phản hồi.");
     }
     private async Task Decide(JsonElement p, Folder f,string id)
@@ -577,13 +564,17 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             throw new InvalidOperationException("Yêu cầu này đã được xử lý.");
         var result=QuestionForms.Result(p,item.Card,f.Write);
         if(!pending.TryRemove(ticket,out _))throw new InvalidOperationException("Yêu cầu đã được trả lời.");
-        try { await rpc.Reply(item.Request,result); }
+        try { await item.Source.Reply(item.Request,result); }
         catch
         {
-            if(rpc.Alive&&active.ContainsKey(id))pending.TryAdd(ticket,item);
+            if(item.Source.Alive&&active.ContainsKey(id))pending.TryAdd(ticket,item);
             throw;
         }
         finally {Refresh();}
     }
-    public void Dispose(){stopQuestions.Cancel();rpc.Dispose();}
+    public void Dispose()
+    {
+        stopQuestions.Cancel();historyFeed.Dispose();rpc.Dispose();
+        foreach(var (id,writer) in basicWriters)CloseBasic(id,writer,false);
+    }
 }

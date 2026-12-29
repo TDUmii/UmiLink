@@ -131,3 +131,11 @@
  .mobile .phone-chat .welcome-icon,.mobile .phone-chat .quick-prompts{display:none}
 }
 @media(prefers-reduced-motion:reduce){.app *,.app *::before,.app *::after{transition-duration:0s!important;animation-duration:.001s!important;scroll-behavior:auto!important}}
+.app .jump.jump-news{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;width:auto;max-width:calc(100% - 32px);
+  left:50%;transform:translateX(-50%);top:-53px;height:43px;padding:0 17px;border-radius:24px;
+  border:1px solid var(--line2);background:var(--surface2);color:var(--text);font-size:13px;
+  font-weight:600;white-space:nowrap;box-shadow:var(--shadow)
+}
+.app .jump.jump-news svg{width:17px;height:17px;color:var(--primary)}
+.app .jump.jump-news:active{background:var(--surface)}

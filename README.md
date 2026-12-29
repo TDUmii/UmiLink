@@ -69,6 +69,7 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 | --- | --- |
 | Tìm hội thoại, đổi dự án, xem kho lưu trữ | Vuốt từ trái sang phải hoặc bấm nút hai gạch ở góc trên |
 | Gửi vào đúng chat trên PC | Mở **Dự án** hoặc **Gần đây**, chọn cuộc trò chuyện có nhãn **Codex PC** rồi gửi |
+| Xem phần mới trong khi đọc tin cũ | Chạm **Xem cập nhật** phía trên ô nhập. Vuốt dọc trên bảng để cuộn chat và kéo ngang để xem cột tiếp theo |
 | Đặt giờ, đổi nội dung hoặc hủy | Chạm **Hẹn gửi** trên ô nhập. Biểu tượng đồng hồ ở thanh bên mở tất cả lịch của điện thoại |
 | Đổi mô hình, mức suy luận cho chat mới | Tên **Codex** ở đầu màn hình và nút hình bộ não cạnh ô nhập. **Liên tục** có biểu tượng ∞ |
 | Bật hoặc tắt Fast cho chat mới | Bấm tia sét cạnh mức suy luận. Chọn **Fast** hoặc **Tiêu chuẩn** |
@@ -94,6 +95,7 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 
 ## Giới hạn cần biết
 
+- Để dùng đồng bộ nhanh, cập nhật cả hai máy lên 1.5.1 hoặc mới hơn. Ứng dụng chỉ theo dõi chat đang mở. Khi đổi mạng hoặc thiếu dữ liệu, ứng dụng kiểm tra lại lịch sử trên PC.
 - [Chế độ dùng chung](docs/HUONG-DAN.md#tiếp-tục-chat-đang-có-trên-pc) cần Codex Desktop hỗ trợ hàng đợi. Nếu đang làm việc, Codex nhận tin ở lượt tiếp theo. Mô hình, Fast, mức suy luận và phê duyệt của chat đã mở theo phiên Desktop. Biểu mẫu câu hỏi từ Desktop phải đang hiển thị trong cửa sổ chính thức.
 - [Hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi) cần PC thức và Umi Link đang chạy. Quá giờ hơn 15 phút, tin được giữ lại để bạn chọn giờ mới. Khi chưa rõ Codex đã nhận chưa, ứng dụng không tự gửi lần hai.
 - Android chỉ báo khi có câu hỏi hoặc yêu cầu xác nhận. Dòng trạng thái kết nối nền im lặng có nút **Ngắt kết nối**. Không có thông báo hoàn tất. Nội dung câu hỏi chỉ hiện bên trong ứng dụng.

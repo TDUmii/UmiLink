@@ -136,6 +136,20 @@ public sealed class DeliveryTests : IDisposable
         b.Restrict(_=>false);Assert.Equal("blocked",Assert.Single(b.View(owner)).State);
     }
     [Fact]
+    public void BasicWriterDefersOnlyItsThreadAndMissedTimersStillExpire()
+    {
+        var b=Open();var first=Add(b);
+        var second=b.Store(owner,folder,Id(),"Other chat",now+61_000,Id(),false);
+        now+=65_000;
+        Assert.Equal(second,b.Due(id=>id!=thread));
+        Assert.Equal(first,b.Due(_=>true));
+        b.Cancel(owner,second.Id,second.Revision);
+        Assert.Null(b.Due(_=>false));
+        now=first.Due+MessageSchedule.Grace+1;
+        Assert.Equal(first,b.Due(_=>false));Assert.Null(b.Claim(first,true));
+        Assert.Equal("expired",Assert.Single(b.View(owner)).State);
+    }
+    [Fact]
     public void ValidateTimeAndTextBeforeScheduling()
     {
         Assert.Throws<InvalidOperationException>(()=>MessageSchedule.Validate(now,now+4999,"x"));

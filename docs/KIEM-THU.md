@@ -1,4 +1,19 @@
-# Kiểm thử Umi Link 1.5.0
+# Kiểm thử Umi Link 1.5.1
+
+## Đồng bộ và chuyển phiên
+
+- Trong một cuộc chat kiểm thử trên Codex Desktop, hai lần đọc sau tin mới đã dùng lại 17 dòng có sẵn. Dữ liệu JSON của hai phản hồi có tổng 1.392 byte so với 8.552 byte nếu lặp lại các dòng không đổi trong cùng cấu trúc phản hồi. Nội dung ghép lại trùng từng byte với trang tải đầy đủ. Đây là một mẫu dùng dữ liệu thử, chưa tính chi phí giao thức và mã hóa.
+- Đo từ khi thay đổi tệp thử trên Windows cho tới khi PC phát tín hiệu. Trong 30 mẫu với chu kỳ kiểm tra 120 ms, trung vị là 63,7 ms và phân vị 95 là 110,6 ms. Phép đo không bao gồm mạng, thời gian Codex xử lý, ghi hội thoại thật hoặc vẽ lại màn hình Android.
+- Dùng hai tiến trình Codex và máy chủ phản hồi thử trên loopback, không cần tài khoản thật. Hai lượt cơ bản cùng chế độ chỉ đọc kết thúc trong một chat. Sau đó tiến trình khác mở được đúng chat, đủ bốn tin và không có nhánh mới. Kiểm tra riêng việc ngừng đăng ký sự kiện cho thấy cần đóng phiên ghi riêng để giải phóng chat.
+- Kiểm thử giao diện với sự kiện thay đổi, dấu **Xem cập nhật**, giữ vị trí cuộn, mất trạng thái, mở thanh bên và đường dẫn tới việc đang chặn nâng cấp. Phần giao diện Android của 1.5.1 được kiểm tra bằng trình duyệt có mô phỏng cảm ứng.
+
+## Đối chiếu bản 1.5.0 trên thiết bị thật
+
+- Cập nhật tại chỗ cả hai thiết bị. Trên một máy Xiaomi, gửi tin vào chat đã có trên PC, nhận đủ bảng 24 hàng, 6 cột. Đo chuyển động dọc 619 px trên 28 ô trùng và ngang khoảng 619 px trên 24 ô trùng. Khi vuốt ngược, bảng trở về đúng cột và thanh bên vẫn đóng. Trên Desktop, ô nhập còn chỉnh sửa được.
+- Điện thoại đặt hai lịch thử. Đổi giờ và hủy một lịch từ Windows, quan sát danh sách Android thay đổi đúng theo. Đóng ứng dụng Android, xác minh không còn điện thoại kết nối. PC chuyển lịch còn lại trong giây đầu tiên sau giờ hẹn. Codex nhận một tin và trả lời một lần trong đúng chat.
+- Xác nhận chữ ký danh mục, mã băm các tệp tải công khai, 41 tệp trong bản cài Windows và tình huống khôi phục khi cập nhật dở. Thiết bị cũ giữ thông tin ghép sau nâng cấp.
+
+## Kiểm thử nền của bản 1.5.0
 
 ## Cùng hội thoại và hẹn gửi
 

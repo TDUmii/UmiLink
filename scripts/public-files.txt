@@ -66,6 +66,7 @@ host/App.cs
 host/app.manifest
 host/AppUpdates.cs
 host/Attachment.cs
+host/BasicTurns.cs
 host/CockpitStats.cs
 host/CodexEngine.cs
 host/CodexRpc.cs
@@ -75,6 +76,7 @@ host/DesktopLibrary.cs
 host/DesktopQuestions.cs
 host/InternetProof.cs
 host/LinkServer.cs
+host/LiveHistory.cs
 host/MessageSchedule.cs
 host/ModelOptions.cs
 host/packages.lock.json
@@ -108,6 +110,8 @@ scripts/sign-update.ps1
 SECURITY.md
 tests/CoreTests.cs
 tests/DeliveryTests.cs
+tests/live.test.mjs
+tests/LiveHistoryTests.cs
 tests/modes.test.mjs
 tests/ModesAndActivityTests.cs
 tests/onboarding.test.mjs
@@ -142,6 +146,7 @@ ui/drafts.ts
 ui/index.html
 ui/Library.tsx
 ui/link.ts
+ui/LiveReader.ts
 ui/main.tsx
 ui/Mirror.tsx
 ui/Mobile.tsx
