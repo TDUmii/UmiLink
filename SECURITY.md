@@ -20,7 +20,16 @@ Việc công khai mã nguồn và gói cài không cấp quyền truy cập mộ
 
 Lưu lượng qua mạng công cộng có thể bị gián đoạn hoặc làm chậm. Giới hạn số phiên bắt tay, thời gian chờ và kích thước gói trước xác thực chỉ giảm mức ảnh hưởng, không thể đảm bảo chống mọi hình thức từ chối dịch vụ. Nếu cần kiểm soát hạ tầng nghiêm ngặt hơn, giữ Internet tắt hoặc dùng kết nối riêng do bạn quản lý.
 
+## Kiểm tra trạng thái máy
+
+Bảng chọn máy chỉ kiểm tra các máy đã ghép. Gói quảng bá Wi-Fi là tín hiệu tìm đường. Để hiển thị trực tuyến, Android so chứng chỉ đã lưu và kiểm tra phản hồi trong kênh TLS. PC xác minh điện thoại còn được ghép. Trên Internet vẫn yêu cầu quyền thiết bị, khóa đã đăng ký tại chỗ và bằng chứng riêng của phiên. Yêu cầu trạng thái không mở ghép đôi, không thay phiên đang làm việc và không nhận nội dung Codex, quyền điều khiển, địa chỉ mới hay thông tin tài khoản.
+
+Ứng dụng dừng kiểm tra các máy khác khi đóng bảng hoặc ẩn ứng dụng. Trên mạng tính phí, kiểm tra các đường Internet phụ cần xác nhận riêng từng lần. Phiên chính vẫn dùng lựa chọn kết nối của người dùng và tuân theo ngân sách.
+
 ## Dữ liệu và quyền
+
+- **Ghim hội thoại** lưu cục bộ tối đa 100 mã chat trên mỗi PC, tách theo danh tính máy. Không lưu thêm tiêu đề, nội dung hoặc ảnh. Ghim không mở quyền đọc chat và không thay đổi tệp cấu hình Codex. Quên máy xóa danh sách ghim tương ứng.
+- **Ngân sách Android** lưu kỳ, tổng dung lượng ước tính và mức giới hạn trong bộ nhớ riêng của ứng dụng. Không đọc lưu lượng của ứng dụng khác, danh tính SIM hay thông tin nhà mạng. Người dùng tự đặt mức. Kiểm soát này không bảo đảm trần cước do lưu lượng đang truyền và khác biệt cách tính. Quyền ảnh, video và Terminal vẫn độc lập.
 
 - Danh tính Windows và cấu hình ghép được bảo vệ theo tài khoản bằng [Windows DPAPI](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata). Android lưu khóa danh tính bằng [Android Keystore](https://developer.android.com/privacy-and-security/keystore). Khóa xác thực Internet, khóa tìm và địa chỉ từ xa lưu trên điện thoại được mã hóa bằng khóa Keystore. Không chia sẻ thư mục cấu hình, bản sao lưu thiết bị, ảnh mã ghép hoặc địa chỉ đường hầm.
 - Chỉ chia sẻ thư mục cần dùng. Kiểm tra riêng quyền sửa, đồng bộ thư viện Codex, câu hỏi Desktop và hạn mức Codex. Khi bật đồng bộ, thiết bị tin cậy có thể đọc hội thoại và nội dung lệnh trong phạm vi đã chia sẻ. Dữ liệu do bạn gửi cho Codex vẫn theo cấu hình nhà cung cấp trên PC. Chỉ phê duyệt câu hỏi và lệnh đã đọc.

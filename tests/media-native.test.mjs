@@ -11,8 +11,11 @@ test('Android metered permissions, strict limits, bounded pulls, cancellation an
  const bin=[process.env.JAVA_HOME,process.platform==='win32'&&'C:\\Program Files\\Java\\jdk-17']
    .filter(Boolean).map(d=>path.join(d,'bin')).find(d=>existsSync(path.join(d,process.platform==='win32'?'javac.exe':'javac')))
  const run=(command,args)=>execFileSync(bin?path.join(bin,command):command,args,{encoding:'utf8',windowsHide:true})
- run('javac',['--release','8','-encoding','UTF-8','-d',temp,'android/src/vn/umi/codexlink/MediaData.java','android/src/vn/umi/codexlink/PcChoice.java','tests/MediaDataTest.java'])
+ run('javac',['--release','8','-encoding','UTF-8','-d',temp,'android/src/vn/umi/codexlink/MediaData.java','android/src/vn/umi/codexlink/PcChoice.java','android/src/vn/umi/codexlink/MonthlyUsage.java','tests/MonthlyUsageTest.java','tests/MediaDataTest.java'])
  const result=run('java',['-cp',temp,'vn.umi.codexlink.MediaDataTest',temp])
  assert.match(result,/Media checks passed/)
  t.diagnostic(result.trim())
+ const monthly=run('java',['-cp',temp,'vn.umi.codexlink.MonthlyUsageTest'])
+ assert.match(monthly,/Monthly usage checks passed/)
+ t.diagnostic(monthly.trim())
 })

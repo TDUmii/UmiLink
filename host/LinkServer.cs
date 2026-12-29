@@ -433,16 +433,27 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             if(name=="") name="Android";
             if(!remote&&intro.Str("op")=="probe")
             {
-                await Wire.Write(ssl,Json.Bytes(new { kind="offer", name=storage.Current.Name, id=Id, pair=window>Json.Now }),deadline.Token);
+                await Wire.Write(ssl,Json.Bytes(new { kind="offer", name=storage.Current.Name, id=Id, pair=window>Json.Now, trusted=storage.Current.Paired.Any(d=>d.Kid==kid) }),deadline.Token);
                 return;
             }
-            if (intro.Str("op")!="connect" || intro.Str("host")!=Id || !Enabled(via)) return;
+            bool presence=intro.Str("op")=="presence";
+            if ((!presence&&intro.Str("op")!="connect") || intro.Str("host")!=Id || !Enabled(via)) return;
+            if(presence&&(invitation!=null||!Guid.TryParseExact(intro.Str("rid",80),"D",out _)||
+                !storage.Current.Paired.Any(phone=>phone.Kid==kid)))return;
             string authenticatedKey="";
             if(remote){
                 var access=storage.Current.Paired.FirstOrDefault(d=>d.Kid==kid);
                 if(access==null||!access.Internet||!access.Provisioned||!intro.Is("boundInternet"))return;
                 authenticatedKey=access.InternetKey;
                 if(!await InternetProof.Authenticate(ssl,authenticatedKey,storage.Key,kid,deadline.Token))return;
+            }
+            // A reachability check has no session, cannot request pairing or
+            // displace the user's active wire. Recheck after the Internet proof.
+            if(presence){
+                var saved=storage.Current.Paired.FirstOrDefault(phone=>phone.Kid==kid);
+                if(saved==null||!Enabled(via)||remote&&(!saved.Internet||!saved.Provisioned||saved.InternetKey!=authenticatedKey))return;
+                await Wire.Write(ssl,Json.Bytes(new{kind="presence",id=Id,rid=intro.Str("rid")}),deadline.Token);
+                return;
             }
             deadline.CancelAfter(96000);
             if(!remote&&!await Approve(kid,name,via,ssl,deadline.Token,intro.Is("pairAck"),invitation,generation))

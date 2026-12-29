@@ -1,5 +1,13 @@
 # Lịch sử phiên bản
 
+## 1.7.0 · 29/12/2026
+
+- Nhấn giữ để ghim hoặc bỏ ghim hội thoại riêng cho từng PC. Có thể ghim chat trong chế độ cơ bản. Ghim trong Umi Link không sửa cấu hình của Codex Desktop.
+- Hiển thị máy đã xác minh qua USB, Wi-Fi hoặc Internet ngay trong bảng chọn PC. Kiểm tra từ xa trên mạng tính phí chỉ thực hiện sau khi người dùng xác nhận. Tách lần kiểm tra khỏi phiên chat chính.
+- Vô hiệu hóa ô soạn tin cũ ngay khi đổi PC. Những lệnh chờ xử lý từ phiên cũ không thể gửi tiếp sang PC vừa chọn.
+- Android ước tính dữ liệu gửi và nhận trên các mạng tính phí. Có thể đặt ngân sách tháng dùng chung, xem cảnh báo trong ứng dụng ở 80% và tạm dừng đường truyền tính phí khi gần hết. Có thể kiểm tra và điều chỉnh ngay khi chưa kết nối.
+- Bổ sung kiểm tra dung lượng trước khi tải tệp, gửi ảnh, dùng đường hầm hoặc tải bản cập nhật. Giữ quyền cho phép ảnh và video độc lập với ngân sách.
+
 ## 1.6.0 · 29/12/2026
 
 - Windows có bộ cài cho tài khoản hiện tại, lối tắt, gỡ cài đặt và thông báo bản mới. Có thể bỏ qua từng phiên bản hoặc kiểm tra thủ công. Gói ZIP tiếp tục phục vụ cập nhật trong ứng dụng.

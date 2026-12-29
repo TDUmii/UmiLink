@@ -36,7 +36,10 @@ try{
     await page.getByText('Tùy chọn hội thoại',{exact:true}).waitFor()
     await page.waitForTimeout(300)
     await page.screenshot({path:out+'/android-manage.png'})
-    await page.getByRole('button',{name:'Đóng',exact:true}).click()
+    await page.getByRole('button',{name:'Ghim trên điện thoại',exact:true}).click()
+    await page.getByText('Đã ghim',{exact:true}).waitFor()
+    await page.locator('.thread-notice').waitFor({state:'hidden'})
+    await page.screenshot({path:out+'/android-pins.png'})
     await page.locator('.drawer-foot').getByRole('button',{name:'Nguồn PC'}).click()
     await page.locator('.power-options').waitFor()
     await page.waitForTimeout(330)
@@ -48,7 +51,7 @@ try{
       const qa=window.qa
       const sample={name:'Studio',via:'remote',kid:'example',ip:'',rtt:49.3,series:[58,55,51,52,50,47,53,58,63,59,53,47,49,54,58,50,52,49],testing:false,count:0,measured:null}
       qa.message({...qa.phone,via:'remote',mode:'remote',stats:sample,alias:'Máy nhà',
-        saved:[{id:'fixture',name:'Studio',alias:'Máy nhà',mode:'remote',available:true},{id:'studio2',name:'Studio',alias:'Văn phòng',mode:'wifi'}],
+        saved:[{id:'fixture',name:'Studio',alias:'Máy nhà',mode:'remote',available:true},{id:'studio2',name:'Studio',alias:'Văn phòng',mode:'wifi',presence:{state:'online',via:'wifi'}}],
         hosts:[{id:'studio2',name:'Studio',known:true,via:'wifi',ip:'192.0.2.88'}]})
     })
     await page.waitForTimeout(290)
@@ -172,6 +175,13 @@ try{
     q.message({kind:'deviceStatus',android:'15',xiaomi:true,battery:true,secure:true,restricted:false,appLock:true,touch:false,casting:false,root:'unknown'})
    })
    await p.locator('.mobile-nav').getByText('Cài đặt').click()
+   await p.evaluate(()=>{
+    const now=new Date()
+    window.qa.message({kind:'dataUsage',period:'sample',limitMb:1000,used:685000000,warning:false,paused:false,metered:true,resetAt:new Date(now.getFullYear(),now.getMonth()+1,1).getTime()})
+   })
+   await p.getByText('Dữ liệu di động',{exact:true}).click()
+   await snap('android-budget')
+   await click('Đóng')
    await p.getByText('Quyền và kết nối nền',{exact:true}).click()
    await snap('android-security')
    await click('Đóng')
@@ -189,10 +199,10 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.6.0',latest:'1.6.0'}),mobile)
+  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.7.0',latest:'1.7.0'}),mobile)
   await snap(mobile?'android-updates':'windows-updates')
   if(!mobile){
-    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.5.1',latest:'1.6.0',size:83000000}))
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.6.0',latest:'1.7.0',size:83000000}))
     await snap('windows-available')
   }
   if(faults.length)throw Error(faults.join('\n'))

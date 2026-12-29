@@ -1,4 +1,15 @@
-# Kiểm thử Umi Link 1.6.0
+# Kiểm thử Umi Link 1.7.0
+
+## Phiên bản 1.7.0
+
+- Đã chạy 203 kiểm thử .NET và 87 kiểm thử giao diện, giao thức và thành phần Android. Trong bộ kiểm thử có 37 điều kiện về ngân sách, 84 điều kiện về ảnh và video, cùng các tình huống ở chiều rộng 320 và 393 px.
+- Cài đè APK đã ký trên Android 15 giả lập. Ghim chat trong thanh bên, dừng tiến trình rồi mở lại. Ghim vẫn còn sau khi kết nối lại với PC. Kiểm tra chế độ cơ bản, ghim nhiều chat, ghim gốc từ Codex, hai PC có cùng mã chat và xử lý khi chỉ một phần yêu cầu lưu trữ thành công.
+- Thử đổi máy và kích hoạt nút Gửi cũ trong cùng một lượt xử lý giao diện. Với 16 lần chuyển máy liên tiếp trên trang thử độc lập, không lần nào nút cũ tạo yêu cầu gửi đến PC mới sau khi sửa. Khi quay về PC ban đầu, nội dung nháp vẫn đúng. Không gửi tin đến tài khoản thật.
+- Hai máy chủ thử nghiệm có danh tính riêng, kết nối USB chuyển tiếp và Wi-Fi mô phỏng. Mở thêm một đường hầm Internet thật cho máy chủ thử có dữ liệu mẫu. Khi kết nối qua Internet, bảng chọn xác minh được PC Wi-Fi. Đổi sang Wi-Fi, bảng chọn xác minh lại PC Internet qua TLS mà vẫn giữ phiên chính. Đã đóng đường hầm thử và thu hồi quyền thử sau khi đo.
+- Chuyển Android sang mạng tính phí. Số phiên xác minh qua Internet không tăng khi chỉ mở bảng chọn. Xác nhận thủ công một lần tạo đúng một lần kiểm tra. Thử trường hợp khóa không khớp, quyền bị thu hồi, máy chưa ghép và mạng thay đổi.
+- Đặt giới hạn thử 1 MB. Tệp video khoảng 2,37 MB bị chặn trước khi tải. Ảnh khoảng 88 KB xem được khi còn đủ ngân sách và bị chặn khi còn khoảng 0,04 MB. Đã thấy cảnh báo sau mốc 80% và tạm dừng khi còn dưới 16.384 byte. USB vẫn hoạt động. Đổi giới hạn và khởi động lại vẫn giữ số đã dùng. Khi bàn phím số đang mở, vuốt bảng lên và lưu thành công mức 150 MB.
+- Với khung chat thử dài 3 MiB và 20.000 byte còn lại trong tháng, lớp đọc dừng sau khối đầu tiên 8.192 byte. Đã kiểm tra dữ liệu chia thành các gói 113 byte và kết nối bị ngắt sau 9.001 byte. Đây là số byte lớp ứng dụng đọc, đường truyền có thể nhận trước một phần dữ liệu.
+- Bộ đếm ước tính lưu lượng của ứng dụng. Chưa đối chiếu với hóa đơn SIM, thiết bị Android thật hoặc hai PC vật lý ở hai địa điểm khác nhau trong lần thử này. Ảnh minh họa công khai sử dụng dữ liệu mẫu.
 
 ## Phiên bản 1.6.0
 

@@ -34,7 +34,9 @@ export function Library({state,phone,visible,show,current,project,connection,act
  const filter=accentless(query.trim()),matches=(entry:LibraryEntry)=>!filter||accentless(entry.title+' '+(titles.get(entry.group)||'')+' '+entry.sectionName).includes(filter)
  const rows=data.rows.filter(matches)
  const active=new Set([...state.active.map(a=>a.thread),...(state.desktopActive||[])]),waiting=new Set(state.pending.map(a=>a.thread))
- const pinned=rows.filter(t=>t.pinned||t.sectionName.toLowerCase()==='pinned'),running=rows.filter(t=>active.has(t.id))
+ const onPC=(t:LibraryEntry)=>t.pinned||t.sectionName.toLowerCase()==='pinned'
+ const pinned=rows.filter(t=>actions.pins.has(t.id)).sort(actions.pins.compare)
+ const desktopPins=rows.filter(t=>onPC(t)&&!actions.pins.has(t.id)),running=rows.filter(t=>active.has(t.id))
  const groups=data.groups.filter(g=>items.has(g.id)||g.pinned)
  const blanks=data.groups.filter(g=>!items.has(g.id)&&!g.pinned)
  const batch=(cursor='')=>{
@@ -94,7 +96,7 @@ export function Library({state,phone,visible,show,current,project,connection,act
  const row=(t:LibraryEntry,detail=false)=>{
    const isActive=active.has(t.id),message=waiting.has(t.id)
    return <button key={t.id} className={'lib-entry '+(t.id===current?'selected':'')+(message?' needs-reply':'')} {...actions.bind(t)}>
-     <span className="lib-mark">{actions.mark(t.id)||(isActive?<LoaderCircle aria-label="Đang chạy" className="spin"/>:t.pinned?<Pin/>:t.own?<MessageSquare/>:<i/>)}</span>
+     <span className="lib-mark">{actions.mark(t.id)||(isActive?<LoaderCircle aria-label="Đang chạy" className="spin"/>:!t.archived&&actions.pins.has(t.id)?<Pin aria-label="Đã ghim" className="pinned-local"/>:onPC(t)?<Pin/>:t.own?<MessageSquare/>:<i/>)}</span>
      <span className="lib-copy"><span>{t.title}</span>{(detail||message||isActive)&&<small>{message?'Chờ trả lời':isActive?'Đang chạy':titles.get(t.group)||t.sectionName}</small>}</span>
      <time>{ago(t.updated)}</time>
    </button>
@@ -105,7 +107,7 @@ export function Library({state,phone,visible,show,current,project,connection,act
     <div className="lib-group-top">
      <button className="lib-toggle" aria-expanded={!!open} onClick={()=>expand(s=>({...s,[g.id]:!open}))}>
       {open?<ChevronDown/>:<ChevronRight/>}
-      <span className={'folder-symbol '+(custom?'special':'')}>{custom?<Layers/>:g.pinned?<Pin/>:open?<FolderOpen/>:<FolderClosed/>}</span>
+      <span className={'folder-symbol '+(custom?'special':'')}>{g.id==='local-pins'?<Pin className="pinned-local"/>:g.id==='pinned'?<Pin/>:custom?<Layers/>:g.pinned?<Pin/>:open?<FolderOpen/>:<FolderClosed/>}</span>
       <b>{g.name}</b><small>{entries.length}</small>
      </button>
      {g.project&&!actions.multi&&<IconButton label={'Trò chuyện mới trong '+g.name} onClick={()=>create(g.project)}><Plus/></IconButton>}
@@ -139,7 +141,8 @@ export function Library({state,phone,visible,show,current,project,connection,act
    {(!ready&&state.status!=='error'||loading&&!data.rows.length)&&<Loader text="Đang tải thanh bên…"/>}
    {page==='projects'&&!filter?<>
      {running.length>0&&cluster('running','Đang chạy',running)}
-     {pinned.length>0&&cluster('pinned','Đã ghim',pinned)}
+     {pinned.length>0&&cluster('local-pins','Đã ghim',pinned)}
+     {desktopPins.length>0&&cluster('pinned','Ghim từ Codex',desktopPins)}
      {sections.filter(s=>s.name.toLowerCase()!=='pinned'&&rows.some(t=>t.section===s.id)).map(s=>cluster('section-'+s.id,s.name,rows.filter(t=>t.section===s.id)))}
      {groups.length>0&&<div className="lib-label">Dự án<span>{groups.length}</span><button className="tree-toggle" onClick={()=>expand(groups.some(g=>expanded[g.id])?{}:Object.fromEntries(groups.map(g=>[g.id,true])))}>{groups.some(g=>expanded[g.id])?'Thu gọn':'Mở tất cả'}</button></div>}
      {groups.map(g=>group(g,items.get(g.id)||[]))}

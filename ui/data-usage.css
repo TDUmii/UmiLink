@@ -1,0 +1,40 @@
+.usage-form{display:flex;flex-direction:column;gap:13px;min-width:0}
+.usage-form .usage-meter{border-radius:19px;background:var(--surface2);border:1px solid var(--line2);padding:16px;--tone:var(--mint)}
+.usage-meter.warn,.usage-banner{--tone:var(--gold)}
+.usage-meter.stop,.usage-banner.stop{--tone:var(--red)}
+.usage-caption,.usage-total{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.usage-caption b{color:var(--tone);font-weight:500}
+.usage-caption svg{color:var(--tone);width:18px}
+.usage-total{justify-content:flex-start;gap:9px;align-items:baseline;margin:9px 0;font-size:14px}
+.usage-total strong{font-size:clamp(22px,7vw,31px);color:var(--text);letter-spacing:-.8px;font-weight:600;line-height:1.4}
+.usage-meter progress{display:block;width:100%;height:7px;border:none;border-radius:6px;overflow:hidden;margin:10px 0 12px;background:var(--line2);accent-color:var(--tone)}
+.usage-meter progress::-webkit-progress-bar{background:var(--line2)}
+.usage-meter progress::-webkit-progress-value{background:var(--tone);border-radius:6px}
+.usage-form .usage-toggle .row{padding:1px 0;min-height:48px}
+.usage-form .usage-toggle .row-icon{display:none}
+.usage-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.usage-presets button{min-height:43px;border-radius:12px;background:var(--surface2);border:1px solid var(--line2);font-size:12px;white-space:nowrap;letter-spacing:-.2px}
+.usage-presets button[aria-pressed=true]{color:var(--primary);background:var(--tint);border-color:var(--primary)}
+.usage-custom{display:flex;align-items:center;gap:9px}
+.usage-custom .field{flex:1;min-width:0;margin:0;min-height:48px;font-size:17px}
+.usage-custom .segments{flex:none;display:flex;width:auto;margin:0}
+.usage-custom .segments button{min-width:48px;min-height:40px}
+.usage-form p,.sheet .usage-form p{margin:0;color:var(--muted);font-size:12px;line-height:1.65}
+.sheet .usage-form p.usage-caution{color:var(--gold)}
+.usage-form .btn.full{margin:0}
+.usage-banner{display:flex;align-items:center;gap:4px;background:color-mix(in srgb,var(--tone) 9%,var(--side));color:var(--tone);flex:none;padding:0 8px;z-index:1}
+.usage-banner>button:first-child{display:flex;flex:1;align-items:center;gap:10px;min-height:48px;text-align:left;font-size:12px;font-weight:500;padding:5px 8px}
+.usage-banner>button:first-child span{flex:1;line-height:1.5}
+.usage-banner>button small{font-size:11px;display:block;font-weight:400}
+.usage-banner button svg{width:17px}
+.usage-banner .icon-btn{width:42px;height:42px}
+@media(max-width:350px){.usage-presets{gap:4px}.usage-presets button{font-size:11px}.usage-meter .usage-caption{font-size:11px}}
+.usage-help summary{display:list-item;cursor:pointer;font-size:13px;color:var(--muted);line-height:36px}
+.usage-help[open] p{padding-block:4px}
+@media(max-height:620px){
+ .sheet .usage-form{gap:8px}
+ .usage-form .usage-meter{padding:12px 14px}
+ .usage-meter .usage-total{margin:4px 0}
+ .usage-meter progress{margin:6px 0 7px}
+ .usage-form .usage-toggle .row{min-height:42px}
+}

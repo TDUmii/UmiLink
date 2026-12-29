@@ -142,6 +142,63 @@ public sealed class PairAndRemoteTests
     private static string Proof(string key,string pc,string phone,string nonce)=>Convert.ToBase64String(
         HMACSHA256.HashData(Convert.FromBase64String(key),InternetProof.Input(pc,phone,nonce)));
     [Theory]
+    [InlineData("wifi")]
+    [InlineData("usb")]
+    [InlineData("remote")]
+    public async Task PresenceDoesNotReplaceTheActiveSessionOrDiscloseItsContent(string via)
+    {
+        using var a=new Scratch();using var b=new Scratch();using var pc=new Storage(a.Path);using var phone=new Storage(b.Path);
+        var key=InternetProof.NewKey();
+        pc.Change(s=>s with{Lan=true,Usb=true,Internet=true,Paired=[new Trust(phone.Key,"Test",Json.Now,Internet:true,InternetKey:key,Provisioned:true)]});
+        using var engine=new CodexEngine(pc);
+        using var server=new LinkServer(pc,engine,transport:new Route());
+        using var active=new Connection();await active.Open(server,phone,pc,"usb");
+        await active.Send(new{op="connect",host=server.Id,controls=true,pairAck=true});
+        await active.Next("controls");Assert.True(server.Online);
+        string rid=Guid.NewGuid().ToString("D");
+        using var other=new Connection();await other.Open(server,phone,pc,via);
+        await other.Send(new{op="presence",host=server.Id,rid,boundInternet=true});
+        if(via=="remote"){
+            var challenge=await other.Next();Assert.Equal("remoteProof",challenge.Str("kind"));
+            await other.Send(new{op="remoteProof",proof=Proof(key,pc.Key,phone.Key,challenge.Str("nonce"))});
+        }
+        var response=await other.Next();
+        Assert.Equal("presence",response.Str("kind"));Assert.Equal(server.Id,response.Str("id"));Assert.Equal(rid,response.Str("rid"));
+        Assert.Equal(3,response.EnumerateObject().Count());
+        await other.Handler.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.False(active.Handler.IsCompleted);Assert.True(server.Online);Assert.False(server.PairOpen);
+        await active.Send(new{op="sync"});Assert.Equal("controls",(await active.Next("controls")).Str("kind"));
+    }
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("invalid-id")]
+    [InlineData("other-pc")]
+    [InlineData("wrong-key")]
+    [InlineData("revoked")]
+    [InlineData("missing-proof")]
+    public async Task PresenceRejectsUnpairedOrUnprovenChecksWithoutPairingOrOpeningAChat(string mode)
+    {
+        using var a=new Scratch();using var b=new Scratch();using var pc=new Storage(a.Path);using var phone=new Storage(b.Path);
+        var key=InternetProof.NewKey();
+        bool remote=mode is "wrong-key" or "revoked" or "missing-proof";
+        pc.Change(s=>s with{Lan=true,Internet=true,Paired=mode=="unknown"?[]:[new Trust(phone.Key,"Test",Json.Now,Internet:true,InternetKey:key,Provisioned:true)]});
+        using var engine=new CodexEngine(pc);using var server=new LinkServer(pc,engine,transport:new Route());
+        int prompts=0;server.Pairing+=()=>prompts++;
+        server.Permit(true);
+        using var peer=new Connection();await peer.Open(server,phone,pc,remote?"remote":"wifi");
+        await peer.Send(new{op="presence",host=mode=="other-pc"?"Different":server.Id,rid=mode=="invalid-id"?"xxx":Guid.NewGuid().ToString("D"),
+            boundInternet=mode!="missing-proof",pairAck=true});
+        if(remote&&mode!="missing-proof"){
+            var challenge=await peer.Next();Assert.Equal("remoteProof",challenge.Str("kind"));
+            if(mode=="revoked")server.DevicePolicy(phone.Key,"internet",false);
+            await peer.Send(new{op="remoteProof",proof=Proof(mode=="wrong-key"?InternetProof.NewKey():key,pc.Key,phone.Key,challenge.Str("nonce"))});
+        }
+        await peer.Handler.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.False(server.Online);Assert.Equal(0,prompts);
+        Assert.Equal(mode=="unknown"?0:1,pc.Current.Paired.Length);
+        await Assert.ThrowsAnyAsync<IOException>(()=>peer.Next());
+    }
+    [Theory]
     [InlineData("valid")]
     [InlineData("other-key")]
     [InlineData("other-device")]

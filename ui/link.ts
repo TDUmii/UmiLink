@@ -1,4 +1,5 @@
 import {useEffect,useRef} from 'react'
+import {flushSync} from 'react-dom'
 
 export interface Project {id:string;name:string;write:boolean;path?:string}
 export interface Model {id:string;name:string;efforts:string[];effort:string;default:boolean;tiers?:string[];tier?:string}
@@ -26,10 +27,11 @@ export interface PC {
 }
 export interface Found {id:string;name:string;via:string;known:boolean;pair:boolean;ip:string}
 export interface Invite {code:string;qr:string;remaining:number}
+export interface HostPresence {state:'online'|'checking'|'nearby'|'metered'|'budget'|'unreachable';via:string}
 export interface Phone {
   invite?:Invite;alias?:string
   name:string;ip:string;selected:string;host:string;status:string;via:string;mode:string
-  hosts:Found[];saved:{id:string;name:string;alias?:string;mode?:string;used?:number;remote?:boolean;available?:boolean}[];stats:Peer|null
+  hosts:Found[];saved:{id:string;name:string;alias?:string;mode?:string;used?:number;remote?:boolean;available?:boolean;presence?:HostPresence}[];stats:Peer|null
   remoteEnabled?:boolean;remoteAvailable?:boolean;remoteHint?:string
   error:string;code:string;confirmed:boolean;pcConfirmed:boolean;manual:boolean;fast:boolean;touchReady:boolean;voiceReady?:boolean
 }
@@ -48,7 +50,7 @@ declare global {
 }
 export const mobile=!!window.UmiAndroid
 const listeners=new Set<(packet:Packet)=>void>()
-let buffer=new Map<string, Packet>(),frame=0,selectedPc=''
+let buffer=new Map<string, Packet>(),frame=0,selectedPc='',pcGeneration=0
 function flush(){
   const items=Array.from(buffer.values());buffer.clear();frame=0
   for(const item of items)for(const fn of listeners)fn(item)
@@ -57,7 +59,12 @@ function receive(event:MessageEvent){
   const p=typeof event.data==='string'?JSON.parse(event.data):event.data
   if(!p||typeof p.kind!=='string')return
   if(mobile&&p.kind==='mobile'&&typeof p.selected==='string'&&p.selected!==selectedPc){
-    cancelAnimationFrame(frame);buffer.clear();frame=0;selectedPc=p.selected
+    cancelAnimationFrame(frame);buffer.clear();frame=0;selectedPc=p.selected;pcGeneration++
+    // The bridge changes the destination immediately. Retire the previous
+    // composer's handlers in this same event, even under heavy WebView load.
+    const before=[...listeners]
+    flushSync(()=>{for(const fn of before)fn(p)})
+    return
   }
   if(p.kind==='delta'){
     const key=p.thread+':'+p.item
@@ -81,6 +88,13 @@ export function send(op:string,data:Record<string,unknown>={}){
   const packet={op,...data,...(mobile&&/^[A-F0-9]{24}$/.test(selectedPc)?{_pc:selectedPc}:{})}
   if(mobile)window.UmiAndroid?.send(JSON.stringify(packet))
   else window.chrome?.webview?.postMessage(packet)
+}
+// A delayed read, timer or callback from a retired chat must not inherit
+// another PC's address, including after switching away and back.
+export function senderForPc(host?:string):typeof send{
+  if(!mobile)return send
+  const generation=pcGeneration
+  return (op,data)=>{if(generation===pcGeneration&&host===selectedPc)send(op,data)}
 }
 export const copy=(text:string)=>send('copy',{text})
 export const transport=(via:string)=>via==='usb'?'USB':via==='remote'?'Internet':'Wi-Fi'

@@ -28,3 +28,8 @@
 .mobile .phone-drawer:has(.thread-selection) :is(.drawer-actions,.drawer-pending,.drawer-foot){display:none}
 .mobile .phone-drawer .lib-entry:active{background:var(--surface2)}
 @media(max-width:365px){.selection-top{gap:5px}.selection-top strong,.selection-top .check-many{font-size:12px}.selection-actions .btn{font-size:12px}}
+
+.app .pinned-local{color:var(--primary);fill:color-mix(in srgb,var(--primary) 20%,transparent)}
+.selection-actions .btn.pin-group{color:var(--primary);background:var(--tint)}
+.selection-actions:has(.pin-group) .btn{flex:1 1 auto;padding-inline:5px;font-size:12px;gap:5px;white-space:nowrap}
+@media(max-width:360px){.selection-actions:has(.pin-group){gap:4px}.selection-actions:has(.pin-group) .btn svg{height:14px;width:14px}}

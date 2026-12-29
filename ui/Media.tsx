@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react'
 import {CircleAlert,Download,Film,Image as ImageIcon,LoaderCircle,Maximize,Minus,Play,Plus,RefreshCw,RotateCw,Settings2,Signal,ShieldCheck,Wifi} from 'lucide-react'
 import {mobile,send,uid,usePackets,type MediaRef,type Part} from './link'
+import {DataUsageSheet} from './DataUsage'
 import {Button,GroupTitle,IconButton,Row,Sheet,Switch} from './Shared'
 
 export type MediaSelection={entry:MediaRef;thread:string;project:string;item:string;cursor:string;index:number}
@@ -161,6 +162,7 @@ export function MediaViewer({view,close}:{view:MediaSelection;close:()=>void}){
    return()=>{document.removeEventListener('visibilitychange',hide);stop()}
  },[])
  const exit=()=>{stop();close()}
+ const budget=problem?.code==='budget'
  const blocked=problem?.code==='blocked',confirm=problem?.code==='confirm',allowed=problem?.code==='allowed'
  const percent=m.size?Math.min(99,Math.floor(received*100/m.size)):0
  return <>
@@ -170,20 +172,21 @@ export function MediaViewer({view,close}:{view:MediaSelection;close:()=>void}){
       <Photo url={url} name={m.name} failed={()=>fail('Không đọc được ảnh. Hãy kiểm tra định dạng trên PC.')}/>:
      <div className="media-state" role="status">
       <div className={'media-symbol'+(problem?' problem':'')}>{allowed?<ShieldCheck/>:blocked?<Wifi/>:confirm?<Signal/>:problem?<CircleAlert/>:<LoaderCircle className="spin"/>}</div>
-      <strong>{allowed?'Đã cho phép trong Cài đặt':blocked?'Đã chặn để tiết kiệm dữ liệu':confirm?'Tải video '+size(m.size)+'?':problem?'Chưa mở được tệp':received?'Đang tải · '+percent+'%':'Đang mở '+(video?'video':'ảnh')+'…'}</strong>
+      <strong>{budget?'Vượt ngân sách dữ liệu':allowed?'Đã cho phép trong Cài đặt':blocked?'Đã chặn để tiết kiệm dữ liệu':confirm?'Tải video '+size(m.size)+'?':problem?'Chưa mở được tệp':received?'Đang tải · '+percent+'%':'Đang mở '+(video?'video':'ảnh')+'…'}</strong>
       {problem?<p>{problem.message}</p>:<>
        {m.size>0&&<span className="media-bytes">{received?size(received)+' / ':''}{size(m.size)}</span>}
        {received>0&&<progress max={m.size} value={received} aria-label="Đang nhận tệp"/>}
       </>}
       <div className="media-actions">
+       {budget&&<Button className="primary" onClick={()=>settings(true)}><Signal/>Xem ngân sách</Button>}
        {blocked&&<Button className="primary" onClick={()=>settings(true)}><Settings2/>Mở cài đặt</Button>}
-       {problem?<Button className={blocked?'ghost':'primary'} onClick={()=>start(confirm)}>{confirm||allowed?<Download/>:<RefreshCw/>}{confirm?'Tải '+size(m.size):allowed?video?'Xem dung lượng':'Tải ảnh':'Thử lại'}</Button>:
+       {problem?<Button className={blocked||budget?'ghost':'primary'} onClick={()=>start(confirm)}>{confirm||allowed?<Download/>:<RefreshCw/>}{confirm?'Tải '+size(m.size):allowed?video?'Xem dung lượng':'Tải ảnh':'Thử lại'}</Button>:
         <Button className="ghost" onClick={exit}>Dừng tải</Button>}
        {confirm&&<Button className="ghost" onClick={exit}>Hủy</Button>}
       </div>
      </div>}
    </div>
   </Sheet>
-  {options&&<MediaSettings close={()=>settings(false)}/>}
+  {options&&(budget?<DataUsageSheet close={()=>settings(false)}/>:<MediaSettings close={()=>settings(false)}/>)}
  </>
 }

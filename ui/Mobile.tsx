@@ -1,4 +1,4 @@
-import {useState,type ReactNode} from 'react'
+import {useEffect,useState,type ReactNode} from 'react'
 import {HostPicker,PcPicker,changePc} from './HostPicker'
 import {ArrowLeftRight} from 'lucide-react'
 import './host-picker.css'
@@ -6,6 +6,8 @@ import {ArrowRight,Check,ChevronRight,ChevronLeft,CircleHelp,Info,Link2,LoaderCi
 import {DevicePanel,useDeviceStatus} from './DeviceAccess'
 import {PhoneInvite} from './Pairing'
 import {StoragePanel} from './StoragePanel'
+import {DataAllowance,DataUsageSheet,UsageBanner,usageText,type Usage} from './DataUsage'
+import {Signal} from 'lucide-react'
 import {MediaSettings} from './Media'
 import {Images,SquareTerminal} from 'lucide-react'
 import {TerminalSheet} from './Terminal'
@@ -22,6 +24,8 @@ interface Props {phone:Phone;controls?:Controls;state:State;page:Page;go:(page:P
 const tabs=[['chats','Hội thoại',MessagesSquare],['home','Kết nối',Link2],['settings','Cài đặt',Settings2]] as const
 export function Mobile({phone:p,controls,state,page,go,light,theme,children,inChat,back,alerts}:Props){
  const [sheet,show]=useState('')
+ const [usage,setUsage]=useState<Usage>()
+ useEffect(()=>send("dataUsage"),[])
  const device=useDeviceStatus()
  const update=useUpdates()
  const [address,setAddress]=useState('')
@@ -31,6 +35,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
  const busy=['reconnecting','connecting'].includes(p.status)
  const verify=p.status==='pairing'
  const method=p.mode
+ const held=!!usage?.paused&&busy&&method!=='usb'
  const local=p.stats
  const close=()=>show('')
  const scan=()=>{send('scan');setRefreshing(true);setTimeout(()=>setRefreshing(false),1600)}
@@ -43,6 +48,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
  const pickPcButton=(scan:boolean)=><button className={'pick-pc'+(scan?' scan-pcs':'')} onClick={switcher}>
   <ArrowLeftRight/>{scan?'Chọn máy tính':'Đổi PC'}</button>
  usePackets(m=>{
+  if(m.kind==='dataUsage')setUsage(m as unknown as Usage)
   if(m.kind==='mobile'&&m.status!=='online'&&(sheet==='power'||sheet==='terminal'))close()
   if(m.kind==='controls'&&m.pending&&sheet==='power')close()
   if(m.kind!=='back')return
@@ -68,13 +74,14 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
  const scanpage=<>
    {top}
    <div className="phone-hero"><Landscape small/><div className="dots"/><span className="halo"/></div>
-   <div className="phone-intro"><h1>{busy?(p.status==='reconnecting'?'Đang kết nối lại':'Đang kết nối'):'Kết nối với PC'}</h1>
+   <div className="phone-intro"><h1>{held?'Đã tạm dừng':busy?(p.status==='reconnecting'?'Đang kết nối lại':'Đang kết nối'):'Kết nối với PC'}</h1>
    {!busy&&<p>Ghép lần đầu qua USB hoặc Wi-Fi.</p>}</div>
    {modes}
    {!p.manual&&p.saved.length>0&&pickPcButton(true)}
    {!p.manual&&!busy&&<Button className="primary full invite-btn" onClick={()=>send('invitation')}><QrCode/>Mã ghép và QR</Button>}
    {p.error&&<ErrorBox text={p.error} action={scan}/>}
-   {busy?<div className="panel joining"><Row icon={<LoaderCircle className="spin"/>} color="violet" title={p.host||'PC'} sub={p.remoteHint||((method==='remote'||p.via==='remote')?'Qua Internet':method==='auto'?'USB · Wi-Fi'+(p.remoteAvailable?' · Internet':''):transport(method))} end={<Button className="thin" onClick={skip}>Hủy</Button>}/></div>:
+   {held?<div className="panel joining"><Row icon={<Signal/>} color="violet" title={p.alias||p.host||'PC'} sub="Dùng USB hoặc Wi-Fi không tính phí" end={<Button className="thin" onClick={()=>show('usage')}>Ngân sách</Button>}/></div>:
+   busy?<div className="panel joining"><Row icon={<LoaderCircle className="spin"/>} color="violet" title={p.host||'PC'} sub={p.remoteHint||((method==='remote'||p.via==='remote')?'Qua Internet':method==='auto'?'USB · Wi-Fi'+(p.remoteAvailable?' · Internet':''):transport(method))} end={<Button className="thin" onClick={skip}>Hủy</Button>}/></div>:
     <><GroupTitle extra={<IconButton label="Quét lại" onClick={scan}><RefreshCw className={refreshing?'spin':''}/></IconButton>}>Máy tính gần đây</GroupTitle>
      <div className="panel found">
      {scanned.size>0?Array.from(scanned).map(([id,items])=>{
@@ -92,9 +99,9 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
       {p.saved.filter(d=>!scanned.has(d.id)).map(d=><Row key={d.id} title={d.alias||d.name} icon={<Monitor/>} sub={d.available?'Internet':undefined} action={()=>changePc(d.id,method==='remote'&&!d.available?'auto':method==='auto'?d.mode||'auto':method)}/>)}
      </div></>}
     </>}
-   {busy&&p.remoteHint&&<button type="button" className="text-link manual retry-remote" disabled={refreshing} onClick={scan}><RefreshCw className={refreshing?'spin':''}/>Thử lại ngay</button>}
+   {busy&&!held&&p.remoteHint&&<button type="button" className="text-link manual retry-remote" disabled={refreshing} onClick={scan}><RefreshCw className={refreshing?'spin':''}/>Thử lại ngay</button>}
    {p.remoteEnabled&&<button className="text-link manual" onClick={internet}><Globe2/>Địa chỉ Internet</button>}
-   {method!=='remote'&&<button className="text-link manual" onClick={()=>send('manual')}><Network/>Kết nối bằng IP</button>}
+   {!held&&method!=='remote'&&<button className="text-link manual" onClick={()=>send('manual')}><Network/>Kết nối bằng IP</button>}
   </>
  const pairing=<div className="verify-phone">
     <IconButton label="Hủy" onClick={skip}><ChevronLeft/></IconButton><div className="verification-symbol"><ShieldCheck/></div>
@@ -125,6 +132,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
     {alerts.enabled&&!alerts.granted&&<Row title="Cấp quyền thông báo" sub="Cho phép hiện câu hỏi khi dùng ứng dụng khác" icon={<BellRing/>} action={()=>send('alertPermission')}/>}
     {alerts.background&&alerts.granted&&active&&!alerts.running&&<Row title="Kết nối nền chưa sẵn sàng" sub="Chạm để thử lại khi ứng dụng đang mở" icon={<RefreshCw/>} action={()=>send('background',{value:true})}/>}
     <Row title="Quyền và kết nối nền" icon={<ShieldCheck/>} color="green" action={()=>show('device')}/>
+    <Row title="Dữ liệu di động" icon={<Signal/>} color="green" sub={usageText(usage)} action={()=>show('usage')}/>
     <Row title="Ảnh và video" icon={<Images/>} color="blue" action={()=>show('media')}/>
     <Row title="Bộ nhớ tạm" icon={<HardDrive/>} color="violet" action={()=>show('storage')}/>
     <Row title="Giao diện sáng" icon={light?<Sun/>:<Moon/>} end={<Switch label="Giao diện sáng" value={light} set={theme}/>}/>
@@ -137,7 +145,8 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
 
  </>
  const view=active||page==='settings'?page:'home'
- return <div className="phone-shell">
+ return <DataAllowance.Provider value={usage}><div className="phone-shell">
+  {usage&&<UsageBanner u={usage} usb={active&&p.via==='usb'} open={()=>show('usage')}/>}
   {active&&controls?.pending&&<PowerBanner pending={controls.pending}/>}
   <div className="mobile-scroll scroll" hidden={view==='chats'} key={view+(verify?'pair':active?'online':'scan')}>
    <div className={'mobile-page '+(view==='home'?(active?'connected-page':'scanning'):'')}>
@@ -148,7 +157,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
   {!verify&&view!=='chats'&&<nav className="mobile-nav">
    {tabs.map(([tab,name,Icon])=><button type="button" className={view===tab?'selected':''} disabled={!active&&tab==='chats'} key={tab} onClick={()=>go(tab)}><div><Icon/>{tab==='chats'&&state.pending.length>0&&<Dot/>}</div>{name}</button>)}
   </nav>}
-  {sheet==='pcs'?<HostPicker phone={p} blocked={!!controls?.pending} close={close} add={addPc}/>:sheet==='terminal'&&active?<TerminalSheet name={p.host} enabled={!!controls?.terminal} close={close}/>:sheet==='media'?<MediaSettings close={close}/>:sheet==='storage'?<StoragePanel close={close}/>:sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
+  {sheet==='usage'?<DataUsageSheet close={close}/>:sheet==='pcs'?<HostPicker phone={p} blocked={!!controls?.pending} close={close} add={addPc}/>:sheet==='terminal'&&active?<TerminalSheet name={p.host} enabled={!!controls?.terminal} close={close}/>:sheet==='media'?<MediaSettings close={close}/>:sheet==='storage'?<StoragePanel close={close}/>:sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
    sheet==='internet'?<Sheet title="Truy cập từ xa" icon={<Globe2/>} close={close}>
     {p.remoteEnabled?<><Row icon={<ShieldCheck/>} title={p.host||'Máy tính'} sub={p.remoteAvailable?'Đã đăng ký Internet':'Đang chờ địa chỉ'} color="green"/>
      <p>Chế độ Tự động ưu tiên USB, sau đó đến Wi-Fi và Internet.</p>
@@ -183,5 +192,5 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
     <p>{sheet==='forget'?'Bạn cần xác nhận lại mã khi ghép máy tính này lần sau.':'Tác vụ đang chạy vẫn tiếp tục trên PC. Bạn có thể kết nối lại bất cứ lúc nào.'}</p>
     <div className="sheet-buttons"><Button onClick={close}>Hủy</Button><Button className="danger" onClick={()=>{if(sheet==='forget'){forgetPhoneData(forget);send('forget',{id:forget})}else skip();close();go('home')}}>{sheet==='forget'?'Quên máy':'Ngắt kết nối'}</Button></div>
   </Sheet>:null}
- </div>
+ </div></DataAllowance.Provider>
 }

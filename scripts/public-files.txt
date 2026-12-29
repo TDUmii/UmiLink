@@ -17,12 +17,15 @@ android/src/vn/umi/codexlink/AppStorage.java
 android/src/vn/umi/codexlink/AppUpdates.java
 android/src/vn/umi/codexlink/CastService.java
 android/src/vn/umi/codexlink/ConnectedService.java
+android/src/vn/umi/codexlink/DataBudget.java
 android/src/vn/umi/codexlink/DeviceTools.java
+android/src/vn/umi/codexlink/HostChecks.java
 android/src/vn/umi/codexlink/Identity.java
 android/src/vn/umi/codexlink/Link.java
 android/src/vn/umi/codexlink/MainActivity.java
 android/src/vn/umi/codexlink/MediaData.java
 android/src/vn/umi/codexlink/MediaTransfer.java
+android/src/vn/umi/codexlink/MonthlyUsage.java
 android/src/vn/umi/codexlink/PairInvite.java
 android/src/vn/umi/codexlink/PcChoice.java
 android/src/vn/umi/codexlink/PhoneTerminal.java
@@ -43,6 +46,7 @@ CHANGELOG.md
 docs/HUONG-DAN.md
 docs/KIEM-THU.md
 docs/preview/android-activity.png
+docs/preview/android-budget.png
 docs/preview/android-computers.png
 docs/preview/android-connect.png
 docs/preview/android-connection.png
@@ -51,6 +55,7 @@ docs/preview/android-manage.png
 docs/preview/android-media.png
 docs/preview/android-modes.png
 docs/preview/android-pair.png
+docs/preview/android-pins.png
 docs/preview/android-power.png
 docs/preview/android-reader.png
 docs/preview/android-reply.png
@@ -143,6 +148,7 @@ tests/MediaDataTest.java
 tests/MediaTests.cs
 tests/modes.test.mjs
 tests/ModesAndActivityTests.cs
+tests/MonthlyUsageTest.java
 tests/onboarding.test.mjs
 tests/packages.lock.json
 tests/PairAndRemoteTests.cs
@@ -171,6 +177,8 @@ ui/Chat.tsx
 ui/computer.css
 ui/Computer.tsx
 ui/conversation.css
+ui/data-usage.css
+ui/DataUsage.tsx
 ui/Desktop.tsx
 ui/DeviceAccess.tsx
 ui/drafts.ts
@@ -190,6 +198,7 @@ ui/Pairing.tsx
 ui/phone-chat.css
 ui/PhoneChat.tsx
 ui/photo.ts
+ui/pins.ts
 ui/Quota.tsx
 ui/replies.css
 ui/Replies.tsx

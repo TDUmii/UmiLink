@@ -29,15 +29,18 @@
 ## Từ điện thoại đến đúng PC
 
 - **Chọn PC** bằng nút hai mũi tên trên thanh bên hoặc **Kết nối → Đổi PC**. Đặt tên riêng như Máy nhà và Văn phòng. Chọn Internet trên máy đã cấp quyền từ xa, Wi-Fi nếu đang cùng mạng, hoặc Tự động. Mỗi PC nhớ đường truyền riêng. Tại một thời điểm điện thoại điều khiển một PC.
+- **Trạng thái máy** cho biết PC đang dùng và PC nào đã xác minh trực tuyến. Kiểm tra chạy trong bảng chọn máy. Nếu mạng tính phí, chạm **Kiểm tra Internet** để kiểm tra một lần.
+- **Ghim trên điện thoại** bằng cách nhấn giữ chat. Mục **Đã ghim** tách theo PC. Mục **Ghim từ Codex** giữ các ghim đọc từ Desktop.
+- **Dữ liệu di động** trong Cài đặt cho biết dung lượng ước tính dùng chung cho các PC. Chọn mức MB hoặc GB để cảnh báo ở 80% và tạm dừng trước khi hết ngân sách. Không cần quyền hệ thống mới.
 - **Gửi thêm ngay** khi thấy vòng quay bên chat. Với lượt do Umi Link mở, Codex nhận trực tiếp tin bổ sung. Với lượt của Desktop, Umi Link tìm thao tác Chuyển hướng trên đúng tin và kiểm tra mã lượt trước khi báo thành công.
 - **Quản lý hội thoại** bằng cách nhấn giữ tên chat. Chọn nhiều để lưu trữ, khôi phục hoặc xóa tối đa 50 chat. Xóa cần xác nhận và ảnh hưởng cả PC.
 - **Ảnh và video** chỉ tải khi chạm. Xem video dưới 200 MB, tua hoặc xoay ngang. Bản xem tạm được giải phóng khi đóng hoặc rời app. Trong **Cài đặt → Ảnh và video**, quyền tải qua mạng tính phí mặc định tắt riêng cho ảnh và video.
 - **Terminal** cần bật riêng trong **Thiết bị** trên PC. Mỗi dòng lệnh phải được duyệt trên máy nhận. Windows chạy PowerShell bằng tài khoản thường, Android chạy trong tiến trình cách ly.
 - **Hạn mức** hiển thị tổng Cockpit khi có dữ liệu. Nếu thiếu, app hỏi phiên Codex hiện tại và gắn nhãn **Cá nhân** khi nhận được hạn mức.
 
-| Chọn PC | Quản lý chat | Ảnh và video |
+| Chọn PC | Ghim theo máy | Ngân sách hằng tháng |
 | --- | --- | --- |
-| ![Chọn PC theo đường truyền](docs/preview/android-computers.png) | ![Nhấn giữ chat](docs/preview/android-manage.png) | ![Xem tệp khi chạm](docs/preview/android-media.png) |
+| ![Đã xác minh PC trên Wi-Fi khi dùng Internet](docs/preview/android-computers.png) | ![Chat ghim theo máy](docs/preview/android-pins.png) | ![Ngân sách di động](docs/preview/android-budget.png) |
 
 ## Một ứng dụng cho cả hai kiểu điện thoại
 

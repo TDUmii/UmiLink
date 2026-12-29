@@ -21,7 +21,9 @@ final class Link {
     private final Consumer<String> emit;
     private final Consumer<JSONObject> events;
     private final RemoteRoutes routes;
+    private final HostChecks checks;
     final MediaTransfer media;
+    final DataBudget budget;
     private final BiConsumer<Session,JSONObject> authenticate;
     private final BiConsumer<Session,JSONObject> terminal;
     private String powerRid="",powerAction="",routeNote="";
@@ -79,26 +81,37 @@ final class Link {
         final DataOutputStream out;
         final String pin,id,via;
         final int gen;
+        private final DataBudget budget;
         boolean power,registered,enrolling;
         volatile boolean terminal;
         volatile boolean countdown;
-        Session(Identity identity,Socket tcp,String via,int gen)throws Exception{this(identity,tcp,via,gen,"");}
-        Session(Identity identity,Socket tcp,String via,int gen,String expected)throws Exception{
+        Session(Identity identity,Socket tcp,String via,int gen,String expected,DataBudget limit)throws Exception{
+            boolean usb="usb".equals(via)&&tcp.getInetAddress()!=null&&tcp.getInetAddress().isLoopbackAddress();
+            budget=usb?null:Objects.requireNonNull(limit);
+            if(budget!=null&&!"remote".equals(via))budget.connection(false);
             this.via=via;this.gen=gen;tls=identity.wrap(tcp,expected);
             pin=Identity.hash(tls.getSession().getPeerCertificates()[0].getEncoded());id=pin.substring(0,24);
             in=new DataInputStream(new BufferedInputStream(tls.getInputStream(),16384));
             out=new DataOutputStream(new BufferedOutputStream(tls.getOutputStream(),8192));
         }
-        byte[] readBytes()throws Exception{
-            int size=in.readInt();if(size<2||size>3*1024*1024)throw new IOException("size");
-            byte[] buf=new byte[size];in.readFully(buf);return buf;
+        byte[] readBytes()throws Exception{return readBytes(3*1024*1024);}
+        private byte[] readBytes(int max)throws Exception{
+            if(budget!=null&&budget.paused())throw new DataBudget.Limit();
+            int size=in.readInt();if(size<2||size>max)throw new IOException("size");
+            byte[] buf=new byte[size];
+            if(budget==null)in.readFully(buf);
+            else MonthlyUsage.readFrame(in,buf,budget::received);
+            return buf;
         }
-        JSONObject read()throws Exception{return new JSONObject(new String(readBytes(),StandardCharsets.UTF_8));}
-        synchronized void sendBytes(byte[] bytes)throws IOException{out.writeInt(bytes.length);out.write(bytes);out.flush();}
+        JSONObject readSmall()throws Exception{return new JSONObject(new String(readBytes(2048),StandardCharsets.UTF_8));}
+        synchronized void sendBytes(byte[] bytes)throws IOException{
+            if(budget!=null)budget.sending(bytes.length);
+            out.writeInt(bytes.length);out.write(bytes);out.flush();
+        }
         synchronized void send(JSONObject json)throws IOException{
             byte[] bytes=json.toString().getBytes(StandardCharsets.UTF_8);
             if(bytes.length>1220000)throw new IOException("size");
-            out.writeInt(bytes.length);out.write(bytes);out.flush();
+            sendBytes(bytes);
         }
         void close(){try{tls.close();}catch(Exception ignored){}}
     }
@@ -149,8 +162,10 @@ final class Link {
     }
     Link(Context context,Consumer<String> out,Consumer<JSONObject> events,BiConsumer<Session,JSONObject> auth,BiConsumer<Session,JSONObject> terminal){
         app=context.getApplicationContext();emit=out;this.events=events;prefs=app.getSharedPreferences("link-v1",Context.MODE_PRIVATE);
-        routes=new RemoteRoutes(prefs);authenticate=auth;this.terminal=terminal;
-        media=new MediaTransfer(app,emit,s->uiVisible&&same(s),writer,pool);
+        budget=new DataBudget(app,emit);
+        routes=new RemoteRoutes(prefs,budget);
+        checks=new HostChecks(this,prefs,routes,budget);authenticate=auth;this.terminal=terminal;
+        media=new MediaTransfer(app,emit,s->uiVisible&&same(s),writer,pool,budget);
         String model=Build.MODEL;
         if(!model.toLowerCase(Locale.ROOT).contains(Build.MANUFACTURER.toLowerCase(Locale.ROOT)))model=Build.MANUFACTURER+" "+model;
         label=model;
@@ -171,7 +186,7 @@ final class Link {
                 }catch(Exception e){fail("Không tạo được danh tính Android. Hãy mở khóa máy và thử lại.");}
             });
         }
-        publish();media.settings();
+        publish();media.settings();budget.status();
         if(live!=null)transmit(obj("op","sync"));
     }
     boolean same(Session s){return s!=null&&s==live&&s.gen==generation&&!closed&&foreground;}
@@ -224,6 +239,7 @@ final class Link {
     private void resetRoute(){
         remoteFailures=0;remoteRetry=0;retryAt=0;routeNote="";localUntil=now()+3200;
     }
+    synchronized void checksChanged(){if(browsing())publish();}
     private boolean browsing(){return uiVisible&&now()<browseUntil;}
     private boolean discoverable(){return foreground&&!idleConnection()&&(!"remote".equals(mode)||manual||browsing());}
     private String nickname(String id){return prefs.getString("alias."+id,"");}
@@ -248,7 +264,7 @@ final class Link {
     }
     private String known(String id){return prefs.getString("pin."+id,"");}
     synchronized void visible(boolean visible){
-        uiVisible=visible;if(!visible){browseUntil=0;media.clear(true);}updatePowerMode();
+        uiVisible=visible;if(!visible){browseUntil=0;checks.stop();media.clear(true);budget.flush();}updatePowerMode();
         if(!visible&&(manual||invitation!=null||"pairing".equals(status))){disconnect();return;}
         if(idleConnection())closeDiscovery();
     }
@@ -279,7 +295,7 @@ final class Link {
             hosts.put(obj("id",h.id,"name",h.name,"via",h.via,"ip",h.via.equals("usb")?"":h.address.getHostAddress(),
                 "known",!known(h.id).isEmpty(),"pair",h.pair));
         for(String key:prefs.getAll().keySet())if(key.startsWith("pin.")){
-            String id=key.substring(4);saved.put(obj("id",id,"name",prefs.getString("name."+id,"PC"),"remote",routes.enabled(id),"available",routes.available(id),"alias",nickname(id),"mode",prefs.getString("mode."+id,"auto"),"used",prefs.getLong("used."+id,0)));
+            String id=key.substring(4);saved.put(obj("id",id,"name",prefs.getString("name."+id,"PC"),"remote",routes.enabled(id),"available",routes.available(id),"alias",nickname(id),"mode",prefs.getString("mode."+id,"auto"),"used",prefs.getLong("used."+id,0),"presence",checks.view(id)));
         }
         Session session=live;
         JSONObject packet=obj("kind","mobile","name",label,"ip",ip,"status",status,"selected",selected,"host",display,"alias",nickname(selected),
@@ -295,8 +311,9 @@ final class Link {
         final Session s=live;
         if(s==null||!"online".equals(status)){if(!"sync".equals(msg.optString("op")))emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","PC chưa kết nối. Tin nhắn chưa được gửi.").toString());return;}
         writer.execute(()->{try{if(live!=s)throw new IOException();
-            if(!msg.optString("image").isEmpty()&&!media.imageUpload(s,msg.optString("rid")))return;
+            if(!msg.optString("image").isEmpty()&&!media.imageUpload(s,msg.optString("rid"),msg.optString("image").length()))return;
             s.send(msg);}
+            catch(DataBudget.Limit limit){emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Chưa gửi. "+DataBudget.STOP).toString());if(budget.paused())s.close();}
             catch(Exception e){s.close();emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Mất đường truyền. Hãy kiểm tra hội thoại trước khi gửi lại.").toString());}});
     }
     synchronized void action(JSONObject msg){
@@ -309,9 +326,17 @@ final class Link {
         switch(op){
             case "browseHosts":
                 browseUntil=uiVisible&&msg.optBoolean("value")?now()+90000:0;
-                if(browsing()){pool.execute(this::usbProbe);pool.execute(this::tick);}
-                else if("remote".equals(mode))closeDiscovery();
+                if(browsing()){
+                    checks.start(msg.optBoolean("refresh"));
+                    pool.execute(this::usbProbe);pool.execute(this::tick);
+                }else{checks.stop();if("remote".equals(mode))closeDiscovery();}
                 publish();return;
+            case "checkHost":
+                if(browsing()&&known(id).length()==64&&msg.optBoolean("confirmed")){
+                    checks.request(id);pool.execute(this::tick);
+                }
+                return;
+            case "presence":return;
             case "hostAlias":
                 if(!uiVisible||!id.matches("[A-F0-9]{24}")||known(id).length()!=64)return;
                 String alias=PcChoice.nickname(msg.optString("name"));
@@ -323,6 +348,10 @@ final class Link {
                 return;
             case "terminalDecision":case "terminalResult":case "terminalPhone":return;
             case "manageThreads":if(uiVisible&&same(live))transmit(msg);return;
+            case "dataUsage":budget.status();return;
+            case "dataCap":
+                if(uiVisible){budget.configure(msg);retryAt=0;remoteRetry=0;pool.execute(this::tick);}
+                return;
             case "mediaSettings":media.settings();return;
             case "mediaSetting":if(uiVisible)media.setting(msg);return;
             case "mediaOpen":case "photo":media.start(live,msg,"photo".equals(op));return;
@@ -403,7 +432,7 @@ final class Link {
                 publish();pool.execute(this::tick);pool.execute(this::usbProbe);break;
             case "forget":
                 if(!id.matches("[A-F0-9]{24}"))return;
-                routes.forget(id);
+                checks.forget(id);routes.forget(id);
                 prefs.edit().remove("pin."+id).remove("name."+id).remove("mode."+id).remove("alias."+id).remove("used."+id).apply();
                 if(id.equals(selected))disconnect();else{if(id.equals(prefs.getString("last","")))prefs.edit().remove("last").apply();publish();}
                 break;
@@ -418,6 +447,7 @@ final class Link {
         resetRoute();prefs.edit().remove("last").putString("mode",mode).apply();publish();
     }
     private synchronized void cancelConnections(){
+        checks.stop();browseUntil=0;
         media.clear(true);
         CastService.stop("");castEnded(castToken,"Đã ngắt kết nối.");
         generation++;working=false;clearChallenge();invitation=null;manual=false;pcApproved=false;needPairAck=false;
@@ -475,27 +505,41 @@ final class Link {
     }
     private synchronized boolean shouldJoin(Host h){
         return foreground&&canDialLocal()&&(!working||waitingForRemote())&&!manual&&selected.equals(h.id)&&useWifi()
-            &&!status.equals("error")&&now()>=retryAt&&!("auto".equals(mode)&&fresh(selected+"usb"));
+            &&!budget.paused()&&!status.equals("error")&&now()>=retryAt&&!("auto".equals(mode)&&fresh(selected+"usb"));
     }
-    private void join(Host h){
+    private void sendWifiJoin(Host h){
+        // Status checks must not overwrite the address expected by a normal dial.
         DatagramSocket udp=discovery;
         if(udp==null||listener==null)return;
         try{
-            expected=h.address.getHostAddress();
             byte[] payload=("UML1|JOIN|"+h.nonce).getBytes(StandardCharsets.US_ASCII);
             udp.send(new DatagramPacket(payload,payload.length,h.address,h.port));
         }catch(IOException ignored){}
     }
+    private void join(Host h){
+        if(discovery==null||listener==null)return;
+        expected=h.address.getHostAddress();
+        sendWifiJoin(h);
+    }
+    private boolean wifiListening(){
+        return foreground&&!closed&&!ip.isEmpty()&&(browsing()||manual||!selected.isEmpty()&&canDialLocal()&&useWifi());
+    }
+    private synchronized boolean admit(Socket tcp){
+        if(!tcp.getInetAddress().isSiteLocalAddress())return false;
+        boolean regular=manual||!selected.isEmpty()&&useWifi()&&canDialLocal()&&tcp.getInetAddress().getHostAddress().equals(expected);
+        if(regular&&begin(tcp,"wifi",selected))return true;
+        return browsing()&&checks.accept(tcp,identity);
+    }
     private void acceptLoop(){
         while(!closed){
-            if(!foreground||ip.isEmpty()||(!manual&&(selected.isEmpty()||!canDialLocal()||!useWifi()))){nap(180);continue;}
+            if(!wifiListening()){nap(180);continue;}
             String bound=ip;
             try(ServerSocket ss=new ServerSocket()){
                 ss.setReuseAddress(true);ss.bind(new InetSocketAddress(InetAddress.getByName(bound),PHONE),4);ss.setSoTimeout(850);listener=ss;
-                while(foreground&&!closed&&ip.equals(bound)&&canDialLocal()&&(manual||(!selected.isEmpty()&&useWifi()))){
+                while(wifiListening()&&ip.equals(bound)){
                     Socket tcp;
                     try{tcp=ss.accept();}catch(SocketTimeoutException ignored){continue;}
-                    if(!tcp.getInetAddress().isSiteLocalAddress()||(!manual&&!tcp.getInetAddress().getHostAddress().equals(expected))||!begin(tcp,"wifi",selected))tcp.close();
+                    if(!admit(tcp))tcp.close();
                 }
             }catch(Exception ignored){nap(450);}
             finally{listener=null;}
@@ -506,12 +550,13 @@ final class Link {
         if(!foreground||closed||identity==null||idleConnection()||!browsing()&&("wifi".equals(mode)||"remote".equals(mode))||(working&&!waitingForRemote()&&!browsing())||(live!=null&&"usb".equals(live.via)))return;
         try(Socket tcp=new Socket()){
             tcp.connect(new InetSocketAddress("127.0.0.1",USB),800);
-            Session s=new Session(identity,tcp,"usb",generation);
+            Session s=new Session(identity,tcp,"usb",generation,"",budget);
             try{
-                s.send(obj("op","probe"));JSONObject offer=s.read();
+                s.send(obj("op","probe"));JSONObject offer=s.readSmall();
                 if(!"offer".equals(offer.optString("kind"))||!s.id.equals(offer.optString("id")))return;
                 remember(new Host(s.id,offer.optString("name","PC"),"usb",tcp.getInetAddress(),USB,"",offer.optBoolean("pair")));
                 synchronized(this){
+                    if(browsing()&&checks.usb(s,offer.optBoolean("trusted")))publish();
                     if(waitingForRemote()&&selected.equals(s.id)&&known(s.id).equals(s.pin))begin(null,"usb",s.id);
                 }
             }finally{s.close();}
@@ -521,6 +566,12 @@ final class Link {
     private synchronized void tick(){
         if(!foreground||closed||identity==null)return;
         try{
+            budget.tick();
+            boolean paused=budget.paused();
+            if(paused&&live!=null&&!"usb".equals(live.via)){
+                cancelConnections();status="reconnecting";routeNote=DataBudget.STOP;publish();
+            }
+            if(!paused&&DataBudget.STOP.equals(routeNote)){routeNote="";resetRoute();publish();}
             if(idleConnection()&&castToken.isEmpty())return;
             boolean dirty=false;
             String current=wifiIp();if(!current.equals(ip)){ip=current;dirty=true;}
@@ -529,16 +580,24 @@ final class Link {
                 boolean qr=invitation!=null;
                 cancelConnections();status="scanning";error=qr?"Mã ghép đã hết hạn hoặc Wi-Fi đã đổi. Tạo mã mới để tiếp tục.":"Đã hết thời gian nhận kết nối bằng IP.";dirty=true;
             }
+            if(browsing()&&!manual){
+                dirty|=checks.tick(identity,seen,live==null?"":live.id,live==null&&!"error".equals(status)?selected:"",
+                    listener!=null&&discovery!=null,this::sendWifiJoin);
+            }else checks.stop();
             if(dirty)publish();
             if(!castAccepted&&!castToken.isEmpty()&&now()>castDeadline)castEnded(castToken,"Hết thời gian xác nhận.");
             if(confirming!=null&&now()>powerDeadline)powerError(powerRid,"Xác nhận đã hết hạn.");
             if(manual||selected.isEmpty()||working||"error".equals(status)||now()<retryAt||castAccepted||confirming!=null||live!=null&&live.countdown)return;
-            if(live==null&&!useRemote()&&"connecting".equals(status)&&now()-startedAt>16000){
+            if(!paused&&live==null&&!useRemote()&&"connecting".equals(status)&&now()-startedAt>16000){
                 fail("Không liên lạc được với PC. Kiểm tra ứng dụng trên máy tính hoặc thử đường truyền khác.");return;
             }
             if(!"wifi".equals(mode)&&!"remote".equals(mode)&&fresh(selected+"usb")&&(live==null||!"usb".equals(live.via))){
                 if(live!=null&&!known(selected).isEmpty()&&!"auto".equals(mode)&&!"usb".equals(mode))return;
                 begin(null,"usb",selected);return;
+            }
+            if(paused){
+                if(live==null&&!"usb".equals(mode)&&!DataBudget.STOP.equals(routeNote)){routeNote=DataBudget.STOP;status="reconnecting";publish();}
+                return;
             }
             Host h=seen.get(selected+"wifi");
             if(h!=null&&shouldJoin(h))join(h);
@@ -548,7 +607,7 @@ final class Link {
         }catch(Exception ignored){}
     }
     private synchronized boolean begin(Socket incoming,String via,String target){
-        if(!foreground||closed||"error".equals(status)||(!manual&&target.isEmpty()))return false;
+        if(!foreground||closed||!"usb".equals(via)&&budget.paused()||"error".equals(status)||(!manual&&target.isEmpty()))return false;
         if(working){
             // A local route may arrive during DNS lookup. Give it priority and
             // verify the saved PC fingerprint in the incoming TLS handshake.
@@ -566,8 +625,9 @@ final class Link {
     private Socket dial(Socket incoming,String via,String target,int gen)throws Exception{
         if(incoming!=null)return incoming;
         if("remote".equals(via)){
-            String server=routes.resolve(target,known(target),identity.kid,remoteFailures>0);
+            String server=routes.resolve(target,known(target),identity.kid,remoteFailures>0,false);
             if(closed||gen!=generation)throw new IOException();
+            budget.connection(false);
             return RemoteSocket.open(server);
         }
         Socket tcp=new Socket();
@@ -590,7 +650,7 @@ final class Link {
         try(Socket tcp=dial(incoming,via,target,gen)){
             String expectedPin=known(target);
             if(gen!=generation||remote&&expectedPin.length()!=64)return;
-            s=new Session(identity,tcp,via,gen,expectedPin);
+            s=new Session(identity,tcp,via,gen,expectedPin,budget);
             synchronized(this){
                 if(gen!=generation||!foreground)return;
                 if(!target.isEmpty()&&!target.equals(s.id))throw new SecurityException("Máy tính đã thay đổi danh tính.");
@@ -636,7 +696,7 @@ final class Link {
                         if(kind.startsWith("media"))continue;
                         // Only native Android code may produce local device, navigation or release state.
                         if("storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
-                            "alertSettings".equals(kind)||"focusReply".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
+                            "dataUsage".equals(kind)||"alertSettings".equals(kind)||"focusReply".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
                         if(kind.startsWith("cast")){castCommand(s,msg);continue;}
                         if("routeConfig".equals(kind)){
                             if(!remote){
@@ -709,6 +769,6 @@ final class Link {
         ServerSocket ss=listener;if(ss!=null)try{ss.close();}catch(IOException ignored){}
     }
     synchronized void close(){
-        closed=true;foreground=false;cancelConnections();closeDiscovery();pool.shutdown();writer.shutdownNow();
+        closed=true;foreground=false;cancelConnections();closeDiscovery();checks.close();budget.close();pool.shutdown();writer.shutdownNow();
     }
 }

@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState,type ButtonHTMLAttributes,type PointerEvent} from 'react'
-import {Archive,ArchiveRestore,Check,CheckCheck,Circle,CheckCircle2,Copy,ListChecks,LoaderCircle,MessageSquare,Trash2,X} from 'lucide-react'
+import {Archive,ArchiveRestore,Check,CheckCheck,Circle,CheckCircle2,Copy,ListChecks,LoaderCircle,MessageSquare,Pin,PinOff,Trash2,X} from 'lucide-react'
 import {Button,IconButton,Row,Sheet} from './Shared'
-import {copy,send,uid,usePackets,type Thread} from './link'
+import {useThreadPins} from './pins'
+import {copy,mobile,senderForPc,uid,usePackets,type Thread} from './link'
 
 type Choice=Thread&{project:string}
 type Action='archive'|'unarchive'|'delete'
@@ -11,7 +12,9 @@ type Result={thread:string;project:string;error:string}
 type Pending={rid:string;action:Action;items:Choice[]}
 export type ThreadActions=ReturnType<typeof useThreadActions>
 
-export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string>,open:(row:Choice)=>void){
+export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string>,open:(row:Choice)=>void,host:string){
+ const send=senderForPc(host)
+ const pins=useThreadPins(host)
  const [selection,set]=useState<Choice[]>([]),[multi,mode]=useState(false)
  const [view,show]=useState<''|'menu'|'confirm'|'progress'|'result'>('')
  const [finished,count]=useState(0),[results,report]=useState<Result[]>([]),[notice,notify]=useState('')
@@ -59,6 +62,13 @@ export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string
    }
  }
  const mark=(id:string)=>multi?(selected.has(id)?<CheckCircle2 className="choice-on"/>:<Circle/>):null
+ const allPinned=selection.length>0&&selection.every(t=>pins.has(t.id))
+ function pinSelected(){
+   if(archived||!visible||!selection.length||request.current||!pins.enabled)return
+   const problem=pins.change(selection.map(t=>t.id),!allPinned)
+   reset()
+   hint(problem||((allPinned?'Đã bỏ ghim ':'Đã ghim ')+selection.length+' hội thoại'))
+ }
  function watch(rid:string){
   clearTimeout(timer.current)
   timer.current=window.setTimeout(()=>{
@@ -123,6 +133,7 @@ export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string
       <button className="check-many" disabled={!all.length} onClick={()=>set(checked?[]:all)}>{checked?'Bỏ chọn':rows.length>maximum?'Chọn 50 đầu':'Chọn tất cả'}</button>
      </div>
      <div className="selection-actions">
+      {pins.enabled&&!archived&&<Button className="pin-group" disabled={!selection.length} onClick={pinSelected}>{allPinned?<PinOff/>:<Pin/>}{allPinned?'Bỏ ghim':'Ghim'}</Button>}
       <Button disabled={!selection.length} onClick={()=>submit(moving)}>{archived?<ArchiveRestore/>:<Archive/>}{labels[moving]}</Button>
       <Button className="red" disabled={!selection.length} onClick={()=>show('confirm')}><Trash2/>Xóa</Button>
      </div>
@@ -138,6 +149,7 @@ export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string
   <div className="thread-menu">
     {view==='menu'?<>
      <b className="thread-option-name">{first.title}</b>
+     {pins.enabled&&!archived&&<Row icon={allPinned?<PinOff/>:<Pin/>} color="blue" title={allPinned?'Bỏ ghim':mobile?'Ghim trên điện thoại':'Ghim trong Umi Link'} action={pinSelected}/>}
      {allowed?<><Row icon={<CheckCheck/>} color="violet" title="Chọn nhiều" action={()=>{mode(true);show('')}}/>
       {busy.has(first.id)?<div className="thread-busy"><LoaderCircle className="spin"/>Đang chạy · Chờ tác vụ kết thúc để quản lý</div>:<>
        <Row title={labels[moving]} icon={archived?<ArchiveRestore/>:<Archive/>} action={()=>submit(moving)}/>
@@ -155,5 +167,5 @@ export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string
      <Button className="primary full" onClick={reset}>Đóng kết quả</Button></>}
   </div>
  </Sheet>:null
- return {multi,mark,bind,toolbar,reset,panel,notice:visible&&!view&&notice?<div className="thread-notice" role="status">{notice}</div>:null}
+ return {multi,mark,bind,toolbar,reset,panel,pins,notice:visible&&!view&&notice?<div className="thread-notice" role="status">{notice}</div>:null}
 }

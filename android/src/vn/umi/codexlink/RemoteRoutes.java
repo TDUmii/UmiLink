@@ -20,9 +20,9 @@ import javax.net.ssl.HttpsURLConnection;
 final class RemoteRoutes {
     private static final String ALIAS="UmiLink.route.v1";
     private final SharedPreferences prefs;
-    private String recentId="";
-    private long nextLookup;
-    RemoteRoutes(SharedPreferences preferences){prefs=preferences;}
+    private final java.util.HashMap<String,Long> lookups=new java.util.HashMap<>();
+    private final DataBudget budget;
+    RemoteRoutes(SharedPreferences preferences,DataBudget data){prefs=preferences;budget=data;}
     static boolean validName(String s) {
         return s!=null&&s.length()<=253&&!s.endsWith(".local")&&!s.endsWith(".localhost")&&!s.endsWith(".internal")
             &&!s.endsWith(".invalid")&&s.matches("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}");
@@ -72,7 +72,7 @@ final class RemoteRoutes {
     boolean available(String id){return enabled(id)&&!prefs.getString("access."+id,"").isEmpty()&&(!prefs.getString("remoteHost."+id,"").isEmpty()||!prefs.getString("route."+id,"").isEmpty());}
     synchronized void forget(String id){
         prefs.edit().remove("access."+id).remove("remote."+id).remove("remoteHost."+id).remove("route."+id).remove("issued."+id).remove("fixed."+id).apply();
-        if(id.equals(recentId)){nextLookup=0;recentId="";}
+        lookups.remove(id);
     }
     static String validateManual(String value)throws IOException {
         String s=value.trim().toLowerCase(Locale.ROOT);
@@ -108,7 +108,7 @@ final class RemoteRoutes {
         if(!domain.isEmpty()||!same||migrate)update.putString("remoteHost."+id,wrapAddress("remoteHost."+id,domain.isEmpty()&&same?previousHost:domain));
         if(!currentKey.equals(required))update.putString("access."+id,protect("access."+id,required));
         if(!update.commit())throw new IOException();
-        nextLookup=0;
+        lookups.remove(id);
     }
     private static boolean validSecret(String value){return value!=null&&value.matches("[a-zA-Z0-9+/]{43}=");}
     private JSONObject sign(String op,String id,String server,String phone,String nonce)throws Exception{
@@ -132,7 +132,8 @@ final class RemoteRoutes {
         byte[] nonce=new byte[32];new java.security.SecureRandom().nextBytes(nonce);
         return sign("routeSaved",s.id,s.pin,phone,Base64.encodeToString(nonce,Base64.NO_WRAP));
     }
-    private String fetch(String topic)throws Exception {
+    private String fetch(String topic,boolean automatic)throws Exception {
+        budget.connection(automatic);
         HttpsURLConnection u=(HttpsURLConnection)new URL("https://ntfy.sh/umi-"+topic+"/json?poll=1&since=latest").openConnection();
         u.setConnectTimeout(6500);u.setReadTimeout(6500);u.setUseCaches(false);u.setInstanceFollowRedirects(false);
         u.setRequestProperty("User-Agent","UmiLink/1.4");
@@ -140,7 +141,7 @@ final class RemoteRoutes {
             if(u.getResponseCode()!=200)throw new IOException();
             try(InputStream in=u.getInputStream();ByteArrayOutputStream o=new ByteArrayOutputStream()){
                 byte[] buf=new byte[1024];int n;
-                while((n=in.read(buf))!=-1){if(o.size()+n>8192)throw new IOException();o.write(buf,0,n);}
+                while((n=in.read(buf))!=-1){budget.transfer(n,true);if(o.size()+n>8192)throw new IOException();o.write(buf,0,n);}
                 JSONObject response=new JSONObject(o.toString("UTF-8").trim());
                 if(!("umi-"+topic).equals(response.optString("topic"))||!"message".equals(response.optString("event")))throw new IOException();
                 return response.getString("message");
@@ -161,20 +162,21 @@ final class RemoteRoutes {
             return msg;
         }finally{Arrays.fill(secret,(byte)0);}
     }
-    String resolve(String id,String server,String phone,boolean refresh)throws Exception {
+    String resolve(String id,String server,String phone,boolean refresh,boolean automatic)throws Exception {
         String cached=storedAddress("remoteHost."+id);
         if(!available(id)||!server.startsWith(id)||server.length()!=64)throw new IOException();
         if(!prefs.getString("fixed."+id,"").isEmpty()||(!refresh&&!cached.isEmpty()))return validateManual(cached);
         String wrapped=prefs.getString("route."+id,"");
         if(wrapped.isEmpty())return validateManual(cached);
         synchronized(this){
-            if(id.equals(recentId)&&Link.now()<nextLookup)return validateManual(cached);
-            recentId=id;nextLookup=Link.now()+30000;
+            Long next=lookups.get(id);
+            if(next!=null&&Link.now()<next)return validateManual(cached);
+            lookups.put(id,Link.now()+30000);
         }
         try{
             String secret=open(id,wrapped);
             if(!validKey(secret))throw new IOException();
-            JSONObject route=decrypt(secret,fetch(secret.substring(0,48)),server,phone);
+            JSONObject route=decrypt(secret,fetch(secret.substring(0,48),automatic),server,phone);
             synchronized(this){
                 if(!enabled(id)||!wrapped.equals(prefs.getString("route."+id,""))||route.getLong("issued")<prefs.getLong("issued."+id,0))throw new IOException();
                 prefs.edit().putString("remoteHost."+id,wrapAddress("remoteHost."+id,route.getString("domain"))).putLong("issued."+id,route.getLong("issued")).apply();

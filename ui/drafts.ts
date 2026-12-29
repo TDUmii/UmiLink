@@ -1,4 +1,5 @@
 import {mobile} from './link'
+import {pinKey} from './pins'
 
 // Android WebView may back sessionStorage with disk. Draft text stays in the
 // current process and is removed from this map while the composer owns it.
@@ -27,6 +28,6 @@ export function forgetPhoneData(id:string){
  for(const k of phoneDrafts.keys())if(k.startsWith('draft:'+id+':'))phoneDrafts.delete(k)
  const mode='codex-mode:1:'+id
  for(const k of Object.keys(localStorage)){
-  if(k==='project:'+id||k===mode||k.startsWith(mode+':'))localStorage.removeItem(k)
+  if(k===pinKey(id)||k==='project:'+id||k===mode||k.startsWith(mode+':'))localStorage.removeItem(k)
  }
 }

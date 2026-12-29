@@ -22,6 +22,7 @@ final class AppUpdates {
     private static final int SAVE=1586;
     private final MainActivity owner;
     private final SharedPreferences prefs;
+    private final DataBudget budget;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy=new AtomicBoolean();
     private final PackageInfo installed;
@@ -33,7 +34,8 @@ final class AppUpdates {
     private volatile long checked;
     private volatile ReleaseManifest available;
     private static int flags(){return Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;}
-    AppUpdates(MainActivity activity){
+    AppUpdates(MainActivity activity,DataBudget data){
+        budget=data;
         owner=activity;prefs=owner.getSharedPreferences("link-v1",Context.MODE_PRIVATE);
         try{installed=owner.getPackageManager().getPackageInfo(owner.getPackageName(),flags());}
         catch(PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
@@ -67,7 +69,7 @@ final class AppUpdates {
         if("auto".equals(action)){prefs.edit().putBoolean("auto-update-check",value).apply();publish();return;}
         if("watch".equals(action)){
             publish();
-            if(!automatic()||!"idle".equals(phase)||System.currentTimeMillis()-prefs.getLong("last-update-check",0)<43200000L)return;
+            if(!automatic()||budget.paused()||!"idle".equals(phase)||System.currentTimeMillis()-prefs.getLong("last-update-check",0)<43200000L)return;
             action="check";
         }
         if("open".equals(action)){open(new Intent(Intent.ACTION_VIEW,Uri.parse(ReleaseManifest.RELEASES+"/latest")));return;}
@@ -79,6 +81,7 @@ final class AppUpdates {
                 if(check)check();
                 else if(available!=null&&available.code>versionCode(installed))download(available);
             }catch(GeneralSecurityException|JSONException|IllegalArgumentException e){fail("Không xác minh được bản phát hành. Đã chặn cập nhật.");}
+            catch(DataBudget.Limit e){fail("Đã dừng cập nhật. Kiểm tra ngân sách dữ liệu di động hoặc dùng Wi-Fi không tính phí.");}
             catch(IOException e){fail("Chưa thể tải từ GitHub. Hãy kiểm tra mạng và dung lượng trống.");}
             catch(Exception e){fail("Không thể hoàn tất bản cập nhật. Vui lòng thử lại.");}
             finally{if(!"saving".equals(phase))busy.set(false);}
@@ -215,6 +218,8 @@ final class AppUpdates {
         for(int i=0;i<6;i++){
             if(!ReleaseManifest.trusted(url))throw new GeneralSecurityException();
             if(stopped||SystemClock.elapsedRealtime()>until)throw new InterruptedIOException();
+            budget.connection(false);
+            if(file&&!budget.fits((long)limit+limit/32+MonthlyUsage.MIN_SESSION))throw new DataBudget.Limit();
             HttpsURLConnection conn=(HttpsURLConnection)url.openConnection();
             try{
                 connection=conn;
@@ -230,9 +235,10 @@ final class AppUpdates {
                 if(status!=200)throw new IOException();
                 if(conn.getContentLengthLong()>limit)throw new GeneralSecurityException();
                 try(InputStream in=conn.getInputStream()){
-                    byte[] block=new byte[32768];int n,total=0,last=-1;
+                    byte[] block=new byte[MonthlyUsage.READ_BLOCK];int n,total=0,last=-1;
                     while((n=in.read(block))!=-1){
                         if(stopped||SystemClock.elapsedRealtime()>until)throw new InterruptedIOException();
+                        budget.received(n+(total+n)/48-total/48,file&&total+n<limit);
                         if((total+=n)>limit)throw new GeneralSecurityException();
                         output.write(block,0,n);
                         if(file){int percent=(int)(100L*total/limit);if(last!=percent){state("downloading","",percent);last=percent;}}

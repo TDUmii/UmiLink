@@ -145,11 +145,11 @@ public final class MainActivity extends Activity {
         });
         deviceTools=new DeviceTools(this,frame,view);
         storage=new AppStorage(this,view);
-        updates=new AppUpdates(this);
         alerts=new ReplyAlerts(this);
         powerAuth=new PowerAuth(this);
         link=new Link(this,this::emit,alerts::packet,(session,msg)->ui.post(()->{if(!dead&&!deviceTools.locked()&&visible)powerAuth.request(link,session,msg);}),
             (session,msg)->ui.post(()->{if(!dead&&terminal!=null){if(msg==null)terminal.check();else terminal.receive(session,msg);}}));
+        updates=new AppUpdates(this,link.budget);
         terminal=new PhoneTerminal(this,link);
         alerts.tap(getIntent());
         view.addJavascriptInterface(new Native(),"UmiAndroid");

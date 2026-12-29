@@ -72,6 +72,30 @@ Mỗi lúc bạn điều khiển một PC. Chuyển máy sẽ đóng đường t
 
 ![Hai PC với hai đường truyền](preview/android-computers.png)
 
+### Xem máy nào đang trực tuyến
+
+Mở **Chọn máy tính**. Trạng thái phản ánh lần kiểm tra gần nhất trong bảng này. Để kiểm tra nhanh, nhấn nút làm mới.
+
+| Trạng thái | Ý nghĩa |
+| --- | --- |
+| Đang dùng | Điện thoại đã kết nối để điều khiển PC này |
+| Trực tuyến | Đã xác minh được PC qua đường truyền hiển thị mà vẫn giữ phiên đang dùng |
+| Ở gần · Chưa xác minh | Có tín hiệu Wi-Fi, chưa xác nhận được danh tính hoặc quyền trên PC |
+| Kiểm tra Internet | Mạng có thể tính phí. Chạm tên máy rồi xác nhận để kiểm tra đúng một lần |
+| Tạm dừng mạng tính phí | Dùng USB, đổi sang Wi-Fi không tính phí hoặc chỉnh ngân sách |
+| Chưa liên lạc được | Kiểm tra Umi Link ở PC, quyền Internet và kết nối mạng. Máy có thể vẫn đang bật |
+
+Để xác minh qua Internet và Wi-Fi, cập nhật Umi Link trên cả PC và điện thoại lên 1.7.0 hoặc mới hơn. Khi PC vừa tạo địa chỉ Internet, có thể cần chờ hệ thống tên miền cập nhật. Chỉ máy đang dùng mới gửi nội dung và câu hỏi sang điện thoại. Đóng bảng chọn máy để ngừng kiểm tra các PC khác.
+
+### Ghim hội thoại theo PC
+
+1. Vuốt từ trái sang phải để mở thanh bên. Nhấn giữ một chat trong **Dự án** hoặc **Gần đây** rồi chọn **Ghim trên điện thoại**. Chế độ cơ bản cũng ghim được.
+2. Mở **Dự án → Đã ghim** để xem các chat của PC đang chọn. Chat vẫn nằm trong thư mục gốc. Nhấn giữ và chọn **Bỏ ghim** để gỡ khỏi mục này. Mục **Ghim từ Codex** hiển thị ghim gốc trên PC, không lặp lại chat đã ghim tại đây.
+3. Khi có quyền quản lý hội thoại, **Chọn nhiều** cho phép ghim một lần tối đa 50 chat. Mỗi PC có tối đa 100 ghim riêng trên thiết bị. Nếu tất cả chat được chọn đều đã ghim, nút đổi thành **Bỏ ghim**.
+4. Ghim không thay đổi dữ liệu của Codex Desktop. Khi nhận xác nhận lưu trữ hoặc xóa, Umi Link bỏ ghim tương ứng. **Quên máy** xóa ghim thuộc PC đó trên điện thoại. Chỉ những chat PC đang chia sẻ mới có thể xuất hiện.
+
+![Ghim trên điện thoại](preview/android-pins.png)
+
 ## Bắt đầu từ màn hình chat
 
 Mở Umi Link trên PC rồi mở ứng dụng trên Android. Sau khi ghép, điện thoại ghi nhớ máy tính. Chế độ **Tự động** ưu tiên USB, sau đó đến Wi-Fi cùng mạng, rồi tới Internet nếu đã cấp quyền. Không cần cắm cáp khi dùng Wi-Fi hoặc Internet. Chạm tên máy tính ở cuối thanh bên để chọn đường truyền hoặc đo độ trễ.
@@ -103,6 +127,18 @@ Trong chat, thẻ tệp hiển thị tên, loại và kích thước. Chạm và
 | --- | --- |
 | ![Menu khi nhấn giữ](preview/android-manage.png) | ![Thẻ ảnh và video](preview/android-media.png) |
 
+
+## Ngân sách dữ liệu di động
+
+Mở **Cài đặt → Dữ liệu di động** kể cả khi PC không kết nối. Bật **Giới hạn theo tháng**, chọn mức nhanh hoặc nhập số MB hoặc GB, rồi bấm **Lưu giới hạn**. Ví dụ, 0,5 GB tương ứng 500 MB. Phạm vi từ 1 MB đến 100 GB. Mặc định chưa đặt giới hạn. Quyền tải ảnh và video trên mạng tính phí vẫn mặc định tắt.
+
+![Giới hạn theo tháng](preview/android-budget.png)
+
+- **Đã dùng** ước tính tổng lưu lượng của Umi Link gửi và nhận trên 4G/5G, VPN, mạng Android đánh dấu tính phí và mạng chưa xác định. Bao gồm hội thoại, ảnh và video, chiếu màn hình, kiểm tra máy, đường hầm và tải cập nhật trong app. Tất cả PC dùng chung bộ đếm trên điện thoại. USB trực tiếp và Wi-Fi không tính phí không bị trừ.
+- **Từ mức 80%**, ứng dụng hiện cảnh báo khi dùng đường truyền tính phí. Có thể ẩn cảnh báo sớm. Ứng dụng không phát thêm thông báo hệ thống. Khi gần hết, Umi Link ngắt phiên tính phí, giữ lại thông tin ghép máy và chờ đổi mạng, đổi mức hoặc sang tháng mới.
+- **Tệp vượt ngân sách** bị từ chối trước khi yêu cầu truyền nếu đã biết kích thước. App chừa phần trống cho điều khiển và giao thức. Khi đổi mạng, app dừng tải tệp. Nếu đã có lệnh hẹn trên PC thì PC vẫn xử lý. Mở lại để xem biên nhận.
+- **Đổi giới hạn** không xóa phần đã dùng. Để bỏ mức trần, tắt công tắc rồi chọn **Bỏ giới hạn**. Bộ đếm đặt lại ngày 1 hằng tháng theo giờ điện thoại, bắt đầu tính từ phiên bản hỗ trợ tính năng này.
+- **Số liệu ước tính** dựa trên gói ứng dụng và phần bù giao thức. Phí nhà mạng, gói truyền lại, tệp đang nhận, lưu lượng của trình duyệt ngoài và cách tính của hệ điều hành có thể khác. Nếu cần trần cước chặt, đặt thêm giới hạn dữ liệu trong Android hoặc với nhà mạng.
 
 ## Liên tục và Fast
 

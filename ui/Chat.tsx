@@ -8,13 +8,13 @@ import {ReplyStrip} from './Replies'
 import {TurnControls,TurnSheet,useTurnOptions} from './TurnOptions'
 import {ActivitySheet,timeline} from './Activity'
 import {PhoneDrawer,MobileBar,FolderChip,ProjectChooser} from './PhoneChat'
-import {AlarmClock,CalendarClock,Clock3,Monitor,FolderOpen,ImagePlus,Mic,ChevronUp,LockKeyhole} from 'lucide-react'
+import {AlarmClock,CalendarClock,Clock3,Monitor,Pin,FolderOpen,ImagePlus,Mic,ChevronUp,LockKeyhole} from 'lucide-react'
 import {resizePhoto} from './photo'
 import {MediaCards,MediaViewer,type MediaSelection} from './Media'
 import {loadDraft,rememberDraft,removeDraft} from './drafts'
 import remarkGfm from 'remark-gfm'
 import {ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, FileSearch, FolderClosed, GitBranch, History, Layers3, LoaderCircle, MessageSquare, MoreHorizontal, Paperclip, Plus, RefreshCw, Search, Square, SquarePen, SquareTerminal, TextSearch, Usb, Wifi, X} from 'lucide-react'
-import {ago,clock,copy,date,efforts,mobile,modelName,ms,send,transport,uid,usePackets,type State,type Part,type Thread,type Phone} from './link'
+import {ago,clock,copy,date,efforts,mobile,modelName,ms,senderForPc,transport,uid,usePackets,type State,type Part,type Thread,type Phone} from './link'
 import {Button,ErrorBox,GroupTitle,IconButton,Loader,ProjectMode,Row,Sheet} from './Shared'
 
 interface Props {desktopChat:boolean;state:State;visible:boolean;project:string;choose:(id:string)=>void;phone?:Phone;detail:boolean;setDetail:(v:boolean)=>void;online:boolean;manage:()=>void;connection:()=>void;openReply:(ticket?:string)=>void;settings:()=>void;quota?:ReactNode}
@@ -53,6 +53,7 @@ function ClockQueue({count,text}:{count:number;text:string}){
  return <><Clock3/><span><b>{count>1?count+' tin đang chờ Codex PC':'Đang chờ Codex PC'}</b><small>{text}</small></span></>
 }
 export function Chat({state,desktopChat,visible,project,choose,phone,detail,setDetail,online,manage,connection,openReply,settings,quota}:Props){
+ const send=senderForPc(phone?.selected)
  const [list,setList]=useState<Thread[]>([]),[cursor,setCursor]=useState(''),[q,search]=useState(''),[loading,busy]=useState(false)
  const [archivedList,archiveList]=useState(false)
  const [current,setCurrent]=useState<Thread>(newThread),[parts,setParts]=useState<Part[]>([]),[older,setOlder]=useState(''),[hydrating,hydrate]=useState(false)
@@ -111,7 +112,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const [steerCount,markSteer]=useState(0)
  const shared=desktopChat&&!!id&&!running
  const busyIds=new Set([...state.active.map(t=>t.thread),...(state.desktopActive||[]),...state.pending.map(t=>t.thread)])
- const actions=useThreadActions(visible&&(!mobile||!detail),desktopChat&&can,busyIds,row=>pickThread(row,row.project))
+ const actions=useThreadActions(visible&&(!mobile||!detail),desktopChat&&can,busyIds,row=>pickThread(row,row.project),mobile?phone?.selected||'':'windows')
  const [queue,setQueue]=useState<QueueRow[]>([]),[receipt,receiptText]=useState('')
  const acceptedAt=useRef(0)
  useEffect(()=>{setQueue([]);receiptText('');acceptedAt.current=0},[id,project])
@@ -450,6 +451,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  useEffect(()=>{if(media&&(!visible||media.thread!==id||media.project!==project||dialog!=='photo')){setMedia(undefined);if(dialog==='photo')modal('')}},[media,visible,id,project,dialog])
  const hasApprovals=state.pending.length>0
  const lead=work.find(x=>x.thread!==id)
+ const orderedList=archivedList||state.library?list:[...list].sort(actions.pins.compare)
  const listPane=<div className="thread-pane">
    <div className="thread-heading"><h1>Hội thoại</h1>
     {phone&&<button className="network-badge" onClick={connection}>{phone.via==='usb'?<Usb/>:<Wifi/>}{transport(phone.via)}{phone.stats?.rtt!=null?' · '+ms(phone.stats.rtt)+' ms':''}</button>}
@@ -463,11 +465,13 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    <div className="thread-list scroll">
    {!folder?<div className="list-empty">Thêm thư mục ở mục Dự án trên PC.</div>:state.status==='error'?<ErrorBox text={state.error}/>:loading&&!list.length?<Loader text="Đang tải…"/>:
     !list.length?<div className="list-empty"><MessageSquare/><b>{q?'Không tìm thấy kết quả':'Chưa có hội thoại'}</b><p>{q?'Thử từ khóa khác.':'Bắt đầu bằng một yêu cầu cho Codex.'}</p></div>:
-    list.map((t,i)=>{
+    orderedList.map((t,i)=>{
      const when=date(t.updated),today=date(Date.now()),yesterday=date(Date.now()-86400000),active=busyIds.has(t.id),approval=state.pending.some(a=>a.thread===t.id)
-     return <div key={t.id}>{(!i||date(list[i-1].updated)!==when)&&<div className="thread-date">{when===today?'Hôm nay':when===yesterday?'Hôm qua':when}</div>}
+     const pinned=!archivedList&&actions.pins.has(t.id)
+     const heading=pinned?!i:!i||!archivedList&&actions.pins.has(orderedList[i-1].id)||date(orderedList[i-1].updated)!==when
+     return <div key={t.id}>{heading&&<div className="thread-date">{pinned?'Đã ghim':when===today?'Hôm nay':when===yesterday?'Hôm qua':when}</div>}
       <button className={'thread-item '+(id===t.id?'is-current':'')} {...actions.bind({...t,project})}>
-       <div className="thread-title">{actions.mark(t.id)||(active?<LoaderCircle className="spin"/>:t.own?<MessageSquare/>:<MonitorIcon/>)}<span>{t.title}</span></div>
+       <div className="thread-title">{actions.mark(t.id)||(active?<LoaderCircle className="spin"/>:pinned?<Pin className="pinned-local"/>:t.own?<MessageSquare/>:<MonitorIcon/>)}<span>{t.title}</span></div>
        <div className="thread-meta"><span>{approval?'Chờ phản hồi':active?'Đang chạy':t.own?'Umi Link':'Từ Codex'}</span><small>{ago(t.updated)}</small></div>
       </button></div>
     })}

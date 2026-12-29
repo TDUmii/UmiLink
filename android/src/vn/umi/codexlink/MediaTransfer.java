@@ -21,6 +21,7 @@ final class MediaTransfer {
     private final Context app;
     private final SharedPreferences prefs;
     private final ConnectivityManager manager;
+    private final DataBudget budget;
     private final Consumer<String> emit;
     private final Predicate<Link.Session> interactive;
     private final ExecutorService writer;
@@ -40,7 +41,8 @@ final class MediaTransfer {
     private ConnectivityManager.NetworkCallback watch;
     private ScheduledFuture<?> timeout;
 
-    MediaTransfer(Context context,Consumer<String> output,Predicate<Link.Session> active,ExecutorService sender,ScheduledExecutorService executor){
+    MediaTransfer(Context context,Consumer<String> output,Predicate<Link.Session> active,ExecutorService sender,ScheduledExecutorService executor,DataBudget budget){
+        this.budget=budget;
         app=context;emit=output;interactive=active;writer=sender;pool=executor;
         prefs=app.getSharedPreferences("umi-media",Context.MODE_PRIVATE);
         manager=app.getSystemService(ConnectivityManager.class);
@@ -62,17 +64,14 @@ final class MediaTransfer {
     private Network current(){
         try{return manager==null?null:manager.getActiveNetwork();}catch(RuntimeException e){return null;}
     }
-    private boolean restricted(Network n){
-        try{
-            NetworkCapabilities c=n==null||manager==null?null:manager.getNetworkCapabilities(n);
-            if(c==null)return true;
-            return MediaData.limited(false,true,c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
-                c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),c.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
-                c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)&&!manager.isActiveNetworkMetered());
-        }catch(RuntimeException e){return true;}
-    }
-    boolean imageUpload(Link.Session s,String request){
-        if(s!=null&&interactive.test(s)&&permitted(!usb(s)&&restricted(current()),false))return true;
+    private boolean restricted(Network n){return DataBudget.metered(manager,n);}
+    boolean imageUpload(Link.Session s,String request,int length){
+        boolean limited=!usb(s)&&restricted(current());
+        if(s!=null&&interactive.test(s)&&permitted(limited,false)){
+            if(!limited||budget.mediaFits(length))return true;
+            emit.accept(Link.obj("kind","error","rid",request,"message",DataBudget.FILE).toString());
+            return false;
+        }
         emit.accept(Link.obj("kind","error","rid",request,"message","Ảnh chưa gửi. Kiểm tra kết nối và quyền ảnh trong Cài đặt → Ảnh và video.").toString());
         return false;
     }
@@ -131,6 +130,7 @@ final class MediaTransfer {
         size=old?0:(int)expected;
         network=usb(s)?null:current();limited=!usb(s)&&restricted(network);
         if(!permitted(limited,"video".equals(kind))){error(DATA,"blocked");return;}
+        if(limited&&!budget.mediaFits(old?1650000:size)){error(DataBudget.FILE,"budget");return;}
         if(limited&&"video".equals(kind)&&!input.optBoolean("confirmed")){
             error("Mạng hiện tại có thể tính phí. Xác nhận dung lượng trước khi tải video.","confirm");return;
         }
@@ -158,6 +158,7 @@ final class MediaTransfer {
     }
     private void pull(){
         int offset=window.requested;
+        if(limited&&!budget.mediaFits(size-window.received)){error(DataBudget.FILE,"budget");return;}
         int count=window.grant(limited);
         if(count>0)transmit(Link.obj("op","mediaPull","rid",rid,"offset",offset,"chunks",count));
     }
