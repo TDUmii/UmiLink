@@ -1,0 +1,47 @@
+# Bảo mật Umi Link
+
+**Nếu mất điện thoại**, vào **Thiết bị** trên PC và chọn **Hủy ghép** ở đúng điện thoại. Để dừng mọi truy cập ngay, dùng **Tạm dừng kết nối** hoặc **Cài đặt → Thoát ứng dụng**. Nút đóng cửa sổ có thể chỉ thu nhỏ xuống khay. Để ngắt riêng đường hầm, tắt **Internet** trong **Đường truyền**.
+
+Việc công khai mã nguồn và gói cài không cấp quyền truy cập một PC. Mỗi máy tự tạo danh tính khi cài. Bản cài mới mặc định tắt Internet và quyền nguồn. Thiết bị đã được cho phép từ bản cũ cần kết nối nội bộ lại để đăng ký khóa Internet 1.4.
+
+## Ghép lần đầu
+
+- Mở cửa sổ ghép trên PC trong mạng tin cậy. Mã 6 số và QR chỉ giúp tìm điện thoại. Không dùng chúng làm mật khẩu. QR không có khóa riêng, chỉ chấp nhận đúng định dạng ghép, IPv4 nội bộ cùng mạng và thời hạn ngắn. Camera chỉ dùng sau khi bấm bật, không yêu cầu mic. Ảnh và khung hình được đọc trong ứng dụng.
+- Đối chiếu mã kiểm tra trên hai màn hình. Hai máy tự tính mã từ chứng chỉ đã trao đổi. Không chấp nhận khi mã khác, khi thấy yêu cầu lạ hoặc khi không trực tiếp kiểm tra được cả hai bên. Mã hết hạn, từ chối hoặc ngắt phiên trước khi hoàn tất sẽ không cấp quyền cho thiết bị lạ.
+- PC phải mở ghép và cả hai bên phải đồng ý. Không hỗ trợ ghép thiết bị mới qua đường hầm Internet. Tên máy và địa chỉ IP không phải danh tính được tin cậy.
+
+## Khi bật Internet
+
+1. **Mở đường truyền** — Umi Link trên Windows mở kết nối đi ra qua Cloudflare. Đầu nhận cục bộ chỉ lắng nghe trên loopback. Không chuyển tiếp cổng router, không công khai ADB, giao diện quản trị, Codex CLI hay thư mục dự án. [Địa chỉ nhanh](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) có thể đổi khi mở lại và không có cam kết thời gian hoạt động. Với tên miền riêng, chủ máy tự quản lý kết nối Cloudflare. Tắt Umi Link sẽ đóng đầu nhận của ứng dụng.
+2. **Xác thực** — Điện thoại kết nối qua WSS, sau đó thiết lập TLS 1.2 hoặc 1.3 với PC. Hai đầu kiểm tra chứng chỉ đã ghi nhớ. PC chỉ nhận thiết bị đang có quyền Internet và đã xác nhận lưu khóa qua USB hoặc LAN. Trước khi gửi dữ liệu ứng dụng, PC yêu cầu thêm bằng chứng HMAC-SHA-256 trên thử thách ngẫu nhiên riêng của phiên, gắn với cả hai danh tính. Khóa 256 bit riêng từng thiết bị, tách khỏi khóa tìm địa chỉ và khóa duyệt lệnh nguồn. Đây là lớp bảo vệ thiết bị, không thay thế việc bảo vệ điện thoại vật lý.
+3. **Tìm địa chỉ** — Nếu bật tự tìm, địa chỉ cùng mốc thời gian được mã hóa bằng AES-256-GCM và gửi tới [ntfy.sh](https://docs.ntfy.sh/subscribe/api/) trên kênh ngẫu nhiên của từng máy. Bản tin hết hạn sau 6 giờ, kiểm tra đúng cặp máy và mốc phát hành. Không gửi hội thoại, thông báo Codex hay mã ghép tới dịch vụ này. Có thể tắt tự tìm hoặc dùng tên miền riêng. Cloudflare, dịch vụ tìm địa chỉ và nhà cung cấp mạng vẫn có thể quan sát thông tin kết nối như IP, thời gian, dung lượng hoặc tên miền.
+4. **Thu hồi** — Tắt Internet dưới tên điện thoại sẽ ngắt phiên từ xa và xóa khóa truy cập cùng khóa tìm địa chỉ dành cho máy đó. Cấp lại cần kết nối nội bộ. Tắt công tắc Internet tổng thể dừng đường hầm nhưng vẫn giữ danh sách máy đã ghép. Hủy ghép thu hồi cả truy cập qua LAN và USB. Hủy tác vụ đang chạy riêng nếu cần.
+5. **Nguồn PC** — Cấp riêng từng điện thoại. Chỉ đăng ký khóa ký qua kết nối nội bộ. Khi gửi lệnh, Android cần xác thực hệ thống và ký thử thách gắn với thiết bị và thao tác. Có thời gian đếm ngược để hủy. Thu hồi quyền, mất phiên trước hạn hoặc thoát ứng dụng làm mất hiệu lực lệnh đang chờ.
+
+Lưu lượng qua mạng công cộng có thể bị gián đoạn hoặc làm chậm. Giới hạn số phiên bắt tay, thời gian chờ và kích thước gói trước xác thực chỉ giảm mức ảnh hưởng, không thể đảm bảo chống mọi hình thức từ chối dịch vụ. Nếu cần kiểm soát hạ tầng nghiêm ngặt hơn, giữ Internet tắt hoặc dùng kết nối riêng do bạn quản lý.
+
+## Dữ liệu và quyền
+
+- Danh tính Windows và cấu hình ghép được bảo vệ theo tài khoản bằng [Windows DPAPI](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata). Android lưu khóa danh tính bằng [Android Keystore](https://developer.android.com/privacy-and-security/keystore). Khóa xác thực Internet, khóa tìm và địa chỉ từ xa lưu trên điện thoại được mã hóa bằng khóa Keystore. Không chia sẻ thư mục cấu hình, bản sao lưu thiết bị, ảnh mã ghép hoặc địa chỉ đường hầm.
+- Chỉ chia sẻ thư mục cần dùng. Kiểm tra riêng quyền sửa, đồng bộ thư viện Codex, câu hỏi Desktop và hạn mức Cockpit. Khi bật đồng bộ, thiết bị tin cậy có thể đọc hội thoại và nội dung lệnh trong phạm vi đã chia sẻ. Dữ liệu do bạn gửi cho Codex vẫn theo cấu hình nhà cung cấp trên PC. Chỉ phê duyệt câu hỏi và lệnh đã đọc.
+- Trên Android, bật khóa màn hình và **Khóa Umi Link** nếu cần. Dịch vụ nền có dòng trạng thái im lặng. Thông báo câu hỏi không ghi nội dung câu hỏi. Chế độ chat không cần root, gỡ lỗi USB hay Trợ năng. Chia sẻ màn hình qua Umi Link yêu cầu [xác nhận từng phiên](https://developer.android.com/media/grow/media-projection). ADB và scrcpy có quyền riêng, phải thu hồi ủy quyền gỡ lỗi riêng trong Android nếu không dùng nữa.
+- Điện thoại đã root, phần mềm độc hại chạy cùng tài khoản Windows hoặc người đang có quyền điều khiển một thiết bị mở khóa có thể vượt ngoài phạm vi bảo vệ của ứng dụng. Trên máy root, thao tác kiểm tra là tùy chọn chỉ đọc tại điện thoại. Không có giao thức cho PC chạy lệnh root của Android.
+
+## Cập nhật
+
+Chỉ lấy gói cài từ [GitHub Releases của Umi Link](https://github.com/TDUmii/UmiLink/releases). Bản Windows chưa có chữ ký nhà phát hành Authenticode. Việc tải lần đầu vẫn cần kiểm tra đúng kho và nguồn đáng tin cậy. Bảng SHA-256 không thay thế xác minh chữ ký.
+
+| Dấu vân tay công khai | SHA-256 |
+| --- | --- |
+| Khóa xác minh bản cập nhật, định dạng SPKI DER | `5f61166050d66318ca5c60e6124dff92e28227face3cba4f9a26d577981c3845` |
+| Chứng chỉ ký APK chính thức | `baa3e4b042cf300e4b30353c72d04a26427dac0d4eb9d7db2f8b069e4d37ea08` |
+
+Ứng dụng ghim khóa xác minh và kiểm tra chữ ký ECDSA P-256/SHA-256 của `UmiLink.update.json`. Dữ liệu được ký chứa phiên bản, kích thước và SHA-256 của cả hai tệp. Địa chỉ tải bị giới hạn ở GitHub và máy chủ tài sản GitHub qua HTTPS. Không thực thi lệnh do danh mục tải về cung cấp. Không cài bản cũ hơn hoặc cùng phiên bản.
+
+Windows chỉ thay tệp thuộc gói, từ chối đường dẫn lạ và liên kết trong ZIP. Nếu gặp lỗi khi thay tệp, ứng dụng cố khôi phục các tệp cũ. Không tắt máy giữa lúc cài. Android kiểm tra tên gói, phiên bản, hàm băm và [chứng chỉ ký APK](https://developer.android.com/studio/publish/app-signing) trùng với bản đang chạy. Cài qua USB bằng PC yêu cầu APK đúng với mã băm nhúng trong gói Windows.
+
+Để xác minh ngoại tuyến, dùng mã nguồn của **đúng thẻ phát hành** đã kiểm tra khóa, đặt bốn tệp tải về vào `dist/public` và chạy `./scripts/sign-update.ps1 -VerifyOnly` bằng PowerShell 7.2 trở lên. Thao tác này không cần khóa ký riêng. Mã băm công khai có thể so sánh thêm qua một kênh độc lập.
+
+## Báo vấn đề
+
+Dùng [báo cáo bảo mật riêng trên GitHub](https://github.com/TDUmii/UmiLink/security/advisories/new) cho vấn đề nhạy cảm. Nêu phiên bản, nền tảng và hành vi quan sát được. Không đăng khóa, ảnh màn hình thật, thông tin đăng nhập, nội dung Codex, địa chỉ đường hầm hoặc dữ liệu cá nhân lên issue công khai. Các bài kiểm thử trong dự án không phải chứng nhận kiểm định bảo mật độc lập.

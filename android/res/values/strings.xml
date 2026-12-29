@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="input_title">Umi Link · Điều khiển khi đang chiếu</string>
+    <string name="input_explanation">Cho phép PC bạn đã ghép chạm, vuốt và dùng các nút Android trong lúc bạn chủ động chia sẻ màn hình qua Umi Link. Dịch vụ không đọc nội dung cửa sổ. Dừng chiếu để chặn mọi thao tác. Bạn có thể tắt dịch vụ tại đây bất cứ lúc nào.</string>
+</resources>

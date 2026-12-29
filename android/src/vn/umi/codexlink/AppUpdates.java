@@ -1,0 +1,213 @@
+package vn.umi.codexlink;
+
+import android.app.DownloadManager;
+import android.app.Activity;
+import android.content.*;
+import android.content.pm.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.MediaStore;
+import java.io.*;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.util.Arrays;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.JSONException;
+
+final class AppUpdates {
+    private static final String APK="application/vnd.android.package-archive";
+    private static final int SAVE=1586;
+    private final MainActivity owner;
+    private final SharedPreferences prefs;
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final AtomicBoolean busy=new AtomicBoolean();
+    private final PackageInfo installed;
+    private final File cache;
+    private volatile HttpsURLConnection connection;
+    private volatile boolean stopped;
+    private volatile String phase="idle",error="",filename="";
+    private volatile int progress;
+    private volatile long checked;
+    private volatile ReleaseManifest available;
+    private static int flags(){return Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;}
+    AppUpdates(MainActivity activity){
+        owner=activity;prefs=owner.getSharedPreferences("link-v1",Context.MODE_PRIVATE);
+        try{installed=owner.getPackageManager().getPackageInfo(owner.getPackageName(),flags());}
+        catch(PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
+        cache=new File(owner.getCacheDir(),"verified-release.apk");
+    }
+    private boolean automatic(){return prefs.getBoolean("auto-update-check",false);}
+    private void publish(){
+        if(stopped)return;
+        ReleaseManifest data=available;
+        owner.emit(Link.obj("kind","appUpdate","current",installed.versionName,"auto",automatic(),"phase",phase,
+            "message",error,"progress",progress,"latest",data==null?"":data.version,"size",data==null?0:data.size,
+            "checkedAt",checked,"file",filename).toString());
+    }
+    private void state(String name,String text,int step){phase=name;error=text;progress=step;publish();}
+    private void fail(String message){cache.delete();state("error",message,0);}
+    private void open(Intent intent){
+        try{owner.startActivity(intent);}
+        catch(RuntimeException e){owner.emit(Link.obj("kind","toast","message","Hãy mở thư mục Tải xuống bằng ứng dụng Tệp.").toString());}
+    }
+    void request(String action,boolean value){
+        if(stopped)return;
+        if("auto".equals(action)){prefs.edit().putBoolean("auto-update-check",value).apply();publish();return;}
+        if("watch".equals(action)){
+            publish();
+            if(!automatic()||!"idle".equals(phase)||System.currentTimeMillis()-prefs.getLong("last-update-check",0)<43200000L)return;
+            action="check";
+        }
+        if("open".equals(action)){open(new Intent(Intent.ACTION_VIEW,Uri.parse(ReleaseManifest.RELEASES+"/latest")));return;}
+        if("downloads".equals(action)){open(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));return;}
+        if((!"check".equals(action)&&!"download".equals(action))||!busy.compareAndSet(false,true))return;
+        boolean check="check".equals(action);
+        worker.execute(()->{
+            try{
+                if(check)check();
+                else if(available!=null&&available.code>versionCode(installed))download(available);
+            }catch(GeneralSecurityException|JSONException|IllegalArgumentException e){fail("Không xác minh được bản phát hành. Đã chặn cập nhật.");}
+            catch(IOException e){fail("Chưa thể tải từ GitHub. Hãy kiểm tra mạng và dung lượng trống.");}
+            catch(Exception e){fail("Không thể hoàn tất bản cập nhật. Vui lòng thử lại.");}
+            finally{if(!"saving".equals(phase))busy.set(false);}
+        });
+    }
+    private String publicKey()throws IOException{
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(owner.getAssets().open("update-key.txt"),StandardCharsets.US_ASCII))){
+            return reader.readLine().trim();
+        }
+    }
+    private static long versionCode(PackageInfo pkg){return Build.VERSION.SDK_INT>=28?pkg.getLongVersionCode():pkg.versionCode;}
+    private void check()throws Exception{
+        cache.delete();available=null;filename="";state("checking","",0);
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        fetch(ReleaseManifest.LATEST,data,ReleaseManifest.LIMIT,false);
+        ReleaseManifest update=ReleaseManifest.verify(data.toByteArray(),publicKey());
+        if(update.code<versionCode(installed))throw new GeneralSecurityException();
+        boolean newer=update.code>versionCode(installed);
+        available=update;checked=System.currentTimeMillis();
+        if(automatic()&&!newer)prefs.edit().putLong("last-update-check",checked).apply();
+        state(newer?"available":"current","",0);
+    }
+    private static android.content.pm.Signature[] signatures(PackageInfo pkg){
+        if(Build.VERSION.SDK_INT>=28)return pkg.signingInfo==null?null:pkg.signingInfo.getApkContentsSigners();
+        return pkg.signatures;
+    }
+    private void verifyFile(ReleaseManifest update)throws Exception{
+        if(cache.length()!=update.size||update.code<=versionCode(installed))throw new GeneralSecurityException();
+        MessageDigest digest=MessageDigest.getInstance("SHA-256");
+        try(InputStream input=new FileInputStream(cache)){
+            byte[] block=new byte[32768];int n;
+            while((n=input.read(block))!=-1)digest.update(block,0,n);
+        }
+        StringBuilder hex=new StringBuilder(64);
+        for(byte b:digest.digest())hex.append(Character.forDigit((b>>>4)&15,16)).append(Character.forDigit(b&15,16));
+        if(!update.sha.contentEquals(hex))throw new GeneralSecurityException();
+        PackageInfo apk=owner.getPackageManager().getPackageArchiveInfo(cache.getPath(),flags());
+        android.content.pm.Signature[] current=signatures(installed);
+        if(apk==null||!owner.getPackageName().equals(apk.packageName)||versionCode(apk)!=update.code||!update.version.equals(apk.versionName)||
+            current==null||current.length==0||!Arrays.equals(current,signatures(apk)))throw new GeneralSecurityException();
+    }
+    private void download(ReleaseManifest update)throws Exception{
+        state("downloading","",0);
+        try(FileOutputStream output=new FileOutputStream(cache)){fetch(update.download(),output,update.size,true);output.getFD().sync();}
+        state("verifying","",100);verifyFile(update);
+        if(stopped)throw new InterruptedIOException();
+        filename="UmiLink-"+update.version+".apk";
+        if(Build.VERSION.SDK_INT>=29){
+            ContentValues values=new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME,filename);
+            values.put(MediaStore.Downloads.MIME_TYPE,APK);
+            values.put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS);
+            values.put(MediaStore.Downloads.IS_PENDING,1);
+            ContentResolver resolver=owner.getContentResolver();
+            Uri uri=resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+            if(uri==null)throw new IOException();
+            boolean complete=false;
+            try{
+                save(uri);
+                values.clear();values.put(MediaStore.Downloads.IS_PENDING,0);
+                if(resolver.update(uri,values,null,null)!=1)throw new IOException();
+                complete=true;
+                try(android.database.Cursor c=resolver.query(uri,new String[]{MediaStore.Downloads.DISPLAY_NAME},null,null,null)){
+                    if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)filename=c.getString(0);
+                }catch(RuntimeException ignored){}
+            }finally{if(!complete)resolver.delete(uri,null,null);}
+            state("saved","",100);
+        }else{
+            state("saving","",100);
+            owner.runOnUiThread(()->{
+                if(stopped)return;
+                try{
+                    if(!owner.isInteractive())throw new IllegalStateException();
+                    owner.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType(APK).putExtra(Intent.EXTRA_TITLE,filename),SAVE);
+                }catch(RuntimeException e){busy.set(false);fail("Mở ứng dụng để chọn nơi lưu APK.");}
+            });
+        }
+    }
+    boolean result(int request,int result,Intent data){
+        if(request!=SAVE)return false;
+        if(stopped||!"saving".equals(phase))return true;
+        Uri uri=data==null?null:data.getData();
+        if(result!=Activity.RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
+            cache.delete();busy.set(false);state("available","",0);return true;
+        }
+        worker.execute(()->{
+            try{verifyFile(available);save(uri);state("saved","",100);}
+            catch(Exception e){fail("Không thể lưu tệp cài đặt đã xác minh.");}
+            finally{busy.set(false);}
+        });
+        return true;
+    }
+    private void save(Uri destination)throws IOException{
+        try(InputStream in=new FileInputStream(cache);OutputStream out=owner.getContentResolver().openOutputStream(destination,"w")){
+            if(out==null)throw new IOException();
+            byte[] data=new byte[65536];int n;
+            while((n=in.read(data))!=-1){if(stopped)throw new InterruptedIOException();out.write(data,0,n);}
+            out.flush();
+        }finally{cache.delete();}
+    }
+    private void fetch(String address,OutputStream output,int limit,boolean file)throws Exception{
+        URL url=new URL(address);
+        long until=SystemClock.elapsedRealtime()+(file?240000:25000);
+        for(int i=0;i<6;i++){
+            if(!ReleaseManifest.trusted(url))throw new GeneralSecurityException();
+            if(stopped||SystemClock.elapsedRealtime()>until)throw new InterruptedIOException();
+            HttpsURLConnection conn=(HttpsURLConnection)url.openConnection();
+            try{
+                connection=conn;
+                conn.setInstanceFollowRedirects(false);conn.setUseCaches(false);
+                conn.setConnectTimeout(12000);conn.setReadTimeout(18000);
+                conn.setRequestProperty("User-Agent","UmiLink-Updater/1");conn.setRequestProperty("Accept-Encoding","identity");
+                int status=conn.getResponseCode();
+                if(status==301||status==302||status==303||status==307||status==308){
+                    String next=conn.getHeaderField("Location");
+                    if(next==null)throw new GeneralSecurityException();
+                    url=new URL(url,next);continue;
+                }
+                if(status!=200)throw new IOException();
+                if(conn.getContentLengthLong()>limit)throw new GeneralSecurityException();
+                try(InputStream in=conn.getInputStream()){
+                    byte[] block=new byte[32768];int n,total=0,last=-1;
+                    while((n=in.read(block))!=-1){
+                        if(stopped||SystemClock.elapsedRealtime()>until)throw new InterruptedIOException();
+                        if((total+=n)>limit)throw new GeneralSecurityException();
+                        output.write(block,0,n);
+                        if(file){int percent=(int)(100L*total/limit);if(last!=percent){state("downloading","",percent);last=percent;}}
+                    }
+                }
+                return;
+            }finally{connection=null;conn.disconnect();}
+        }
+        throw new GeneralSecurityException();
+    }
+    void close(){
+        stopped=true;worker.shutdownNow();
+        HttpsURLConnection conn=connection;
+        if(conn!=null)new Thread(conn::disconnect,"update-close").start();
+    }
+}

@@ -1,0 +1,161 @@
+import {after,before,test} from 'node:test'
+import assert from 'node:assert/strict'
+import {fixture,openBrowser} from './surfaces.mjs'
+
+let browser
+before(async()=>{browser=await openBrowser()})
+after(async()=>await browser?.close())
+const button=(p,name)=>p.getByRole('button',{name,exact:true})
+const send=(p,value)=>p.evaluate(v=>window.qa.message(v),value)
+const tasks=(p,op)=>p.evaluate(op=>window.qa.tasks.filter(t=>t.op===op),op)
+const qr='UMILINK2|192.0.2.10|'+'A'.repeat(64)+'|1800000000000'
+async function fixtureFor(t,w=393,h=800,mobile=true){
+ const {page,faults}=await fixture(browser,w,h,mobile)
+ t.after(async()=>{await page.close();assert.deepEqual(faults,[])})
+ return page
+}
+async function offline(p){
+ await p.evaluate(()=>{const q=window.qa;q.message({...q.phone,status:'scanning',selected:'',host:'',via:'',remoteAvailable:false,remoteEnabled:false})})
+ await button(p,'Mã ghép và QR').waitFor()
+}
+async function offer(p){
+ await offline(p)
+ await button(p,'Mã ghép và QR').click()
+ assert.equal((await tasks(p,'invitation')).length,1)
+ await p.evaluate(qr=>{const q=window.qa;q.message({...q.phone,status:'scanning',selected:'',host:'',manual:true,invite:{code:'012345',qr,remaining:119500}})},qr)
+ await p.locator('svg.invite-qr').waitFor()
+ await p.waitForTimeout(310)
+}
+async function opened(p){
+ await button(p,'Ghép thiết bị').click()
+ await p.evaluate(()=>{const q=window.qa;q.message({...q.pc,network:{...q.pc.network,until:Date.now()+180000}})})
+ await p.locator('.pair-input').waitFor()
+ await p.waitForTimeout(280)
+}
+async function fits(p){
+ const clipped=await p.evaluate(()=>[...document.querySelectorAll('.sheet,.sheet .row,.pair-form,.invite-qr,.release-status,.access-panel,.invite-expiry,.sheet .privacy-note,.phone-invite,.desktop-actions')].filter(e=>{
+  const r=e.getBoundingClientRect()
+  return r.width>0&&(r.left<-.5||r.right>innerWidth+1||e.scrollWidth>e.clientWidth+2)
+ }).map(e=>e.getAttribute('class')))
+ assert.deepEqual(clipped,[])
+}
+for(const [w,h] of [[320,480],[360,780],[393,867],[430,840]]){
+ test('Android pairing and optional capabilities at '+w,async t=>{
+  const p=await fixtureFor(t,w,h)
+  await offer(p)
+  assert.equal(await p.locator('.six-digits').innerText(),'012 345')
+  await fits(p)
+  await button(p,'Tạo mã mới').click()
+  assert.equal((await tasks(p,'invitation')).length,2)
+  await p.evaluate(()=>{const q=window.qa;q.message({...q.phone,status:'pairing',confirmed:false,pcConfirmed:true,code:'0123A09D'})})
+  await button(p,'Hai mã trùng nhau').waitFor()
+  assert.equal((await tasks(p,'match')).length,0)
+  await button(p,'Hai mã trùng nhau').click()
+  assert.equal((await tasks(p,'match'))[0].code,'0123A09D')
+  await offline(p)
+  await p.locator('.mobile-nav').getByText('Cài đặt').click()
+  await p.getByText('Quyền và kết nối nền',{exact:true}).click()
+  await send(p,{kind:'deviceStatus',android:'15',xiaomi:false,battery:false,secure:true,touch:false,casting:false,root:'unknown',appLock:false})
+  await p.getByText('Chat cơ bản').waitFor()
+  await fits(p)
+  assert.equal(await p.getByText('Tự khởi chạy Xiaomi').count(),0)
+  assert.deepEqual((await tasks(p,'deviceTools')).map(x=>x.action),['status'])
+  for(const op of ['background','replyAlerts','alertPermission','touchSettings','castAccept'])assert.equal((await tasks(p,op)).length,0)
+  await send(p,{kind:'deviceStatus',android:'15',xiaomi:true,battery:true,secure:true,touch:true,casting:false,root:'unknown',appLock:false})
+  await p.getByText('Tự khởi chạy Xiaomi').waitFor()
+  await p.getByRole('switch',{name:'Giữ kết nối nền'}).click()
+  assert.equal((await tasks(p,'background')).length,1)
+  await p.locator('.advanced-info summary').click()
+  await button(p,'Kiểm tra bằng root').click()
+  assert.equal((await tasks(p,'deviceTools')).at(-1).action,'checkRoot')
+  await fits(p)
+  await button(p,'Đóng').click()
+  await p.getByText('Cập nhật ứng dụng',{exact:true}).click()
+  await button(p,'Kiểm tra bản mới').click()
+  assert.equal((await tasks(p,'update')).at(-1).action,'check')
+  await send(p,{kind:'appUpdate',phase:'available',current:'1.4.0',latest:'1.4.1',size:2890000,auto:false})
+  await button(p,'Tải APK đã ký').click()
+  assert.equal((await tasks(p,'update')).at(-1).action,'download')
+  await send(p,{kind:'appUpdate',phase:'saved',file:'UmiLink-1.4.1.apk',current:'1.4.0',latest:'1.4.1'})
+  await button(p,'Mở Tải xuống').click()
+  assert.equal((await tasks(p,'update')).at(-1).action,'downloads')
+  assert.equal((await tasks(p,'update')).some(x=>x.action==='apply'),false)
+  await fits(p)
+ })
+}
+test('PC accepts six digits, closes the window, shows only a verified upgrade and requires a restart click',async t=>{
+ const p=await fixtureFor(t,850,590,false)
+ await opened(p)
+ await fits(p)
+ assert.deepEqual(await tasks(p,'permit'),[{op:'permit',value:true}])
+ await p.locator('.pair-input').fill('01a2 34')
+ assert.ok(await button(p,'Tìm điện thoại').isDisabled())
+ await p.locator('.pair-input').fill('012 345')
+ await button(p,'Tìm điện thoại').click()
+ assert.equal((await tasks(p,'pairFind'))[0].code,'012345')
+ await button(p,'Hủy').click()
+ assert.equal((await tasks(p,'pairCancel')).length,1)
+ await button(p,'Đóng').click()
+ assert.equal((await tasks(p,'permit')).at(-1).value,false)
+ await button(p,'Cập nhật').click()
+ await button(p,'Kiểm tra bản mới').click()
+ const details={kind:'appUpdate',current:'1.4.0',latest:'1.4.1',size:90000000}
+ await send(p,{...details,phase:'error',message:'Đã chặn cập nhật.'})
+ assert.equal(await button(p,'Cài và mở lại').count(),0)
+ await send(p,{...details,phase:'available'})
+ await button(p,'Tải bản cập nhật').click()
+ await send(p,{...details,phase:'downloading',progress:46})
+ await p.locator('progress').waitFor()
+ assert.equal(await button(p,'Cài và mở lại').count(),0)
+ await send(p,{...details,phase:'ready'})
+ await fits(p)
+ await button(p,'Cài và mở lại').click()
+ assert.deepEqual((await tasks(p,'update')).map(x=>x.action),['watch','check','download','apply'])
+})
+test('PC photo reader decodes the phone QR locally and stops after dismissal',async t=>{
+ const phone=await fixtureFor(t)
+ await offer(phone)
+ const png=await phone.locator('.invite-qr').screenshot()
+ const p=await fixtureFor(t,1024,720,false)
+ await opened(p);await button(p,'Quét QR').click()
+ const file=p.locator('.scanner input[type=file]')
+ await file.setInputFiles({name:'note.txt',mimeType:'text/plain',buffer:Buffer.from('ignore')})
+ await p.getByText(/Chọn ảnh PNG/).waitFor()
+ assert.deepEqual(await tasks(p,'pairFind'),[])
+ await file.setInputFiles({name:'invite.png',mimeType:'image/png',buffer:png})
+ await p.locator('.looking').waitFor()
+ const sent=await tasks(p,'pairFind')
+ assert.equal(sent.length,1);assert.equal(sent[0].qr,qr)
+ assert.deepEqual(Object.keys(sent[0]).sort(),['op','qr','rid'])
+ await button(p,'Đóng').click()
+ assert.equal((await tasks(p,'pairCancel')).length,1)
+})
+test('A camera supplied by the test only opens on click, stops on hide, and handles denial',async t=>{
+ const p=await fixtureFor(t,1024,740,false)
+ await p.evaluate(()=>{
+  const c=document.createElement('canvas');c.width=640;c.height=480
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,640,480)
+  const inputs=window.visualInputs=[]
+  const getUserMedia=async options=>{
+   if(window.denyCamera)throw new DOMException('Not allowed','NotAllowedError')
+   const stream=c.captureStream(20)
+   inputs.push({options,stream})
+   requestAnimationFrame(()=>ctx.fillRect(0,0,640,480))
+   return stream
+  }
+  Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia,enumerateDevices:async()=>[]}})
+ })
+ await opened(p);await button(p,'Quét QR').click()
+ assert.equal(await p.evaluate(()=>window.visualInputs.length),0)
+ await button(p,'Bật camera').click()
+ await button(p,'Tắt camera').waitFor()
+ assert.equal(await p.evaluate(()=>window.visualInputs[0].options.audio),false)
+ await send(p,{kind:'stopCamera'})
+ await button(p,'Bật camera').waitFor()
+ assert.equal(await p.evaluate(()=>window.visualInputs[0].stream.active),false)
+ await p.evaluate(()=>{window.denyCamera=true})
+ await button(p,'Bật camera').click()
+ await p.getByText(/Không mở được camera/).waitFor()
+ assert.equal((await tasks(p,'pairFind')).length,0)
+ await fits(p)
+})

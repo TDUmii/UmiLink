@@ -1,0 +1,562 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace UmiLink;
+
+internal sealed class CodexEngine(Storage storage) : IDisposable
+{
+    private sealed record Pending(JsonElement Request, string Thread, string Project, string Turn, ReplyCard Card);
+    private sealed record Running(string Thread, string Turn, string Project, long Started);
+    private readonly ConcurrentDictionary<string,string> sessionFiles=new();
+    private readonly ConcurrentDictionary<string,(string Model,string Effort,string Tier)> choices=new();
+    private readonly ConcurrentDictionary<string, Running> active = new();
+    private readonly ConcurrentDictionary<string, Pending> pending = new();
+    private readonly ConcurrentDictionary<string,string> threadTitles=new();
+    private readonly SemaphoreSlim desktopInput=new(1,1);
+    private readonly CancellationTokenSource stopQuestions=new();
+    private volatile ReplyCard? desktopCard;
+    private int watcherStarted;
+    public Func<bool>? DesktopMonitoring;
+    private bool CanSeeQuestions=>storage.Current is {Library:true,DesktopQuestions:true} && DesktopMonitoring?.Invoke()==true;
+    private ReplyCard[] Cards()
+    {
+        var linked=pending.Values.Select(p=>p.Card).OrderBy(c=>c.Created).ToList();
+        if(desktopCard is {} desk&&CanSeeQuestions)linked.Add(desk);
+        return linked.ToArray();
+    }
+    public void RefreshQuestions()
+    {
+        if(!CanSeeQuestions)desktopCard=null;
+        Refresh();
+    }
+    private async Task WatchQuestions()
+    {
+        int misses=0;
+        while(!stopQuestions.IsCancellationRequested)
+        {
+            try
+            {
+                if(CanSeeQuestions&&await desktopInput.WaitAsync(0))
+                {
+                    try
+                    {
+                        var form=DesktopQuestions.Current();
+                        if(form==null)
+                        {
+                            if(++misses>=2&&desktopCard!=null){desktopCard=null;Refresh();}
+                        }
+                        else
+                        {
+                            misses=0;
+                            if(form.Ticket!=desktopCard?.Ticket&&CanSeeQuestions)
+                            {
+                                var matches=threadTitles.Where(t=>t.Value==form.Document&&scopes.ContainsKey(t.Key)).Take(2).ToArray();
+                                string thread=matches.Length==1?matches[0].Key:"";
+                                var project=scopes.GetValueOrDefault(thread,"");
+                                desktopCard=DesktopQuestions.ToCard(form,thread,project);
+                                Refresh();
+                            }
+                        }
+                    }
+                    finally{desktopInput.Release();}
+                }
+                if(!CanSeeQuestions&&desktopCard!=null){desktopCard=null;Refresh();}
+            }
+            catch(Exception) { if(++misses>=3&&desktopCard!=null){desktopCard=null;Refresh();} }
+            try{await Task.Delay(desktopCard==null?2100:1200,stopQuestions.Token);}catch(OperationCanceledException){return;}
+        }
+    }
+    private async Task ReplyDesktop(JsonElement p,string ticket,Func<bool> allowed)
+    {
+        await desktopInput.WaitAsync();
+        try
+        {
+            if(desktopCard is not {} c||ticket!=c.Ticket||c.Thread!=p.Str("thread")||c.Project!=p.Str("project")||!CanSeeQuestions||!allowed())
+                throw new InvalidOperationException("Câu hỏi không còn chờ phản hồi.");
+            await Task.Run(()=>DesktopQuestions.Respond(c,p,()=>CanSeeQuestions&&allowed(),DesktopQuestions.Current));
+            desktopCard=null;Refresh();
+        }
+        finally{desktopInput.Release();}
+    }
+    private readonly ConcurrentDictionary<string, string> scopes = new();
+    private readonly ConcurrentDictionary<string, bool> loaded = new();
+    private readonly ConcurrentDictionary<string, long> sends = new();
+    private readonly SemaphoreSlim mutations = new(1,1);
+    private readonly SemaphoreSlim boot = new(1,1);
+    private readonly SemaphoreSlim indexing = new(1,1);
+    private volatile Folder[] listed=[];
+    private volatile bool libraryReady;
+    private int revision;
+    private Folder[] Projects()
+    {
+        var saved=storage.Current;
+        return !saved.Library ? saved.Folders : saved.Folders.Concat(listed).DistinctBy(f=>Normalize(f.Path),StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+    private volatile string status = "starting";
+    private volatile string error = "";
+    private volatile ModelOptions[] models = [];
+    private volatile string[] recent = [];
+    private CodexRpc rpc = new();
+    public event Action<object>? Broadcast;
+    public event Action? AdminChanged;
+    public event Action<string>? Notice;
+    public int ActiveCount => active.Count;
+    public string[] Recent => recent;
+    public bool Busy(string project) => active.Values.Any(r=>r.Project==project);
+    public bool BusyPath(string path)=>Projects().Any(f=>SameFolder(path,f)&&Busy(f.Id));
+    public object State() => new {kind="state", status, error, models, library=storage.Current.Library, libraryReady, revision, active=active.Values.ToArray(),
+        pending=Cards(), projects=Projects().Select(p=>new {p.Id,p.Name,p.Write}).ToArray()};
+    public void Refresh() => Broadcast?.Invoke(State());
+    public async Task Start()
+    {
+        if(Interlocked.Exchange(ref watcherStarted,1)==0)_=Task.Run(WatchQuestions);
+        if (!await boot.WaitAsync(0)) return;
+        try
+        {
+            if (active.Count != 0) return;
+            rpc.Dispose(); loaded.Clear(); pending.Clear(); scopes.Clear(); sessionFiles.Clear(); choices.Clear();
+            status="starting"; error=""; Refresh();
+            var r = rpc = new CodexRpc();
+            r.Event += OnEvent;
+            r.Disconnected += () =>
+            {
+                if (r!=rpc) return;
+                status="error"; error="Codex đã ngắt kết nối. Mở Umi Link trên PC để thử lại.";
+                active.Clear(); pending.Clear(); loaded.Clear(); Refresh();
+            };
+            await r.Start(storage.Dir);
+            var list = await r.Request("model/list", new { limit=80 });
+            JsonElement config=default;
+            try { config=(await r.Request("config/read",new {includeLayers=false},5)).Get("config"); }
+            catch(Exception e) when(e is InvalidOperationException or TimeoutException){ }
+            models=ModelOptions.Read(list,config);
+            status="ready"; Refresh();
+            await UpdateRecent();
+        }
+        catch(Exception ex) { status="error"; error=Json.ShortError(ex); Refresh(); }
+        finally { boot.Release(); }
+    }
+
+    private static readonly string[] Sources = ["cli","vscode","appServer","exec"];
+    public async Task UpdateRecent()
+    {
+        try
+        {
+            var result = await rpc.Request("thread/list", new { limit=100, modelProviders=Array.Empty<string>(),
+                sourceKinds=Sources, useStateDbOnly=true, sortKey="updated_at" });
+            recent = result.Values("data").Select(x=>Normalize(x.Str("cwd"))).Where(IsLocal)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(30).Where(Directory.Exists).ToArray();
+            AdminChanged?.Invoke();
+        }
+        catch { }
+    }
+    public static string Normalize(string path) => Path.TrimEndingDirectorySeparator(path.StartsWith(@"\\?\") ? path[4..] : path);
+    public static bool IsLocal(string path) => path.Length>3 && Path.IsPathFullyQualified(path) && path[1]==':' && !path.Contains('\0');
+    private static bool SameFolder(string path, Folder f) => string.Equals(Normalize(path),Normalize(f.Path),StringComparison.OrdinalIgnoreCase);
+    private Folder Project(string id) => Projects().FirstOrDefault(f=>f.Id==id) ?? throw new InvalidOperationException("Dự án chưa được chia sẻ trên PC.");
+    public async Task UpdateAccess(Action update)
+    {
+        await mutations.WaitAsync();
+        try
+        {
+            update(); loaded.Clear(); sessionFiles.Clear(); Interlocked.Increment(ref revision);
+            if(!storage.Current.Library){listed=[];libraryReady=false;desktopCard=null;threadTitles.Clear();}
+            else listed=listed.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal)).ToArray();
+            Refresh();
+        }
+        finally { mutations.Release(); }
+    }
+    private bool Own(string id) => storage.Current.Own.Contains(id);
+    private void Remember(string thread, Folder f)
+    {
+        if (!Own(thread)) storage.Change(s=>s with { Own=s.Own.Prepend(thread).Take(2000).ToArray() });
+        scopes[thread]=f.Id; loaded[thread]=f.Write;
+    }
+    private async Task CheckScope(string id, Folder f)
+    {
+        if (id.Length<8 || id.Length>100 || !Regex.IsMatch(id, "^[a-zA-Z0-9_-]+$")) throw new InvalidOperationException("Mã hội thoại không hợp lệ.");
+        if (scopes.TryGetValue(id,out var known) && known==f.Id) return;
+        var r=await rpc.Request("thread/read",new {threadId=id,includeTurns=false});
+        if (!SameFolder(r.Get("thread").Str("cwd"), f)) throw new InvalidOperationException("Hội thoại nằm ngoài dự án đã chọn.");
+        scopes[id]=f.Id;
+        TrackFile(r.Get("thread"));
+    }
+    private void TrackFile(JsonElement thread)
+    {
+        var id=thread.Str("id",110);
+        if(id.Length>0&&storage.Current.Library)threadTitles[id]=Title(thread);
+        var file=ActivityView.SessionFile(DesktopLibrary.Home,id,thread.Str("path",4096));
+        if(file!=null)sessionFiles[id]=file;
+    }
+    internal static string Title(JsonElement t)
+    {
+        var title = t.Str("name",160).Trim();
+        if (title=="") title=UserText(t.Str("preview",4000)).Trim();
+        title=Json.Limit(title,160);
+        return title=="" ? "Hội thoại mới" : Regex.Replace(title,@"\s+"," ");
+    }
+    internal static string UserText(string text)
+    {
+        const string marker="# My request:";
+        int at=text.IndexOf(marker,StringComparison.Ordinal);
+        if(at>=0 && (at==0 || text[..at].Contains("# Files mentioned by the user:",StringComparison.Ordinal)
+            || text[..at].Contains("# Context from my IDE:",StringComparison.Ordinal)))text=text[(at+marker.Length)..].TrimStart();
+        return text;
+    }
+    private async Task Library(JsonElement p,string rid,Action<object> send,Func<bool> allowed)
+    {
+        var archived=p.Is("archived");var cursor=p.Str("cursor",3000);
+        await indexing.WaitAsync();
+        try
+        {
+            if(!storage.Current.Library||!allowed())throw new InvalidOperationException("Bật đồng bộ thanh bên trong mục Dự án trên PC.");
+            var before=revision;
+            var layout=await Task.Run(()=>DesktopLibrary.Read(DesktopLibrary.Home));
+            var page=await rpc.Request("thread/list",new {limit=100,archived,cursor=cursor==""?null:cursor,sourceKinds=Sources,
+                modelProviders=Array.Empty<string>(),sortKey="updated_at",useStateDbOnly=true});
+            var view=DesktopLibrary.Build(layout,storage.Current.Folders,page,archived,Own);
+            await mutations.WaitAsync();
+            try
+            {
+                if(!allowed()||!storage.Current.Library||revision!=before)return;
+                var automatic=view.Folders.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal));
+                var next=automatic.Concat(listed).DistinctBy(f=>f.Id).ToArray();
+                var dirty=next.Length!=listed.Length||next.Any(f=>!listed.Contains(f));
+                listed=next;
+                foreach(var item in view.Rows)scopes[item.Id]=item.Project;
+                foreach(var thread in page.Values("data"))TrackFile(thread);
+                if(!archived&&!libraryReady&&view.Cursor==""){libraryReady=true;dirty=true;}
+                if(dirty)Refresh();
+                send(new {kind="library",rid,archived,append=cursor!="",view.Groups,view.Sections,view.Rows,view.Cursor,revision});
+            }
+            finally{mutations.Release();}
+        }
+        finally{indexing.Release();}
+    }
+    public async Task Handle(JsonElement p, Action<object> send, Func<bool> allowed)
+    {
+        string op=p.Str("op",32), rid=p.Str("rid",80), project=p.Str("project",40), id=p.Str("thread",110);
+        try
+        {
+            if (!allowed()) return;
+            if (op=="sync") { send(State()); return; }
+            if(op=="decision"&&p.Str("ticket",60).StartsWith("desk-",StringComparison.Ordinal))
+            {
+                await ReplyDesktop(p,p.Str("ticket",60),allowed);
+                if(allowed())send(new {kind="decisionAck",rid,ticket=p.Str("ticket",60),accepted=p.Is("accept")});
+                return;
+            }
+            if (status!="ready") throw new InvalidOperationException("Codex đang khởi động hoặc đã mất kết nối.");
+            if(op=="library"){await Library(p,rid,send,allowed);return;}
+            var f=Project(project);
+            var cursor=p.Str("cursor",3000);
+            if (op=="list")
+            {
+                var search=p.Str("search",200).Trim();
+                bool indexed=!f.Path.Contains(@"\AppData\",StringComparison.OrdinalIgnoreCase);
+                var result=await rpc.Request("thread/list",new { limit=35, cwd=f.Path, sourceKinds=Sources, modelProviders=Array.Empty<string>(),
+                    cursor=cursor==""?null:cursor, sortKey="updated_at", useStateDbOnly=indexed, searchTerm=search==""?null:search });
+                var rows=result.Values("data").Where(t=>SameFolder(t.Str("cwd"),f)).Select(t=>
+                {
+                    var tid=t.Str("id"); scopes[tid]=project; TrackFile(t);
+                    return new { id=tid, title=Title(t), updated=t.Num("updatedAt")*1000, own=Own(tid), model=t.Str("model"), effort=t.Str("reasoningEffort",40) };
+                }).ToArray();
+                if (allowed() && Projects().Contains(f))
+                    send(new {kind="threads", rid, project, rows, search, append=cursor!="", cursor=result.Str("nextCursor",3000)});
+                return;
+            }
+            if(op=="commandDetail")
+            {
+                await CheckScope(id,f);
+                var item=p.Str("item",200);
+                if(item=="")throw new InvalidOperationException("Chưa xác định được lệnh.");
+                var response=await rpc.Request("thread/turns/list",new {threadId=id,limit=8,sortDirection="desc",itemsView="full",cursor=cursor==""?null:cursor});
+                var entry=response.Values("data").SelectMany(t=>t.Values("items"))
+                    .FirstOrDefault(row=>row.Str("type")=="commandExecution"&&row.Str("id",200)==item);
+                if(entry.ValueKind!=JsonValueKind.Object)throw new InvalidOperationException("Lệnh chưa có trong lịch sử. Hãy thử lại sau khi Codex ghi xong.");
+                var detail=ActivityView.Describe(entry);
+                if(allowed()&&Projects().Contains(f))send(new {kind="commandDetail",rid,thread=id,project,item,detail});
+                return;
+            }
+            if (op=="photo")
+            {
+                await CheckScope(id,f);
+                var index=p.Num("index");var item=p.Str("item",200);
+                if(index<0||index>15||item=="")throw new InvalidOperationException("Không tìm thấy ảnh này.");
+                var response=await rpc.Request("thread/turns/list",new {threadId=id,limit=8,sortDirection="desc",itemsView="full",cursor=cursor==""?null:cursor});
+                var parent=response.Values("data").SelectMany(t=>t.Values("items")).FirstOrDefault(row=>row.Str("id",200)==item);
+                var url=Attachment.Inline(parent).ElementAtOrDefault((int)index).Str("url",1_650_000);
+                if(url=="")throw new InvalidOperationException("Không tải được ảnh. Hãy mở hội thoại trên PC.");
+                if(allowed()&&Projects().Contains(f))send(new {kind="threadPhoto",rid,thread=id,project,url});
+                return;
+            }
+            if (op=="read")
+            {
+                await CheckScope(id,f);
+                var (source,anchor)=HistoryCursor(cursor);
+                var known=p.Str("known",64);
+                var mark=cursor==""?ActivityView.Stamp(sessionFiles.GetValueOrDefault(id)):"";
+                if(known!=""&&mark==known)
+                {
+                    if(allowed()&&Projects().Contains(f))send(new {kind="unchanged",rid,thread=id,project});
+                    return;
+                }
+                if(!allowed()||!Projects().Contains(f))return;
+                var response=await rpc.Request("thread/turns/list",new {threadId=id,limit=8,sortDirection="desc",itemsView="full",cursor=source==""?null:source});
+                var page=History(response,source,anchor);
+                if (allowed() && Projects().Contains(f))
+                {
+                    choices.TryGetValue(id,out var used);
+                    send(new {kind="history",rid,thread=id,project,rows=page.Rows,own=Own(id),append=cursor!="",
+                        cursor=page.Cursor,cut=page.Cut,mark,model=used.Model,effort=used.Effort,serviceTier=used.Tier});
+                }
+                return;
+            }
+
+            await mutations.WaitAsync();
+            try
+            {
+                if (!allowed()) return;
+                f=Project(project);
+                if (id!="") await CheckScope(id,f);
+                if (op=="stop")
+                {
+                    if (!active.TryGetValue(id,out var running) || running.Project!=f.Id) throw new InvalidOperationException("Lượt này đã kết thúc.");
+                    await rpc.Request("turn/interrupt",new {threadId=id,turnId=running.Turn});
+                    return;
+                }
+                if (op=="decision")
+                {
+                    if(!allowed())return;
+                    await Decide(p,f,id);
+                    if(allowed())send(new {kind="decisionAck",rid,ticket=p.Str("ticket",60),accepted=p.Is("accept")});
+                    return;
+                }
+                if (op!="send" && op!="steer") throw new InvalidOperationException("Thao tác không được hỗ trợ.");
+                var text=p.Str("text",24001).Trim();
+                if (text.Length is 0 or >24000 || rid.Length<8) throw new InvalidOperationException("Tin nhắn cần từ 1 đến 24.000 ký tự.");
+                if (!Directory.Exists(f.Path)) throw new InvalidOperationException("Không tìm thấy thư mục dự án trên PC.");
+                if (sends.Count>2048) foreach (var entry in sends.Where(k=>k.Value<Json.Now-3600000)) sends.TryRemove(entry.Key,out _);
+                if (!sends.TryAdd(rid,Json.Now)) throw new InvalidOperationException("Yêu cầu đã được nhận trước đó. Hãy làm mới hội thoại.");
+                var input=Attachment.Input(p,text);
+                if (op=="steer")
+                {
+                    if (!active.TryGetValue(id,out var running) || running.Project!=project) throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
+                    await rpc.Request("turn/steer",new {threadId=id,expectedTurnId=running.Turn,input});
+                    send(new {kind="accepted",thread=id,rid,project,steer=true});
+                    return;
+                }
+                var modelId=p.Str("model",100);
+                var model=modelId!=""?models.FirstOrDefault(m=>m.Id==modelId):models.FirstOrDefault(m=>m.Default)??models.FirstOrDefault();
+                if(model==null)throw new InvalidOperationException("Mô hình này không còn khả dụng. Hãy chọn lại trên PC.");
+                var (effort,tier)=model.Resolve(p);
+                if (id!="" && active.ContainsKey(id)) throw new InvalidOperationException("Codex đang làm việc. Chọn Bổ sung để gửi thêm yêu cầu.");
+                var sandbox=f.Write ? "workspace-write" : "read-only";
+                var fork=id!="" && p.Is("fork");
+                var fresh=id=="" || fork;
+                if (id!="" && !fork && !Own(id) && !p.Is("resumeConfirmed"))
+                    throw new InvalidOperationException("Hãy xác nhận phiên trên PC đã dừng trước khi tiếp tục.");
+                if (fresh || !loaded.TryGetValue(id,out var mode) || mode!=f.Write)
+                {
+                    string method=id=="" ? "thread/start" : fork ? "thread/fork" : "thread/resume";
+                    var config=new Dictionary<string,object?> {["cwd"]=f.Path,["sandbox"]=sandbox,["approvalPolicy"]="on-request",["approvalsReviewer"]="user"};
+                    if (id!="") {config["threadId"]=id; config["excludeTurns"]=true;}
+                    model.Apply(config,effort,tier,false);
+                    var res=await rpc.Request(method,config);
+                    var thread=res.Get("thread");
+                    id=thread.Str("id");
+                    if (id=="" || !SameFolder(thread.Str("cwd"),f)) throw new InvalidOperationException("Codex trả về sai thư mục dự án.");
+                    var policy=res.Get("sandbox").Str("type");
+                    if (policy!=(f.Write?"workspaceWrite":"readOnly")) throw new InvalidOperationException("Codex chưa áp dụng đúng quyền của dự án. Đã chặn gửi.");
+                    Remember(id,f); TrackFile(thread);
+                    if(fresh&&storage.Current.Library&&threadTitles.GetValueOrDefault(id)=="Hội thoại mới")
+                        threadTitles[id]=Json.Limit(Regex.Replace(text,@"\s+"," "),95);
+                }
+                if (!allowed()) return;
+                send(new {kind="opening",project,thread=id,rid,fresh,fork,title=Json.Limit(text,95)});
+                var turnRequest=new Dictionary<string,object?> {["threadId"]=id,["input"]=input,["approvalPolicy"]="on-request",["clientUserMessageId"]=rid};
+                model.Apply(turnRequest,effort,tier,true);
+                var started=await rpc.Request("turn/start",turnRequest);
+                choices[id]=(model.Id,effort,tier);
+                send(new {kind="accepted",thread=id,project,rid,model=model.Id,effort,serviceTier=tier,turn=started.Get("turn").Str("id")});
+                Broadcast?.Invoke(new {kind="changed",project,thread=id});
+            }
+            finally { mutations.Release(); }
+        }
+        catch(Exception ex)
+        {
+            bool writer=ex.Message.Contains("active writer",StringComparison.OrdinalIgnoreCase);
+            if(allowed())send(new {kind="error",rid,op,thread=id,project,writer,
+                message=writer?"Codex trên PC đang giữ phiên này. Dùng cửa sổ PC để tiếp tục hoặc tạo nhánh mới.":Json.ShortError(ex)});
+        }
+    }
+
+    internal sealed record PartView(string Id,string Role,string Text,long Time,string Phase="",string State="",string Label="",string Client="",int Photos=0,string Source="",string Kind="",long? DurationMs=null,int? ExitCode=null);
+    internal static (string Source,string Anchor) HistoryCursor(string cursor)
+    {
+        if(!cursor.StartsWith("umi.",StringComparison.Ordinal))return(cursor,"");
+        var split=cursor.IndexOf('.',4);
+        if(split!=28)throw new InvalidOperationException("Trang hội thoại không hợp lệ. Hãy tải lại.");
+        return(cursor[(split+1)..],cursor[4..split]);
+    }
+    private static string Anchor(string id)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..24];
+    internal static (PartView[] Rows,string Cursor,bool Cut) History(JsonElement response,string source,string anchor)
+    {
+        var rows=new List<PartView>();
+        int budget=115000;
+        bool cut=false,skip=anchor!="";
+        var next=response.Str("nextCursor",2900);
+        foreach (var turn in response.Values("data"))
+        {
+            var parts=turn.Values("items").Select(x=>Part(x,turn.Num("startedAt")*1000)).OfType<PartView>().ToArray();
+            foreach(var part in parts.Reverse())
+            {
+                if(skip)
+                {
+                    if(Anchor(part.Id)==anchor)skip=false;
+                    continue;
+                }
+                int cost=part.Text.Length+part.Label.Length+240+((part.Photos>0||part.Kind=="command")?source.Length:0);
+                if(rows.Count>0&&(budget<cost||rows.Count>=100))
+                {
+                    next="umi."+Anchor(rows[^1].Id)+"."+source;
+                    rows.Reverse();return(rows.ToArray(),next,cut);
+                }
+                rows.Add(part.Photos>0||part.Kind=="command"?part with {Source=source}:part);budget-=cost;
+            }
+        }
+        if(skip)throw new InvalidOperationException("Hội thoại đã thay đổi. Hãy tải lại để xem tin cũ.");
+        rows.Reverse();return(rows.ToArray(),next,cut);
+    }
+    private static PartView? Part(JsonElement item, long time)
+    {
+        var id=item.Str("id",200);
+        var created=item.Num("startedAtMs");
+        if(created<=0)created=item.Num("completedAtMs");
+        if(created>0)time=created;
+        switch(item.Str("type"))
+        {
+            case "userMessage":
+                int count=Attachment.Inline(item).Take(16).Count();
+                var text=UserText(string.Join("\n",item.Values("content").Select(c=>c.Str("type") switch
+                {
+                    "text"=>c.Str("text",104000),
+                    "image" when count>0=>"",
+                    "image" or "localImage"=>"[Ảnh đính kèm · xem trên PC]",
+                    _=>""
+                }).Where(s=>s!="")));
+                return text.Length>0||count>0 ? new(id,"user",Json.Limit(text,104000),time,Client:item.Str("clientId",80),Photos:count) : null;
+            case "agentMessage":
+                if(item.Get("moderation").Get("display").Str("mode")=="hide")return null;
+                var answer=item.Str("text",104000);
+                return answer.Length>0 ? new(id,"assistant",answer,time,item.Str("phase")) : null;
+            case "plan": return new(id,"assistant",item.Str("text",16000),time,"plan");
+            case "commandExecution":return ActivityView.Summary(item,time);
+            case "fileChange":
+                var paths=item.Values("changes").Select(c=>ActivityView.Clean(c.Str("path",260))).Where(s=>s!="").ToArray();
+                var label=paths.Length==0?"Thay đổi tệp":paths.Length==1?"Sửa "+Path.GetFileName(paths[0]):$"Sửa {paths.Length} tệp";
+                return new(id,"tool",string.Join("\n",paths.Take(45)),time,State:item.Str("status",30),Label:label,Kind:"file");
+            case "dynamicToolCall":
+            case "mcpToolCall":
+                var tool=ActivityView.Clean(item.Str("tool",140));
+                return new(id,"tool",tool,time,State:item.Str("status",30),Label:"Công cụ · "+tool,Kind:"mcp",
+                    DurationMs:item.Get("durationMs").ValueKind==JsonValueKind.Number?item.Num("durationMs"):null);
+            case "webSearch":
+                var query=ActivityView.Clean(item.Str("query",420));
+                return new(id,"tool",query,time,State:"completed",Label:query==""?"Tìm trên web":"Tìm · "+Json.Limit(query,120),Kind:"web");
+            default: return null;
+        }
+    }
+    private void OnEvent(string method,JsonElement p,JsonElement request)
+    {
+        var id=p.Str("threadId");
+        if (request.ValueKind!=JsonValueKind.Undefined)
+        {
+            RequestDecision(method,p,request.Clone());
+            return;
+        }
+        if (id=="" || !scopes.TryGetValue(id,out var project) || !Projects().Any(f=>f.Id==project)) return;
+        switch(method)
+        {
+            case "serverRequest/resolved":
+                foreach(var pair in pending)
+                    if(QuestionForms.IsResolved(pair.Value.Request,pair.Value.Thread,p)&&pending.TryRemove(pair.Key,out _))Refresh();
+                break;
+            case "turn/plan/updated":
+                var step=p.Values("plan").FirstOrDefault(row=>row.Str("status")=="inProgress").Str("step",250);
+                Broadcast?.Invoke(new {kind="progress",thread=id,project,message=ActivityView.Clean(step)});
+                break;
+            case "item/mcpToolCall/progress":
+                Broadcast?.Invoke(new {kind="progress",thread=id,project,message=ActivityView.Clean(p.Str("message",250))});
+                break;
+            case "thread/settings/updated":
+                var settings=p.Get("threadSettings");
+                var selected=settings.Str("model",100);
+                if(selected!=""&&settings.Str("effort",40)!="")
+                    choices[id]=(selected,settings.Str("effort",40),settings.Str("serviceTier",32));
+                break;
+            case "turn/started":
+                active[id]=new Running(id,p.Get("turn").Str("id"),project,Json.Now); Refresh(); break;
+            case "turn/completed":
+                var t=p.Get("turn");
+                if (!active.TryGetValue(id,out var run) || run.Turn==t.Str("id")) active.TryRemove(id,out _);
+                foreach(var pair in pending.Where(k=>k.Value.Thread==id&&(k.Value.Turn==""||k.Value.Turn==t.Str("id"))))
+                    pending.TryRemove(pair.Key,out _);
+                Refresh();
+                var msg=t.Get("error").Str("message",350);
+                Broadcast?.Invoke(new {kind="done",thread=id,project,status=t.Str("status"),error=msg==""?"":Json.ShortError(new Exception(msg))});
+                break;
+            case "item/agentMessage/delta":
+                Broadcast?.Invoke(new {kind="delta",thread=id,project,item=p.Str("itemId"),text=p.Str("delta",50000)});
+                break;
+            case "item/started":
+            case "item/completed":
+                var part=Part(p.Get("item"),Json.Now);
+                if (part!=null && (method=="item/completed" || part.Role is "user" or "tool"))
+                {
+                    if(part.Role=="tool"&&method=="item/started")part=part with {State="inProgress"};
+                    Broadcast?.Invoke(new {kind="part",thread=id,project,part});
+                }
+                break;
+            case "thread/name/updated": Broadcast?.Invoke(new {kind="changed",thread=id,project}); break;
+        }
+    }
+    private void RequestDecision(string method,JsonElement p,JsonElement request)
+    {
+        var id=p.Str("threadId");
+        if (method=="item/permissions/requestApproval") { _=rpc.Reply(request,new {permissions=new {},scope="turn"}); return; }
+        if (method=="mcpServer/elicitation/request") { _=rpc.Reply(request,new {action="decline",content=(string?)null}); return; }
+        if (!scopes.TryGetValue(id,out var project) || !Projects().Any(f=>f.Id==project))
+        { _=rpc.Deny(request); return; }
+        string type=method switch
+        {
+            "item/commandExecution/requestApproval"=>"command",
+            "item/fileChange/requestApproval"=>"file",
+            "item/tool/requestUserInput"=>"question",
+            _=>""
+        };
+        if(type=="") { _=rpc.Deny(request); return; }
+        var f=Project(project);
+        var card=QuestionForms.Card(p,project,type,f.Write) with {Title=threadTitles.GetValueOrDefault(id,"")};
+        pending[card.Ticket]=new(request,id,project,p.Str("turnId",110),card);
+        Refresh(); Notice?.Invoke("Codex đang chờ bạn phản hồi.");
+    }
+    private async Task Decide(JsonElement p, Folder f,string id)
+    {
+        var ticket=p.Str("ticket",60);
+        if(!pending.TryGetValue(ticket,out var item) || item.Thread!=id || item.Project!=f.Id)
+            throw new InvalidOperationException("Yêu cầu này đã được xử lý.");
+        var result=QuestionForms.Result(p,item.Card,f.Write);
+        if(!pending.TryRemove(ticket,out _))throw new InvalidOperationException("Yêu cầu đã được trả lời.");
+        try { await rpc.Reply(item.Request,result); }
+        catch
+        {
+            if(rpc.Alive&&active.ContainsKey(id))pending.TryAdd(ticket,item);
+            throw;
+        }
+        finally {Refresh();}
+    }
+    public void Dispose(){stopQuestions.Cancel();rpc.Dispose();}
+}

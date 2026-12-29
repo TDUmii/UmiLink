@@ -1,0 +1,141 @@
+/* Chat is the primary surface on Android. Everything except the actual
+   conversation, header and composer lives in the slide-out sidebar. */
+.mobile:not(.light) .phone-chat{
+  --bg:#141518;--side:#191a1e;--surface:#202125;--surface2:#26272d;--surface3:#303139;
+  --line:#2a2c32;--line2:#393b43;--text:#f5f5f7;--muted:#b0b2bd;--quiet:#92949e;
+  --primary:#b7acff;--tint:#2a273e;--mint:#67dfbb;--bubble:#2b2c32;--paper:#232429;--on-ink:#111216
+}
+.mobile.light .phone-chat{--bg:#fff;--side:#f7f7f9;--surface:#f6f6fa;--surface2:#ececf0;--line:#ebebf0;--line2:#dfdfe5;--text:#1a1a1e;--muted:#5b5d65;--quiet:#767782;--bubble:#eeeef2;--paper:#fff;--on-ink:#fff}
+.phone-chat,.phone-thread,.phone-thread>.talk{display:flex;min-width:0;min-height:0;flex:1;position:relative;background:var(--bg);color:var(--text)}
+.phone-chat{overflow:hidden;isolation:isolate}
+.phone-chat .phone-thread{overflow:hidden}
+.mobile .phone-chat .talk-bar.codex-mobile-bar{padding:3px 7px 3px 6px;min-height:62px;gap:1px;border:0;background:var(--bg);align-items:center}
+.phone-chat .codex-mobile-bar>.icon-btn{width:42px;height:44px;border-radius:50%;color:var(--text);flex:none}
+.phone-chat .codex-mobile-bar>.icon-btn svg.lucide{width:21px;height:21px;stroke-width:1.85}
+.phone-chat .codex-mobile-bar>.drawer-key{position:relative;margin-right:6px}
+.drawer-key .dot{position:absolute;right:5px;top:6px}
+.chat-model-title{flex-direction:column;align-items:flex-start;min-width:0;text-align:left;max-width:calc(100% - 140px);line-height:1.35;gap:1px;min-height:46px}
+.chat-model-title b{font-size:18px;display:inline-flex;gap:6px;align-items:center;font-weight:600;letter-spacing:-.65px}
+.chat-model-title b svg.lucide{width:15px;height:15px;stroke-width:2.3;color:var(--muted)}
+.chat-model-title small{display:block;max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:1.55;color:var(--muted)}
+.chat-model-title:disabled{opacity:1}
+.mobile .phone-chat .quota-strip{margin:0 16px 3px;min-height:33px;flex:none;border-radius:14px;background:var(--side);border-color:var(--line);gap:11px;font-size:11px;padding:6px 8px}
+.phone-chat .quota-strip .rate{font-variant-numeric:tabular-nums}
+.phone-chat .quota-strip .rate>svg{height:12px;width:12px}
+.phone-chat .quota-title{color:var(--muted)}
+.phone-chat .messages{padding-bottom:0;overscroll-behavior:contain}
+.mobile .phone-chat .message-width{padding:21px 18px 6px}
+.mobile .phone-chat .message{margin:0 0 17px;max-width:100%;transition:background-color .16s,box-shadow .16s}
+.phone-chat .message.found-message{background:var(--tint);border-radius:13px;box-shadow:0 0 0 7px var(--tint)}
+.mobile .phone-chat .message-person{display:none}
+.mobile .phone-chat .message.mine .message-body{max-width:89%;padding:11px 16px;background:var(--bubble);border-radius:23px;line-height:1.56}
+.mobile .phone-chat .message:not(.mine) .message-body{line-height:1.7;letter-spacing:-.08px}
+.mobile .phone-chat .message.note .message-body{color:var(--text);font-size:var(--reader,16px)}
+.phone-chat .message-body .code-block{border-radius:15px}
+.phone-chat .message-body pre{line-height:1.6}
+.mobile .phone-chat .message-foot{margin-top:4px;gap:4px;align-items:center}
+.mobile .phone-chat .message-foot time{font-size:11px;color:var(--quiet);font-variant-numeric:tabular-nums}
+.mobile .phone-chat .message-foot .icon-btn{display:flex;height:32px;width:32px;border-radius:20px;color:var(--muted)}
+.mobile .phone-chat .message-foot .icon-btn svg{height:16px;width:16px}
+.mobile .phone-chat .message.bot .message-foot,.mobile .phone-chat .message.note .message-foot{flex-direction:row-reverse;justify-content:flex-end;margin-left:-6px}
+.mobile .phone-chat .message.mine .message-foot{margin-right:-5px}
+.phone-chat .mobile-inline{display:flex;align-items:center}
+.mobile .phone-chat .welcome{width:100%;max-width:540px;margin:auto;justify-content:center;gap:0;padding:24px 16px 38px;min-height:min-content}
+.mobile .phone-chat .welcome-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 0 19px;border-radius:18px;background:var(--tint);color:var(--primary);box-shadow:none;border:0;transform:none}
+.mobile .phone-chat .welcome-icon svg{width:30px;height:30px;stroke-width:1.8}
+.mobile .phone-chat .welcome h2{font-size:26px;letter-spacing:-1.05px;font-weight:600;line-height:1.42;text-align:center}
+.mobile .phone-chat .welcome p{margin-top:9px}
+.chat-folder{max-width:94%;min-height:43px;margin:8px 0 0;gap:8px;color:var(--muted);font-size:14px;padding:7px 12px;border-radius:25px}
+.chat-folder span,.chat-context span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-folder svg:first-child{color:var(--gold);width:17px;height:17px}
+.chat-folder svg:last-child{height:14px;width:14px}
+.mobile .phone-chat .quick-prompts{display:flex;flex-direction:column;align-items:stretch;max-width:309px;width:90%;gap:0;margin:27px 0 0}
+.mobile .phone-chat .quick-prompts button{width:100%;color:var(--muted);justify-content:flex-start;text-align:left;align-items:center;background:transparent;border:0;border-radius:0;gap:13px;padding:12px 9px;min-height:53px;font-size:14px;font-weight:400}
+.mobile .phone-chat .quick-prompts button+button{border-top:1px solid var(--line)}
+.mobile .phone-chat .quick-prompts button>svg:first-child{width:19px;height:19px;color:var(--primary)}
+.mobile .phone-chat .quick-prompts button:nth-child(2)>svg:first-child{color:var(--mint)}
+.mobile .phone-chat .quick-prompts button:nth-child(3)>svg:first-child{color:var(--blue)}
+.mobile .phone-chat .quick-prompts button>svg:last-child{margin-left:auto;width:16px;height:16px;color:var(--quiet)}
+.mobile .phone-chat .composer-wrap{max-width:780px;align-self:center;width:100%;padding:4px 12px max(12px,env(safe-area-inset-bottom));background:var(--bg)}
+.mobile .phone-chat .composer{border:1px solid var(--line2);border-radius:27px;background:var(--paper);padding:10px 10px 9px;box-shadow:0 2px 9px #0000000d}
+.mobile .phone-chat .composer:focus-within{border-color:var(--line2);box-shadow:0 0 0 1px var(--line2)}
+.mobile .phone-chat .composer textarea{padding:4px 7px 5px;min-height:38px;line-height:1.55;font-size:16px}
+.mobile .phone-chat .composer-tools{display:flex;min-width:0;gap:3px;margin-top:5px;align-items:center}
+.mobile .phone-chat .composer-tools .icon-btn{border-radius:50%;width:40px;height:40px;flex:none;color:var(--text);background:transparent}
+.mobile .phone-chat .composer-tools .attach-file{margin-left:-2px;border:1px solid var(--line2);background:var(--surface3);width:38px;height:38px}
+.mobile .phone-chat .composer-tools .attach-file svg{width:22px;height:22px}
+.mobile .phone-chat .composer-tools .voice-key svg{width:22px;height:22px}
+.mobile .phone-chat .composer-tools .effort-selector{min-height:39px;gap:6px;padding:7px 7px 7px 9px;color:var(--muted);border-radius:20px;font-size:12px;font-weight:500;max-width:55%;flex-shrink:1}
+.mobile .phone-chat .composer-tools .effort-selector svg:first-child{color:var(--primary)}
+.mobile .phone-chat .composer-tools .send-btn,.mobile .phone-chat .composer-tools .stop-btn{background:var(--text);color:var(--on-ink);border:0}
+.mobile .phone-chat .composer-tools .send-btn svg.lucide{width:22px;height:22px;stroke-width:2.35}
+.mobile .phone-chat .composer-tools .stop-btn svg.lucide{width:14px;height:14px}
+.mobile .phone-chat .composer-tools .send-btn:disabled{opacity:.38}
+.chat-context{display:flex;align-items:center;justify-content:space-between;min-width:0;padding:0 4px;margin-bottom:4px;gap:12px}
+.chat-context button{flex-shrink:0;display:flex;gap:6px;min-height:33px;color:var(--muted);font-size:12px}
+.chat-context button:first-child{flex-shrink:1;min-width:0;justify-content:flex-start}
+.chat-context button svg.lucide{width:14px;height:14px}
+.chat-context button:first-child svg:last-child{width:12px;height:12px}
+.phone-chat .chat-warning{max-height:97px;overflow:auto}
+.phone-find{display:flex;align-items:center;gap:2px;padding:2px 3px 2px 13px;margin:0 12px 5px;background:var(--surface2);border-radius:24px}
+.phone-find>svg{color:var(--muted);width:17px;height:17px;flex:none}
+.phone-find input{flex:1;font-size:14px;background:transparent;border:0;outline:none;min-width:0;padding:7px}
+.phone-find small{font-size:11px;color:var(--muted)}
+.mobile .phone-find .icon-btn{width:35px;height:39px}
+.phone-chat .side-dim{display:block;position:absolute;inset:0;background:#0009;z-index:50;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s .22s;transform:none}
+.phone-chat .phone-drawer{display:flex;flex-direction:column;position:absolute;inset:0 auto 0 0;background:var(--side);color:var(--text);width:min(88%,391px);overflow:hidden;z-index:51;transform:translate3d(-100%,0,0);transition:transform .24s cubic-bezier(.2,.7,.2,1),visibility 0s .24s;visibility:hidden;box-shadow:12px 0 50px #00000018}
+.phone-chat.drawer-open .phone-drawer{visibility:visible;transform:translate3d(0,0,0);transition-delay:0s}
+.phone-chat.drawer-open .side-dim{visibility:visible;opacity:1;transition-delay:0s}
+.phone-chat.swiping .phone-drawer,.phone-chat.swiping .side-dim{transition:none;visibility:visible}
+.phone-drawer .drawer-title,.drawer-actions,.drawer-foot,.drawer-host,.codex-brand{display:flex;align-items:center}
+.phone-drawer .drawer-title{min-height:59px;padding:4px 9px 4px 20px}
+.codex-brand{font-weight:600;font-size:19px;letter-spacing:-.6px;gap:10px}
+.codex-brand svg.lucide{width:24px;height:24px;color:var(--primary)}
+.phone-drawer .drawer-title .icon-btn{height:42px;width:42px;border-radius:50%}
+.phone-drawer .drawer-actions{gap:6px;padding:0 14px 12px}
+.phone-drawer .drawer-actions>button:first-child{flex:1;min-height:45px;justify-content:flex-start;background:var(--surface3);border-radius:16px;gap:11px;color:var(--text);font-size:14px;font-weight:500;padding:9px 13px}
+.phone-drawer .drawer-actions .icon-btn{height:44px;width:44px;border-radius:16px;background:var(--surface3);color:var(--text)}
+.phone-drawer .drawer-actions svg.lucide{width:19px;height:19px}
+.mobile .phone-drawer .thread-pane{flex:1;min-width:0;width:100%;padding:0 14px;background:var(--side);border-right:none;overflow:hidden}
+.mobile .phone-drawer .thread-pane:not(.library-pane) .thread-heading,.mobile .phone-drawer .thread-pane .new-phone{display:none}
+.mobile .phone-drawer .search-row{margin-top:0;border-radius:22px;background:var(--surface2);border:1px solid var(--line2);min-height:42px}
+.mobile .phone-drawer .library-tabs{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;gap:7px;padding:0 0 8px}
+.mobile .phone-drawer .library-tabs button{min-height:36px;border-radius:17px;font-size:12.5px;gap:5px}
+.mobile .phone-drawer .library-tabs button svg.lucide{width:14px;height:14px}
+.mobile .phone-drawer .library-tabs button[aria-pressed=true]{background:var(--surface3)}
+.mobile .phone-drawer .lib-group-top{min-height:46px}
+.mobile .phone-drawer .lib-toggle{min-height:46px;gap:8px;padding-left:3px}
+.mobile .phone-drawer .lib-toggle b{font-weight:500;font-size:14.5px}
+.mobile .phone-drawer .lib-group-top .icon-btn{width:39px;height:42px}
+.mobile .phone-drawer .lib-copy>span{font-size:14px;font-weight:400}
+.mobile .phone-drawer .lib-entry{gap:7px;min-height:45px;padding:9px 7px}
+.mobile .phone-drawer .lib-entry time{font-size:11px}
+.mobile .phone-drawer .lib-branch{margin-left:10px;padding-left:4px}
+.mobile .phone-drawer .lib-mark{width:12px}
+.mobile .phone-drawer .lib-mark svg{width:13px;height:13px}
+.drawer-foot{padding:9px 12px max(10px,env(safe-area-inset-bottom)) 17px;border-top:1px solid var(--line);gap:10px}
+.drawer-foot .icon-btn{width:43px;height:43px;color:var(--text)}
+.drawer-foot .icon-btn svg.lucide{width:21px;height:21px}
+.drawer-host{flex:1;min-width:0;gap:11px;justify-content:flex-start;text-align:left;min-height:46px}
+.drawer-host>span:last-child{display:flex;min-width:0;flex-direction:column;gap:2px}
+.drawer-host b{font-size:14px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.drawer-host small{color:var(--muted);font-size:11.5px}
+.drawer-avatar{width:36px;height:36px;display:grid;place-items:center;position:relative;flex:none;background:var(--tint);color:var(--primary);border-radius:50%}
+.drawer-avatar .dot{position:absolute;bottom:0;right:1px;outline:2px solid var(--side)}
+.phone-projects{max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+.phone-projects button{display:flex;gap:12px;padding:11px;align-items:center;text-align:left;width:100%;min-height:62px;border-radius:14px}
+.phone-projects button>span{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.phone-projects button b{font-size:14.5px;overflow-wrap:anywhere;font-weight:500}
+.phone-projects button small{font-size:12px;color:var(--muted)}
+.phone-projects button svg:first-child{color:var(--gold)}
+.phone-projects button.is-current{background:var(--tint)}
+.phone-projects button.is-current svg:last-child{color:var(--primary)}
+.project-search{margin:0 0 13px!important}
+.selected-thread-info{display:flex;flex-direction:column;gap:7px;padding:3px 0 13px;border-bottom:1px solid var(--line)}
+.selected-thread-info b{font-size:15px;overflow-wrap:anywhere}
+.selected-thread-info small{font-size:12.5px;color:var(--muted)}
+@media(max-width:386px){.mobile .phone-drawer .library-tabs button svg{display:none}.mobile .phone-chat .quota-strip{font-size:10.5px;gap:8px}.mobile .phone-chat .composer-tools .effort-selector{font-size:11.5px}}
+@media(max-width:352px){.mobile .phone-chat .composer-tools .effort-selector>svg{display:none}.mobile .phone-chat .composer-tools .effort-selector{font-size:11px;padding:4px}.mobile .phone-chat .quota-title{display:none}.phone-chat .codex-mobile-bar>.icon-btn{width:37px}.chat-model-title{max-width:calc(100% - 118px)}.mobile .phone-chat .welcome h2{font-size:23px}.mobile .phone-chat .quick-prompts{width:100%}.mobile .phone-chat .composer-tools .icon-btn{width:36px;height:36px}}
+@media(max-height:620px){.mobile .phone-chat .welcome{padding:16px;justify-content:center}.mobile .phone-chat .welcome-icon{width:44px;height:44px;margin-bottom:10px}.mobile .phone-chat .welcome h2{font-size:22px}.mobile .phone-chat .quick-prompts{margin-top:14px}.mobile .phone-chat .quick-prompts button{min-height:44px;padding:7px}.mobile .phone-chat .composer-wrap{padding-bottom:8px}.mobile .phone-chat .talk-bar.codex-mobile-bar{min-height:55px}.phone-drawer .drawer-title{min-height:50px}.phone-drawer .drawer-actions{padding-bottom:7px}}
+@media(max-height:475px){.mobile .phone-chat .welcome-icon,.mobile .phone-chat .quick-prompts,.mobile .phone-chat .quota-strip,.mobile .phone-chat .chat-context{display:none}.mobile .phone-chat .welcome{margin:auto;padding:8px}.mobile .phone-chat .chat-folder{margin:0;min-height:34px}.phone-drawer .drawer-actions{display:none}.phone-drawer .drawer-foot{padding-top:4px;padding-bottom:4px}.phone-drawer .drawer-title{display:none!important}.mobile .phone-drawer .library-tabs{margin-top:1px;padding-bottom:6px}}
+@media(prefers-reduced-motion:reduce){.phone-chat .side-dim,.phone-chat .phone-drawer{transition:none}}

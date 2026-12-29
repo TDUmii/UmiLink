@@ -1,0 +1,116 @@
+# Umi Link for Codex
+
+**Dùng Codex trên Android qua USB, Wi-Fi hoặc Internet.** Điện thoại mở thẳng vào chat, có thanh bên theo dự án, thao tác với lệnh và câu hỏi của Codex. Trên Windows, mục **Điện thoại** cho phép xem và điều khiển Android.
+
+| Chat mới | Thanh bên | Đọc hội thoại |
+| --- | --- | --- |
+| ![Chat mới](docs/preview/android.png) | ![Thanh bên theo dự án](docs/preview/android-drawer.png) | ![Đọc hội thoại](docs/preview/android-reader.png) |
+
+Ảnh minh họa dùng dữ liệu mẫu. Kết quả đo trên máy thật nằm trong [biên bản kiểm thử](docs/KIEM-THU.md).
+
+## Tải Umi Link
+
+[**Windows x64**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Windows-x64.zip) · [**Android 8 trở lên**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk) · [Lịch sử phát hành](https://github.com/TDUmii/UmiLink/releases) · [Bảo mật](SECURITY.md)
+
+Đang dùng 1.3? Cập nhật cả hai máy rồi mở ứng dụng cùng mạng Wi-Fi hoặc qua USB một lần để đăng ký khóa mới. Nên làm trước khi mang điện thoại đi xa. Không gỡ bản cũ nếu muốn giữ cấu hình.
+
+## Dùng ngay
+
+1. Giải nén trọn gói **UmiLink-Windows-x64.zip**. Mở **UmiLink.exe**, giữ **UmiLink.apk** bên cạnh. Cần Windows x64, Edge WebView2 và Codex đã đăng nhập. Gói Windows đã kèm .NET.
+2. Cài **UmiLink.apk** trên Android. Có thể dùng **Tổng quan → Cáp USB → ⋯** trên PC nếu đã cho phép gỡ lỗi USB, hoặc mở APK trực tiếp trên điện thoại.
+3. Chọn **Ghép thiết bị** trên PC và **Kết nối → Mã ghép và QR** trên điện thoại. Quét QR bằng camera PC, chọn ảnh QR hoặc nhập 6 số. Với kết nối trực tiếp, có thể chọn PC từ danh sách hoặc nhập IP điện thoại. PC dùng Ethernet được nếu hai máy cùng mạng nội bộ. Chỉ xác nhận khi mã kiểm tra 8 ký tự khớp trên cả hai màn hình.
+4. Trong **Dự án** trên PC, bật **Đồng bộ thanh bên Codex** nếu muốn xem toàn bộ lịch sử cục bộ. Có thể chỉ chia sẻ từng thư mục. Quyền sửa tệp do PC đặt riêng.
+5. Trên Android, cho phép thông báo nếu muốn nhận câu hỏi khi dùng ứng dụng khác. Trong **Tổng quan** trên PC, công tắc **Câu hỏi từ Codex Desktop** cho phép nhận thêm biểu mẫu đang mở trong Codex Desktop.
+
+![Tổng quan Umi Link trên Windows](docs/preview/windows.png)
+
+## Một ứng dụng cho cả hai kiểu điện thoại
+
+- **Chỉ cần chat** — Cài APK, ghép qua Wi-Fi và dùng Codex. Không cần root, gỡ lỗi USB, Trợ năng, camera điện thoại, thông báo hay quyền đọc toàn bộ tệp. [Android](https://support.google.com/android/answer/9457058?hl=vi) vẫn yêu cầu xác nhận khi cài APK ngoài cửa hàng. Nếu thiết bị áp dụng [Tự động chặn của Samsung](https://www.samsung.com/vn/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/), chính sách đó có thể chặn cài APK.
+- **Muốn giữ kết nối** — Mở **Cài đặt → Quyền và kết nối nền**. Mục này cho biết tình trạng pin, thông báo và khóa ứng dụng, có lối vào phần tự khởi chạy trên các máy Xiaomi tương thích. Kiểm tra root chỉ chạy sau khi bạn bấm và xác nhận trên điện thoại.
+- **Muốn xem điện thoại trên PC** — Chọn **Điện thoại → Umi Link** và xác nhận trên Android mỗi lần chiếu. Để điều khiển, bật thêm Trợ năng và cho phép chạm trong phiên. Có thể dùng scrcpy nếu đã cấp quyền ADB.
+
+| Tìm PC | Mã ghép trên Android | Quản lý quyền |
+| --- | --- | --- |
+| ![Tìm PC](docs/preview/android-connect.png) | ![Mã ghép mẫu đã vô hiệu](docs/preview/android-pair.png) | ![Quản lý quyền trên điện thoại](docs/preview/android-security.png) |
+
+![Quét QR bằng PC](docs/preview/windows-qr.png)
+
+## Kết nối khi ở xa
+
+1. Trên Windows, mở **Thiết bị**. Bật **Internet** cho đúng điện thoại. Muốn khóa, ngủ, khởi động lại hoặc tắt PC, bật thêm **Nguồn PC**.
+2. Trong **Đường truyền**, bật **Internet**. Chọn **Tự bật khi mở Umi Link** và **Tự tìm địa chỉ mới**, rồi bấm **Lưu**. Kết nối điện thoại qua USB hoặc Wi-Fi một lần để nhận cấu hình. Đợi **Đã đăng ký** nếu dùng Nguồn PC.
+3. Khi Internet báo **Sẵn sàng**, chọn **Tự động** trên Android. Điện thoại ưu tiên USB, Wi-Fi, rồi mới dùng Internet. Chọn **Internet** để thử riêng đường hầm.
+4. Vuốt mở thanh bên. Biểu tượng nguồn nằm cạnh **Cài đặt**. Chọn lệnh rồi xác thực trên Android. Trong thời gian đếm ngược, bấm **Hủy lệnh** trên PC hoặc điện thoại vừa gửi lệnh.
+
+Đường hầm tự mở cùng ứng dụng PC. Nút **X** giữ đường hầm nếu bật thu nhỏ xuống khay. **Cài đặt → Thoát ứng dụng** ngắt đường hầm. PC phải đang bật và có mạng. Không thể đánh thức hoặc bật lại PC qua đường hầm đã ngắt.
+
+| Kết nối trên Android | Nguồn PC |
+| --- | --- |
+| ![Chọn đường truyền](docs/preview/android-connection.png) | ![Điều khiển nguồn](docs/preview/android-power.png) |
+
+![Quyền theo điện thoại](docs/preview/windows-devices.png)
+
+Địa chỉ nhanh dùng [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), dịch vụ thử nghiệm có địa chỉ thay đổi và không cam kết thời gian hoạt động. Tên miền mới có thể cần vài phút để hoạt động. Có thể dùng tên miền riêng với đường hầm TCP đã cấu hình. Xem [hướng dẫn Internet, quyền và dữ liệu](docs/HUONG-DAN.md#truy-cập-qua-internet).
+
+## Cập nhật
+
+Trên Windows, bấm **Cập nhật** ở **Tổng quan**. Trên điện thoại, chọn **Cài đặt → Cập nhật ứng dụng**. Bấm **Kiểm tra bản mới**. Có thể bật **Tự kiểm tra bản mới** trên từng máy. Ứng dụng không tự tải và cài bản mới khi chưa có thao tác của bạn.
+
+Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm tra ZIP trước khi cho phép mở lại. Android xác minh APK, lưu vào **Tải xuống** rồi để bạn mở tệp và xác nhận cập nhật bằng trình cài đặt của hệ thống. [Xem cách xác minh](SECURITY.md#cập-nhật).
+
+## Tìm nhanh
+
+| Việc cần làm | Vị trí |
+| --- | --- |
+| Tìm hội thoại, đổi dự án, xem kho lưu trữ | Vuốt từ trái sang phải hoặc bấm nút hai gạch ở góc trên |
+| Đổi mô hình, mức suy luận | Tên **Codex** ở đầu màn hình và nút hình bộ não cạnh ô nhập. **Liên tục** có biểu tượng ∞ |
+| Bật hoặc tắt Fast | Bấm tia sét cạnh mức suy luận. Chọn **Fast** hoặc **Tiêu chuẩn** |
+| Đọc lệnh, thời gian và kết quả | Bấm dòng terminal trong chat. Mở nhóm hoạt động nếu có nhiều lệnh |
+| Chọn ảnh, nhập bằng giọng nói | Nút **+** hoặc mic nếu Android có trình nhận giọng nói |
+| Chỉnh cỡ chữ, tìm tin đã tải, ẩn hoặc hiện lệnh | Nút **⋯** trong chat |
+| Xem tổng 5 giờ, tuần và tok/s | Chạm thanh **Tổng nhóm** |
+| Trả lời Codex | Chạm thẻ phía trên ô nhập, **Cần phản hồi** ở thanh bên hoặc thông báo Android. Chọn đáp án hoặc tự viết rồi bấm **Gửi trả lời** |
+| Bật hoặc tắt thông báo câu hỏi | Thanh bên → **Cài đặt → Báo khi cần phản hồi** |
+| Chuyển USB, Wi-Fi và Internet | Mở thanh bên → tên PC ở dưới cùng → **Đường truyền** |
+| Xem và điều khiển điện thoại trên Windows | **Điện thoại → USB → Mở màn hình**, hoặc chọn **Umi Link** qua mạng |
+| Ngừng cho phép | Tắt từng quyền, tạm dừng kết nối hoặc hủy ghép trong **Thiết bị** trên Windows |
+
+| Câu hỏi trong chat | Chọn hoặc gõ đáp án | Liên tục và Fast |
+| --- | --- | --- |
+| ![Câu hỏi trong chat](docs/preview/android-request.png) | ![Trả lời Codex](docs/preview/android-reply.png) | ![Mức suy luận](docs/preview/android-modes.png) |
+
+| Hoạt động trong chat | Chi tiết lệnh |
+| --- | --- |
+| ![Hoạt động](docs/preview/android-activity.png) | ![Kết quả lệnh](docs/preview/android-terminal.png) |
+
+[Hướng dẫn đầy đủ và cách xử lý lỗi](docs/HUONG-DAN.md) · [Kết quả kiểm thử](docs/KIEM-THU.md) · [Thay đổi](CHANGELOG.md) · [Thành phần sử dụng](THIRD-PARTY.md)
+
+## Giới hạn cần biết
+
+- Với lượt do Umi Link gửi, câu hỏi và yêu cầu xác nhận được nhận trực tiếp từ Codex. Với Codex Desktop, biểu mẫu phải đang hiển thị trong cửa sổ chính thức trên PC. Để tiếp tục một chat cũ, tạo nhánh hoặc xác nhận phiên đang xử lý trên PC đã dừng.
+- Android chỉ báo khi có câu hỏi hoặc yêu cầu xác nhận. Dòng trạng thái kết nối nền im lặng có nút **Ngắt kết nối**. Không có thông báo hoàn tất. Nội dung câu hỏi chỉ hiện bên trong ứng dụng.
+- Điện thoại và PC xác thực chứng chỉ của nhau qua TLS. Khi bật Internet, lớp TLS bên trong đi qua kết nối WebSocket bảo mật và Cloudflare Tunnel. Nếu bật tự tìm, ntfy.sh nhận một bản tin mã hóa chứa địa chỉ cùng mốc thời gian. Các dịch vụ trung gian vẫn có thể thấy thông tin kết nối như địa chỉ IP và thời điểm kết nối. Việc gửi yêu cầu, ảnh và sử dụng công cụ của Codex vẫn theo tài khoản, nhà cung cấp và thiết lập trên PC. Trình nhận giọng nói do Android cung cấp có thể dùng mạng.
+- Chỉ ghép máy mình tin cậy. Các thao tác trong chat tuân theo quyền của thư mục trên PC. Umi Link không phát hình cửa sổ PC cho điện thoại. Khi chiếu Android lên Windows, hãy kiểm tra quyền xem và điều khiển trước khi bắt đầu.
+- Umi Link là ứng dụng độc lập. Không sửa bộ cài Codex, tài khoản Cockpit, thiết lập tự khởi động Windows hay quy tắc tường lửa.
+
+## Dành cho người phát triển
+
+Mã nguồn gồm ứng dụng WPF và WebView2 trong `host/`, giao diện React và TypeScript trong `ui/`, ứng dụng Java Android trong `android/`. Trình đóng gói sử dụng PowerShell 7.2 trở lên trên Windows x64, .NET 10 SDK, Node.js 22 trở lên, JDK 17, Android SDK Platform 35, Build Tools 35.0.0. Đặt `ANDROID_SDK_ROOT` và `JAVA_HOME` theo máy. Kịch bản Android tải Java-WebSocket cùng SLF4J từ Maven Central và kiểm tra SHA-256 trước khi dùng. Các lệnh bên dưới chạy từ gốc dự án.
+
+```powershell
+npm ci --ignore-scripts
+npm run build
+dotnet restore .\tests\UmiLink.Tests.csproj --locked-mode
+dotnet test .\tests\UmiLink.Tests.csproj -c Release --no-restore
+npm test
+npm run preview
+.\scripts\android.ps1
+.\scripts\release.ps1
+```
+
+Bộ kiểm tra giao diện chạy headless với Edge có sẵn, trình duyệt chỉ định bởi `UMI_BROWSER` hoặc Chromium của Playwright. `npm run preview` tạo ảnh từ dữ liệu giả trong `.local/previews`. Ứng dụng phát hành chỉ tải tài nguyên giao diện đã đóng gói. Bộ cài chỉ chứa khóa xác minh công khai, không chứa khóa ký riêng. Ảnh trong thư mục tài liệu dùng dữ liệu mẫu.
+
+Bản Android được ký cục bộ. Lần đầu chạy, kịch bản tạo khóa trong thư mục riêng `%USERPROFILE%\.umilink-signing`. Mật khẩu được bảo vệ bằng Windows DPAPI cho người dùng hiện tại. Giữ bản sao lưu khóa và thông tin khôi phục an toàn, tách khỏi Git. Cần cùng chứng chỉ để cập nhật APK đã cài. Bản Windows chưa có chữ ký Authenticode.
+
+`scripts/release.ps1` tạo ZIP Windows và APK cục bộ. Một bản tự dựng sử dụng chứng chỉ riêng của người dựng nên không thể cài đè APK chính thức nếu khác chứng chỉ. Kho này không cấp quyền phát hành bản cập nhật chính thức. Tệp `art/update-public.txt` chỉ dùng để xác minh chữ ký.

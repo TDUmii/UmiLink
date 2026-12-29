@@ -1,0 +1,42 @@
+# Kiểm thử Umi Link 1.4.0
+
+Các kết quả dưới đây dùng dữ liệu mẫu hoặc đã bỏ thông tin nhận dạng. Không kèm địa chỉ máy thật, mã ghép, tên miền phiên, thông tin tài khoản hay ảnh chụp hội thoại cá nhân.
+
+## Những gì đã kiểm tra
+
+| Phạm vi | Cách kiểm tra | Kết quả |
+| --- | --- | --- |
+| Windows | .NET 10, gồm đọc lịch sử, quyền thư mục, câu hỏi, chế độ suy luận, giao thức TLS, khóa Internet, cập nhật và thu hồi | 112 kiểm thử đạt |
+| Giao diện | Edge chạy bằng Playwright. Kiểm tra chế độ điện thoại có chiều rộng 320, 360, 393, 430 px và các cỡ cửa sổ PC | 46 kiểm thử đạt |
+| Ghép mã 6 số | Cài bản thử Android riêng không cấp quyền thông báo, dùng cùng mạng với PC Ethernet. Ghép với hồ sơ PC trống và xác nhận PC trước | Đã kết nối Wi-Fi. Quyền Internet và nguồn đều tắt |
+| Ghép QR | Đọc ảnh QR thật từ ứng dụng Android bằng jsQR cục bộ, xác nhận trên điện thoại trước. Kiểm tra thêm bộ đọc ảnh trong giao diện PC | Mã đối chiếu trên hai máy khớp. Chỉ lưu cặp sau hai xác nhận |
+| Từ chối và thu hồi | Từ chối ở PC trên thiết bị thật, hủy ghép sau khi đã kết nối, hủy khi đang đợi phía còn lại trong kiểm thử TLS | Không lưu máy bị từ chối. Phiên đã bị thu hồi ngắt kết nối |
+| Nâng cấp tại chỗ | Bản kiểm tra có cùng chữ ký Android, cấu hình Windows hiện có và máy đã ghép từ 1.3. Thử kết nối trực tiếp rồi chuyển riêng qua Internet | Nhận khóa mới, đồng bộ địa chỉ mã hóa, mở phiên qua đường hầm và trở về Tự động |
+| Đường hầm | Dùng TLS qua loopback với kho danh tính tạm. Kiểm tra máy chưa đăng ký, khóa khác, thử thách sai, thu hồi trong khi bắt tay, giới hạn gói tin và xác nhận lưu khóa cục bộ | Không cấp phiên khi thiếu bước xác thực. Khóa không được chuyển cho máy từ xa |
+| Cập nhật | Danh mục tự tạo bằng khóa thử, chữ ký và dữ liệu không khớp, bộ chuyển hướng, mã phiên bản, ZIP, tệp đang bị khóa và thay APK | Chặn gói khác, khôi phục khi thay tệp không thành công, giữ tệp không thuộc bản cài |
+| Camera Windows | Luồng camera mô phỏng, từ chối cấp quyền, ngừng khi ẩn, đọc ảnh QR trong bộ kiểm tra trình duyệt | Không bật trước khi người dùng bấm. Không yêu cầu âm thanh |
+| Quyền nguồn | Bộ thực thi giả, đồng hồ kiểm thử và kết nối TLS. Kiểm tra xác thực, hủy lệnh, mất phiên, thu hồi và hết hạn | Không gọi lệnh nguồn thật trong bộ kiểm thử |
+| Phụ thuộc | Kiểm tra danh sách phụ thuộc trực tiếp và gián tiếp của ứng dụng Windows bằng NuGet và các gói npm bằng npm audit | Không ghi nhận cảnh báo đã biết tại thời điểm kiểm tra |
+
+## Độ trễ trên mạng nội bộ
+
+Đo thời gian khứ hồi của gói tin ứng dụng sau khi ghép, 60 mẫu mỗi lượt. Hai cách ghép đều truyền qua cùng loại kết nối Wi-Fi sau khi hoàn tất.
+
+| Lượt | Trung vị | P95 | Cao nhất |
+| --- | ---: | ---: | ---: |
+| Sau khi nhập mã | 4,59 ms | 12,97 ms | 200,18 ms |
+| Sau khi đọc QR | 4,18 ms | 8,33 ms | 253,88 ms |
+
+Trong lần kiểm tra nâng cấp trước phát hành, với 60 mẫu mỗi đường truyền, USB có trung vị 3,09 ms và P95 7,44 ms. Chọn riêng Internet qua đường hầm cho trung vị 78,3 ms và P95 232 ms. Điện thoại dùng Wi-Fi có Internet trong phép đo này, chưa thử mạng di động.
+
+Đây là số đo trong một môi trường thử nghiệm. Có những mẫu trễ cao. Kết quả không biểu thị thời gian sinh câu trả lời Codex, độ trễ video hoặc cam kết về tốc độ Internet.
+
+## Giới hạn
+
+Bản thử chạy trên điện thoại Android thật. Chưa thử trên mọi dòng máy, chưa dùng camera laptop vật lý để quét trong phép thử tự động và chưa cấp quyền root. Đo bằng luồng camera giả không xác nhận trình điều khiển của một webcam cụ thể. Khả năng giữ kết nối nền còn phụ thuộc chính sách pin của nhà sản xuất. Không tự cấp quyền hoặc bỏ qua hộp xác thực hệ thống.
+
+Kiểm thử hành vi bảo vệ và quét phụ thuộc không thay thế kiểm định bảo mật độc lập. Xem thêm [phạm vi bảo vệ](../SECURITY.md) và [hướng dẫn sử dụng](HUONG-DAN.md).
+
+## Chạy lại
+
+Từ mã nguồn của đúng phiên bản, chuẩn bị các công cụ trong [README](../README.md#dành-cho-người-phát-triển). Chạy `npm ci --ignore-scripts`, `npm run build`, `dotnet restore tests/UmiLink.Tests.csproj --locked-mode`, `dotnet test tests/UmiLink.Tests.csproj -c Release --no-restore` và `npm test`. Không cần gắn điện thoại để chạy các bộ kiểm thử tự động. Dùng **Kết nối → Đo tốc độ** trên điện thoại để kiểm tra mạng của bạn.

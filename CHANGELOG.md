@@ -1,0 +1,51 @@
+# Lịch sử phiên bản
+
+## 1.4.0 · 29/12/2026
+
+- Ghép máy qua mã 6 số hoặc QR hiển thị trên Android. PC có thể quét bằng camera hoặc chọn ảnh cục bộ. Cần đối chiếu và xác nhận ở cả hai máy.
+- Từ xa yêu cầu chứng chỉ hai bên, quyền cho từng thiết bị và xác thực bằng khóa cấp trong phiên nội bộ. Mặc định không có quyền Internet hoặc nguồn với thiết bị mới. Sau khi nâng cấp từ 1.3, kết nối cục bộ một lần để nhận khóa.
+- Cập nhật trên PC và Android qua GitHub Releases, kiểm tra chữ ký và SHA-256. Bản Windows tự chứa .NET 10 LTS. Bản Android kiểm tra mã gói, phiên bản và chứng chỉ trước khi lưu APK.
+- Chat trên bản cài mới không hỏi quyền thông báo hoặc Trợ năng. Có công tắc kết nối nền, khóa ứng dụng bằng xác thực Android, trạng thái pin và kiểm tra root tùy chọn chỉ đọc.
+- Thu hồi quyền ngắt phiên tương ứng, ẩn địa chỉ Internet theo mặc định và chỉ quảng bá tên PC khi mở ghép. Đóng camera khi dừng quét hoặc ẩn cửa sổ.
+
+## 1.3.0 · 29/12/2026
+
+- Kết nối khi ở xa bằng đường hầm xuất phát từ PC. Mở Umi Link để tự kết nối, thu xuống khay để duy trì, thoát để dừng. Thêm lựa chọn địa chỉ nhanh và tên miền riêng.
+- Tách quyền **Internet** và **Nguồn PC** theo từng điện thoại. Chỉ ghép và đăng ký khóa qua USB hoặc Wi-Fi. Thiết bị đã ghép trước khi cập nhật chưa có hai quyền mới cho tới khi cấp trên PC.
+- Tìm lại địa chỉ mới qua bản tin mã hóa riêng cho từng thiết bị. Giữ xác thực TLS giữa PC và Android bên trong đường hầm.
+- Thêm khóa máy, ngủ, khởi động lại và tắt máy. Android xác thực trước khi ký từng yêu cầu. Có thể hủy trong 5, 15 hoặc 30 giây tùy lệnh. Hủy khi phát hiện mất phiên hoặc thu hồi quyền.
+- Đổi biểu tượng Windows, Android và thông báo. Đưa nút nguồn xuống cuối thanh bên, gom các đường truyền vào một hàng và rút gọn phần chữ phụ.
+- Cập nhật cả hai đầu để dùng tính năng mới. Không thay đổi cấu hình khởi động Windows hoặc tài khoản Codex.
+
+## 1.2.0 · 29/12/2026
+
+- Vuốt sang phải từ vùng đọc chat để mở thanh bên. Vuốt sang trái để đóng. Giữ riêng thao tác gõ, chọn chữ, xem bảng và khối mã.
+- Bỏ phần xem và điều khiển cửa sổ PC trên điện thoại, kèm bộ chụp và mã hóa hình trên Windows. Giữ chat, hạn mức Cockpit, mức Liên tục, Fast, chi tiết lệnh và tính năng xem, điều khiển Android từ Windows.
+- Thêm **Cần phản hồi** cho các dự án. Chọn đáp án, tự viết, trả lời nhiều câu, bỏ qua có xác nhận hoặc quyết định cho phép một lần theo quyền thư mục. Kiểm tra yêu cầu và trạng thái kết nối trước khi gửi.
+- Nhận biểu mẫu đang mở từ Codex Desktop khi bật đồng bộ và quyền tương ứng. Nếu người dùng đang gõ trên PC hoặc nội dung thay đổi, ứng dụng không gửi thay.
+- Khi kết nối, Android chỉ báo câu hỏi và yêu cầu xác nhận chưa trả lời. Chạm để mở đúng biểu mẫu. Nội dung người dùng không xuất hiện trong thông báo. Có công tắc tắt và nút ngắt kết nối nền.
+- Cập nhật cả PC và Android. Ứng dụng dùng lại thông tin ghép đôi hiện có và không thay đổi cấu hình Codex chung.
+
+## 1.1.1 · 28/12/2026
+
+- Khắc phục việc quay về chat mới khi Umi Link trên Windows khởi động lại và danh sách dự án Codex chưa tải xong.
+- Giữ đúng chat, mức suy luận, tốc độ và bản nháp trong phiên điện thoại. Tách bản nháp theo PC, tránh chuyển nội dung sang thư mục khác nếu quyền thay đổi.
+- Giữ các tính năng 1.1.0, gồm Liên tục, Fast và xem chi tiết lệnh trong chat. Cập nhật cả Windows và Android để dùng bản sửa kết nối.
+
+## 1.1.0 · 28/12/2026
+
+- Thêm **Liên tục** trên các mô hình hỗ trợ. Đọc mô hình và mức suy luận mặc định từ Codex trên PC.
+- Chọn **Tiêu chuẩn**, **Fast** hoặc **Ultrafast** cạnh ô nhập tùy khả năng của từng mô hình. Ghi nhớ lựa chọn riêng cho máy và mô hình. Có thể dùng đồng thời Liên tục và Fast.
+- Hiện hoạt động ngay trong luồng chat. Chạm để đọc lệnh, thư mục làm việc, trạng thái, thời gian, mã thoát và đầu ra được lưu. Sao chép riêng lệnh hoặc kết quả.
+- Nhóm các hoạt động liên tiếp, hiển thị lỗi, giữ toàn bộ lệnh qua các trang lịch sử. Ứng dụng lấy đầu ra theo yêu cầu và làm mới chat trên PC khi có hoạt động mới.
+
+## 1.0.0 · 28/12/2026
+
+- Giao diện Windows và Android bằng tiếng Việt, có chế độ sáng và tối.
+- Ghép thiết bị bằng đối chiếu mã, kết nối cáp USB hoặc mạng nội bộ, tự chuyển đường truyền và đo độ trễ.
+- Chat toàn màn hình trên Android, thanh bên kéo từ mép trái, nhóm theo dự án Codex, chat ghim, gần đây, kho lưu trữ, tìm kiếm không dấu, cỡ chữ tùy chọn.
+- Tạo, đọc, tiếp tục và tách nhánh hội thoại. Hỗ trợ gửi ảnh, đọc lại ảnh nội tuyến, soạn bằng giọng nói khi Android hỗ trợ, phản hồi trực tiếp, bổ sung và dừng lượt.
+- Hạn mức 5 giờ, tuần, tốc độ tok/s và bảng tài khoản ẩn danh từ Cockpit.
+- Truyền cửa sổ Codex thật, thu phóng, điều khiển, nhập văn bản, nhảy đến thanh bên và ô nhập. Chỉ truyền các vùng hình thay đổi.
+- Xem và điều khiển Android qua scrcpy bằng USB hoặc ADB Wi-Fi. Chiếu H.264 trực tiếp qua phiên Umi Link, có quyền chạm từng phiên khi đã bật dịch vụ Trợ năng.
+- Gói Windows x64 tự chứa .NET, APK Android ký riêng và kết quả kiểm thử kèm hướng dẫn.

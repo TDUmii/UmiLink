@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+ <defs>
+  <linearGradient id="night" x1="17" y1="3" x2="101" y2="128" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#283363"/><stop offset=".52" stop-color="#171C40"/><stop offset="1" stop-color="#0E1129"/>
+  </linearGradient>
+  <linearGradient id="tail" x1="32" y1="28" x2="61" y2="103" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#F1EDFF"/><stop offset=".37" stop-color="#B4ABFF"/><stop offset=".79" stop-color="#8970FF"/><stop offset="1" stop-color="#584AD6"/>
+  </linearGradient>
+  <linearGradient id="wave" x1="35" y1="105" x2="92" y2="43" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#9076FF"/><stop offset=".48" stop-color="#78A2FF"/><stop offset="1" stop-color="#59F1E0"/>
+  </linearGradient>
+  <linearGradient id="gleam" x1="85" y1="21" x2="99" y2="49" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#F1FFFA"/><stop offset="1" stop-color="#6BF8D9"/>
+  </linearGradient>
+ </defs>
+ <rect id="tile" x="2" y="2" width="124" height="124" rx="32" fill="url(#night)"/>
+ <g id="symbol">
+  <path fill="url(#tail)" d="M26 48C26 36 35 27 47 27H51V67C51 84 61 92 77 91L68 102C43 104 26 90 26 67Z"/>
+  <path fill="url(#wave)" d="M26 65C29 79 39 85 51 85C64 85 72 77 76 66L81 53C92 51 101 57 98 68L95 77C89 94 76 103 58 103C38 103 25 88 26 65Z"/>
+  <path fill="url(#gleam)" d="M92 20C93 20 94 21 94.5 23C96.5 31 99 33.5 107 35.5C111 36.5 111 39.5 107 40.5C99 42.5 96.5 45 94.5 53C93.5 57 90.5 57 89.5 53C87.5 45 85 42.5 77 40.5C73 39.5 73 36.5 77 35.5C85 33.5 87.5 31 89.5 23C90 21 91 20 92 20Z" transform="translate(10 -1) scale(.89)"/>
+ </g>
+</svg>

@@ -1,0 +1,70 @@
+/* Waiting for an explicit response has one action, regardless of the open thread. */
+.reply-strip,.drawer-pending,.reply-switch,.reply-option,.reply-list-item,.reply-actions{display:flex;align-items:center;gap:11px;text-align:left;width:100%}
+.reply-strip,.drawer-pending{color:var(--primary);background:var(--tint);border:1px solid color-mix(in srgb,var(--primary) 25%,transparent)}
+.reply-strip{min-height:56px;justify-content:flex-start;margin:4px 0 9px;padding:9px 12px;border-radius:17px}
+.reply-strip>.reply-orb{display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 13%,transparent);width:34px;height:34px;border-radius:50%;flex:none}
+.reply-orb svg{width:19px;height:19px}
+.reply-strip-copy{display:flex;min-width:0;flex-direction:column;gap:2px;flex:1}
+.reply-strip-copy b,.reply-strip-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reply-strip-copy b{font-size:13px;font-weight:600;line-height:1.5}
+.reply-strip-copy small{font-size:12px;color:var(--muted);line-height:1.5}
+.reply-count,.drawer-pending span{padding:1px 7px;border-radius:10px;background:var(--primary);color:var(--btn-text);font-size:11px;font-weight:650}
+.drawer-pending{width:calc(100% - 28px);margin:0 14px 10px;padding:10px 12px;min-height:44px;justify-content:flex-start;border-radius:15px;font-size:13px;font-weight:600}
+.drawer-pending span{margin-left:auto}
+.drawer-pending svg,.reply-strip>svg{width:17px;height:17px;flex:none}
+.sheet:has(.reply-body),.mobile .sheet:has(.reply-body){display:flex;flex-direction:column;overflow:hidden;max-height:90dvh;padding-bottom:0}
+.sheet:has(.reply-body) .sheet-head{flex:none;margin-bottom:10px}
+.reply-body{overflow:auto;scroll-padding-block:10px;overscroll-behavior:contain;min-height:0;margin:0 -7px;padding:0 7px}
+.reply-context,.reply-switch{color:var(--muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere;padding:1px 0 13px}
+.reply-context{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-height:50px}
+.reply-switch{gap:5px;min-height:42px}
+.reply-switch span{flex:1;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.reply-switch b{color:var(--primary);font-weight:500}
+.reply-switch svg{width:15px;height:15px;color:var(--primary)}
+.reply-question{border:0;min-inline-size:0;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:8px;width:100%}
+.reply-question+.reply-question{margin-top:18px}
+.reply-question legend,.reply-permission h3{font-size:16.5px;font-weight:600;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;color:var(--text);padding:0 0 14px}
+.reply-question legend span,.reply-question legend small{display:inline-block;margin-right:9px;color:var(--primary);font-size:11.5px}
+.reply-question legend small{display:block;margin-bottom:5px}
+.reply-option,.reply-list-item{padding:12px;border-radius:15px;background:var(--surface2);justify-content:flex-start;min-height:49px;align-items:flex-start;border:1px solid var(--line);flex:none;white-space:normal}
+.reply-option b,.reply-list-item b{font-size:14px;font-weight:500;line-height:1.58;overflow-wrap:anywhere;display:block}
+.reply-option>span:last-child,.reply-list-item span{display:block;min-width:0}
+.reply-option small,.reply-list-item small{display:block;font-size:12.5px;line-height:1.55;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.reply-option .reply-radio{margin-top:1px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--quiet);flex:none}
+.reply-option.checked{border-color:var(--primary);background:var(--tint)}
+.reply-option.checked .reply-radio{background:var(--primary);border-color:var(--primary);color:var(--btn-text)}
+.reply-radio svg.lucide{width:13px;height:13px;stroke-width:2.8}
+.reply-input{box-sizing:border-box;width:100%;resize:none;line-height:1.5;min-height:49px;max-height:156px;margin:1px 0 0;padding:12px 13px;font:inherit;font-size:15px;background:var(--side);border:1px solid var(--line2);color:var(--text);border-radius:14px;outline:none}
+.reply-input:focus{border-color:var(--primary)}
+.reply-actions{flex:none;background:var(--surface);border-top:1px solid var(--line);margin-top:16px;padding:13px 0 max(17px,env(safe-area-inset-bottom));gap:9px}
+.reply-actions .btn{min-height:46px;flex:1;padding:9px 12px;white-space:normal;line-height:1.45;text-align:center}
+.reply-actions .btn.primary{flex:1.6}
+.reply-actions .btn svg{width:17px;height:17px;flex:none}
+.reply-list{display:flex;flex-direction:column;gap:9px;padding-bottom:22px}
+.reply-list-item{align-items:center}
+.reply-list-item span{flex:1}
+.reply-list-item small{margin:0 0 4px}
+.reply-list-item svg{color:var(--primary);width:17px;height:17px;flex:none}
+.reply-permission pre{font:12.5px/1.65 var(--mono);border-radius:13px;background:var(--side);padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:37vh;user-select:text;-webkit-user-select:text}
+.sheet p.reply-note{font-size:13px;color:var(--gold);line-height:1.55}
+.mobile .mobile-nav{grid-template-columns:repeat(3,1fr)}
+.mobile .chat-model-title{max-width:calc(100% - 142px)}
+.mobile .reply-body{scrollbar-width:none}
+.mobile .reply-body::-webkit-scrollbar{display:none}
+.mobile .phone-chat .composer,.mobile .phone-chat .composer textarea,.mobile .phone-chat .messages,.mobile .phone-drawer .library-list,.mobile .phone-chat .talk-bar,.mobile .phone-chat .quota-strip{touch-action:pan-y pinch-zoom}
+.mobile .phone-chat .code-block pre,.mobile .phone-chat .table-scroll{touch-action:pan-x pan-y pinch-zoom}
+.mobile .phone-chat.swiping,.mobile .phone-chat.swiping *{user-select:none;-webkit-user-select:none}
+@media(max-height:550px){
+ .reply-strip{min-height:43px;padding:4px 10px;margin:2px 0 5px}
+ .reply-strip-copy small{display:none}
+ .mobile .sheet:has(.reply-body){max-height:96dvh;padding-top:9px}
+ .sheet:has(.reply-body) .sheet-head{margin-bottom:1px}
+ .reply-actions{padding:7px 0 9px;margin-top:7px}
+ .reply-actions .btn{min-height:42px}
+}
+@media(max-width:360px){
+ .mobile .sheet:has(.reply-body){padding-left:16px;padding-right:16px}
+ .reply-actions .btn{padding:8px;font-size:13px}
+ .reply-question legend{font-size:16px}
+ .reply-option{padding:10px}
+}

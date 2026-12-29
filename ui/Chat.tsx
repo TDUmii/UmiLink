@@ -1,0 +1,434 @@
+import {memo,useEffect,useLayoutEffect,useRef,useState,useCallback,type ReactNode} from 'react'
+import Markdown from 'react-markdown'
+import {Library} from './Library'
+import {ReplyStrip} from './Replies'
+import {TurnControls,TurnSheet,useTurnOptions} from './TurnOptions'
+import {ActivitySheet,timeline} from './Activity'
+import {PhoneDrawer,MobileBar,FolderChip,ProjectChooser} from './PhoneChat'
+import {FolderOpen,ImagePlus,Mic,ChevronUp,LockKeyhole} from 'lucide-react'
+import {resizePhoto} from './photo'
+import remarkGfm from 'remark-gfm'
+import {ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, FileSearch, FolderClosed, GitBranch, History, Layers3, LoaderCircle, MessageSquare, MoreHorizontal, Paperclip, Plus, RefreshCw, Search, Square, SquarePen, SquareTerminal, TextSearch, Usb, Wifi, X} from 'lucide-react'
+import {ago,clock,copy,date,mobile,modelName,ms,send,transport,uid,usePackets,type State,type Part,type Thread,type Phone} from './link'
+import {Button,ErrorBox,GroupTitle,IconButton,Loader,ProjectMode,Row,Sheet} from './Shared'
+
+interface Props {state:State;visible:boolean;project:string;choose:(id:string)=>void;phone?:Phone;detail:boolean;setDetail:(v:boolean)=>void;online:boolean;manage:()=>void;connection:()=>void;openReply:(ticket?:string)=>void;settings:()=>void;quota?:ReactNode}
+type Confirm='resume'|'fork'|''
+type Draft={rid:string;text:string;prev:string;project:string;time:number;image?:string}
+const newThread:Thread={id:'',title:'Hội thoại mới',updated:0,model:'',own:true}
+const prompts=[
+ {title:'Tìm hiểu dự án',text:'Đọc cấu trúc dự án hiện tại và giải thích các thành phần chính. Chưa thay đổi tệp.',icon:Layers3},
+ {title:'Rà soát thay đổi',text:'Rà soát các thay đổi hiện tại, ưu tiên lỗi có thể tái hiện và rủi ro hồi quy. Chưa sửa tệp.',icon:GitBranch},
+ {title:'Tìm lỗi',text:'Kiểm tra dự án và đề xuất cách xử lý lỗi quan trọng nhất bạn tìm thấy.',icon:FileSearch}
+]
+const plugins=[remarkGfm]
+const MarkdownBlock=memo(function MarkdownBlock({text}:{text:string}){
+ return <Markdown remarkPlugins={plugins} skipHtml components={{
+   a:({children})=><span className="md-link">{children}</span>,
+   img:({alt})=><span>{alt||'Hình ảnh'}</span>,
+   pre:({children})=><div className="code-block"><button className="copy-code" title="Sao chép mã" aria-label="Sao chép mã" onClick={e=>copy(e.currentTarget.nextElementSibling?.textContent||'')}><Copy size={14}/></button><pre>{children}</pre></div>,
+   table:({children})=><div className="table-scroll"><table>{children}</table></div>
+ }}>{text}</Markdown>
+})
+const Message=memo(function Message({row,stream=false,openImage}:{row:Part;stream?:boolean;openImage?:(value:Part,index:number)=>void}){
+ const user=row.role==='user'
+ return <article data-part={row.id} className={'message '+(user?'mine':row.phase==='commentary'?'note':'bot')}>
+  {!user&&<div className="message-person"><SquareTerminal/>Codex{row.phase==='plan'&&<span className="tag">Kế hoạch</span>}</div>}
+  <div className="message-body">{user?<div className="user-text">{row.text}</div>:stream?<div className="stream-text">{row.text}<i/></div>:<MarkdownBlock text={row.text}/>}</div>
+  {(row.photos||0)>0&&<div className="inline-photos">{Array.from({length:row.photos!},(_,i)=><button key={i} onClick={()=>openImage?.(row,i)}><Paperclip/>{row.photos===1?'Xem ảnh':'Ảnh '+(i+1)}<ArrowUpRight/></button>)}</div>}
+  <div className="message-foot"><time>{row.time?((date(row.time)===date(Date.now())?'':date(row.time).slice(0,5)+' · ')+clock(row.time)):''}</time><IconButton label="Sao chép tin nhắn" onClick={()=>copy(row.text)}><Copy/></IconButton></div>
+ </article>
+})
+function merge(previous:Part[],next:Part[]){
+ const byId=new Map(previous.map(p=>[p.id,p]))
+ for(const p of next)byId.set(p.id,p)
+ return Array.from(byId.values())
+}
+export function Chat({state,visible,project,choose,phone,detail,setDetail,online,manage,connection,openReply,settings,quota}:Props){
+ const [list,setList]=useState<Thread[]>([]),[cursor,setCursor]=useState(''),[q,search]=useState(''),[loading,busy]=useState(false)
+ const [current,setCurrent]=useState<Thread>(newThread),[parts,setParts]=useState<Part[]>([]),[older,setOlder]=useState(''),[hydrating,hydrate]=useState(false)
+ const [text,edit]=useState(''),[dialog,modal]=useState(''),[error,warn]=useState(''),[waiting,setWaiting]=useState(false)
+ const [atBottom,stick]=useState(true),[stream,streaming]=useState('')
+ const [partial,cut]=useState(false)
+ const [photoView,showPhoto]=useState(''),[photoError,previewError]=useState(''),[zoomPhoto,magnify]=useState(false)
+ const photoRequest=useRef('')
+ const headMark=useRef(''),reading=useRef(0)
+ const nextThread=useRef<{thread:Thread;target:string}|null>(null),morePages=useRef(false)
+ const [font,fontSize]=useState(()=>Number(localStorage.getItem('reader-font')||'16'))
+ const [finding,startFind]=useState(false),[needle,findText]=useState(''),[position,moveTo]=useState(0)
+ const voiceId=useRef(''),findField=useRef<HTMLInputElement>(null)
+ const searchKey=(s:string)=>s.toLocaleLowerCase('vi-VN').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
+ const matches=needle.trim()?parts.filter(p=>p.role!=='tool'&&searchKey(p.text).includes(searchKey(needle.trim()))):[]
+ const matched=matches[position%Math.max(1,matches.length)]?.id
+ useEffect(()=>{
+   const node=scroller.current
+   if(!node||!matched||!finding)return
+   const item=Array.from(node.querySelectorAll<HTMLElement>('[data-part]')).find(el=>el.dataset.part===matched)
+   if(!item)return
+   item.classList.add('found-message');tail.current=false;stick(false)
+   requestAnimationFrame(()=>item.scrollIntoView({block:'center',behavior:'smooth'}))
+   return()=>item.classList.remove('found-message')
+ },[matched,finding,needle])
+ useEffect(()=>{if(finding)requestAnimationFrame(()=>findField.current?.focus())},[finding])
+ function closeFind(){startFind(false);moveTo(0);findText('')}
+ function startVoice(){voiceId.current=uid();send('voice',{rid:voiceId.current})}
+ const [tools,showTools]=useState(()=>localStorage.getItem('reader-tools')!=='no')
+ const [inspect,inspectItem]=useState<Part>()
+ const [progress,reportProgress]=useState('')
+ const openActivity=useCallback((item:Part)=>{inspectItem(item);modal('activity')},[])
+ const [wasInterrupted,interrupt]=useState(false)
+ const [lost,setLost]=useState('')
+ const [image,attach]=useState(''),[converting,processImage]=useState(false)
+ const imageRID=useRef(''),picker=useRef<HTMLInputElement>(null),lostImage=useRef('')
+ const attachments=useRef(new Map<string,string>())
+ const listRID=useRef(''),readRID=useRef(''),activeId=useRef(''),queued=useRef<Draft|null>(null)
+ const box=useRef<HTMLTextAreaElement>(null),scroller=useRef<HTMLDivElement>(null),tail=useRef(true),prevHeight=useRef(0)
+ const reload=useRef(0),fetchProject=useRef(''),booted=useRef(false),typing=useRef(false)
+ const folder=state.projects.find(s=>s.id===project),running=state.active.find(a=>a.thread===current.id)
+ const work=state.active.filter(a=>a.project===project)
+ const mode=useTurnOptions(state.models,phone?.selected||'windows')
+ const {selected,effort,tier}=mode
+ const can=state.status==='ready'&&online&&!!folder
+ const draftKey=(projectId:string,threadId='')=>'draft:'+(phone?.selected||'windows')+':'+projectId+':'+threadId
+ const pending=state.pending.filter(a=>a.thread===current.id)
+ const id=current.id
+ const openPhoto=useCallback((row:Part,index:number)=>{
+   if(!activeId.current||!project)return
+   photoRequest.current=uid();showPhoto('');previewError('');magnify(false);modal('photo')
+   send('photo',{rid:photoRequest.current,project,thread:activeId.current,item:row.id,index,cursor:row.source||''})
+ },[project])
+ function updateList(more=false){
+  if(!can||state.library)return
+  listRID.current=uid();busy(true)
+  send('list',{project,search:q,cursor:more?cursor:'',rid:listRID.current})
+ }
+ function load(thread:string,more=false,quiet=false){
+  if(!can||!thread)return
+  if(quiet&&Date.now()-reading.current<15000)return
+  reading.current=Date.now();readRID.current=uid();if(!quiet)hydrate(true)
+  if(!more&&!quiet)morePages.current=false
+  send('read',{thread,project,rid:readRID.current,known:quiet?headMark.current:'',cursor:more?older:''})
+ }
+ function rememberImage(){
+  const key=project+':'+id
+  if(image)attachments.current.set(key,image);else attachments.current.delete(key)
+  if(attachments.current.size>5)attachments.current.delete(attachments.current.keys().next().value!)
+ }
+ function selectImage(){
+  if(mobile){imageRID.current=uid();processImage(true);send('selectImage',{rid:imageRID.current})}
+  else picker.current?.click()
+ }
+ async function chooseImage(file?:File){
+  if(!file)return
+  const rid=imageRID.current=uid()
+  processImage(true);warn('')
+  try{const data=await resizePhoto(file);if(imageRID.current===rid)attach(data)}
+  catch(e){if(imageRID.current===rid)warn(e instanceof Error?e.message:'Không đọc được ảnh.')}
+  finally{if(imageRID.current===rid)processImage(false)}
+ }
+ function change(t:Thread,open=true,switched=false){
+  if(waiting)return
+  closeFind();voiceId.current='';reportProgress('');inspectItem(undefined)
+  if(!switched)rememberImage()
+  imageRID.current='';processImage(false);attach(attachments.current.get(project+':'+t.id)||'')
+  if(!switched){if(text.trim())sessionStorage.setItem(draftKey(project,id),text)
+   else sessionStorage.removeItem(draftKey(project,id))}
+  edit(sessionStorage.getItem(draftKey(project,t.id))||'')
+  activeId.current=t.id;setCurrent(t);setParts([]);setOlder('');cut(false);hydrate(false);warn('');interrupt(false);streaming('');setLost('')
+  setDetail(open);tail.current=true;stick(true);readRID.current='';headMark.current='';reading.current=0
+  mode.open(t)
+  if(t.id)load(t.id)
+  else if(!mobile)requestAnimationFrame(()=>box.current?.focus())
+ }
+ function pickThread(t:Thread,target:string){
+  if(waiting)return
+  modal('')
+  if(target===project){change(t);return}
+  if(text.trim())sessionStorage.setItem(draftKey(project,id),text)
+  else sessionStorage.removeItem(draftKey(project,id))
+  rememberImage();nextThread.current={thread:t,target}
+  choose(target)
+ }
+ function createIn(target?:string){
+   if(target)pickThread(newThread,target)
+   else if(mobile&&project){if(!id&&(text.trim()||image)){modal('reset');return}change(newThread)}
+   else modal('create')
+ }
+ function switchProject(to:string){
+  modal('')
+  if(to===project)return
+  if(text.trim())sessionStorage.setItem(draftKey(project,id),text)
+  rememberImage();choose(to);setDetail(false)
+ }
+ function sendText(mode:Confirm=''){
+   if(!can||!text.trim()||queued.current||hydrating||typing.current||converting||current.archived)return
+   if(id&&!current.own&&!mode){modal('external');return}
+   const draft:Draft={rid:uid(),text:text.trim(),prev:id,project,time:Date.now(),image:image||undefined}
+   queued.current=draft;setWaiting(true);warn('');interrupt(false);setLost('');modal('')
+   attach('');attachments.current.delete(project+':'+id);edit('');sessionStorage.removeItem(draftKey(project,id));stick(true);tail.current=true
+   send(running?'steer':'send',{rid:draft.rid,thread:id,project,text:draft.text,image:draft.image,model:selected?.id,effort,serviceTier:tier,
+      fork:mode==='fork',resumeConfirmed:mode==='resume'})
+   window.setTimeout(()=>{if(queued.current?.rid===draft.rid){
+     lostImage.current=draft.image||'';setLost(draft.text);queued.current=null;setWaiting(false);warn('Chưa nhận được xác nhận gửi. Kiểm tra lịch sử trước khi thử lại.')
+     if(activeId.current)load(activeId.current,false,true);updateList()
+   }},54000)
+ }
+ function bottom(){const node=scroller.current;if(node)node.scrollTop=node.scrollHeight;tail.current=true;stick(true)}
+ function loadSoon(){
+   window.clearTimeout(reload.current)
+   reload.current=window.setTimeout(()=>{if(fetchProject.current===project)updateList()},360)
+ }
+ useEffect(()=>{
+  if(!online||state.status!=='ready'||folder||state.library&&state.libraryReady===false)return
+  // An empty, fully loaded catalog means access was withdrawn, not a transient reconnect.
+  activeId.current='';fetchProject.current='';nextThread.current=null;readRID.current='';photoRequest.current=''
+  imageRID.current='';voiceId.current='';lostImage.current=''
+  attachments.current.clear();queued.current=null;setWaiting(false);setLost('');attach('');edit('');showPhoto('')
+  setCurrent(newThread);setList([]);setParts([]);setOlder('');warn('');hydrate(false);modal('');inspectItem(undefined)
+  closeFind();reportProgress('');streaming('');interrupt(false)
+ },[online,state.status,!!folder,state.library,state.libraryReady])
+ useEffect(()=>{
+  if(!can||!visible)return
+  if(nextThread.current&&nextThread.current.target===project){
+   const entry=nextThread.current;nextThread.current=null;fetchProject.current=project
+   if(!state.library){search('');setCursor('');setList([])}
+   change(entry.thread,true,true);return
+  }
+  if(fetchProject.current!==project){
+   imageRID.current='';processImage(false);attach(attachments.current.get(project+':')||'')
+   fetchProject.current=project;search('');setList([]);setCursor('');setCurrent(newThread);activeId.current=''
+   setParts([]);setOlder('');warn('');edit(sessionStorage.getItem(draftKey(project))||'');hydrate(false);cut(false);streaming('');interrupt(false);setLost('');reportProgress('');mode.open(newThread);inspectItem(undefined);modal('')
+  }else if(id&&!morePages.current)load(id,false,true)
+  booted.current=true
+ },[can,visible,project])
+ useEffect(()=>{
+   if(!can||!visible||state.library)return
+   const timer=window.setTimeout(()=>updateList(),q?240:0)
+   return()=>window.clearTimeout(timer)
+ },[can,visible,project,q,state.library,state.revision])
+ useEffect(()=>{
+   if(!can||!visible||!id||current.own||current.archived||hydrating||morePages.current||(mobile&&!detail))return
+   const timer=window.setInterval(()=>{if(document.visibilityState==='visible'&&tail.current&&!morePages.current)load(id,false,true)},1800)
+   return()=>window.clearInterval(timer)
+ },[can,visible,id,detail,current.own,current.archived,hydrating,parts.length>90])
+ useEffect(()=>{
+   if(!online&&queued.current){
+    lostImage.current=queued.current.image||'';setLost(queued.current.text);queued.current=null;setWaiting(false);warn('Đường truyền bị ngắt. Kiểm tra lịch sử trước khi gửi lại.')
+   }
+   if(!online){hydrate(false);busy(false);reading.current=0}
+ },[online])
+ useLayoutEffect(()=>{
+   const node=box.current;if(!node)return
+   node.style.height='0px';node.style.height=Math.min(150,Math.max(28,node.scrollHeight))+'px'
+ },[text,detail,visible])
+ useLayoutEffect(()=>{
+  if(!visible||!scroller.current)return
+  if(prevHeight.current>0){scroller.current.scrollTop+=scroller.current.scrollHeight-prevHeight.current;prevHeight.current=0}
+  else if(tail.current)bottom()
+ },[parts,waiting,detail,visible,!!running,pending.length])
+ useEffect(()=>{
+  const resize=()=>{if(tail.current)requestAnimationFrame(bottom)}
+  window.addEventListener('resize',resize)
+  return()=>window.removeEventListener('resize',resize)
+ },[])
+ useEffect(()=>{
+  if(!visible)return
+  const key=(e:KeyboardEvent)=>{
+   if(e.ctrlKey&&e.key.toLowerCase()==='n'&&!document.querySelector('.scrim')){e.preventDefault();change(newThread)}
+   if(e.key==='Escape'&&!document.querySelector('.scrim')&&mobile){if(finding)closeFind();else setDetail(!detail)}
+  }
+  document.addEventListener('keydown',key)
+  return()=>document.removeEventListener('keydown',key)
+ })
+ usePackets(p=>{
+  if(p.rid&&p.rid===readRID.current){reading.current=0;if(p.kind==='unchanged')return}
+  if(p.rid&&p.rid===photoRequest.current){
+    if(p.kind==='threadPhoto')showPhoto(p.url)
+    if(p.kind==='error')previewError(p.message)
+    return
+  }
+  if(p.kind==='dictated'&&p.rid&&p.rid===voiceId.current){
+    if(p.error)warn(p.error)
+    else if(p.text)edit(old=>[old.trimEnd(),p.text.trim()].filter(Boolean).join(' ').slice(0,24000))
+    voiceId.current='';return
+  }
+  if(p.kind==='photo'&&p.rid===imageRID.current){processImage(false);if(p.error)warn(p.error);if(p.data)attach(p.data);return}
+  if(p.kind==='error'){
+    if(p.rid&&p.rid===listRID.current){busy(false);warn(p.message)}
+    if(p.rid&&p.rid===readRID.current){hydrate(false);warn(p.message)}
+    if(queued.current&&p.rid===queued.current.rid){edit(queued.current.text);attach(queued.current.image||'');setWaiting(false);queued.current=null;warn(p.message);if(p.writer)modal('external')}
+    return
+  }
+  if(p.project!==project)return
+  if(p.kind==='threads'&&p.rid===listRID.current){
+    setList(old=>p.append?[...old,...p.rows.filter((t:Thread)=>!old.some(a=>a.id===t.id))]:p.rows);setCursor(p.cursor);busy(false)
+    const selectedRow=p.rows.find((t:Thread)=>t.id===activeId.current)
+    if(selectedRow)setCurrent(selectedRow)
+  }
+  if(p.kind==='opening'&&p.rid===queued.current?.rid){
+    activeId.current=p.thread
+    setCurrent(old=>({...old,id:p.thread,own:true,title:p.fresh?p.title:old.title,updated:Date.now()}))
+    if(p.fresh&&!p.fork)setParts([])
+    if(p.fork)setOlder('')
+  }
+  if(p.kind==='accepted'&&p.rid===queued.current?.rid){
+    const draft=queued.current
+    setWaiting(false);queued.current=null
+    if(draft&&draft.text)setParts(old=>old.some(x=>x.role==='user'&&(x.client===draft.rid||x.text===draft.text&&x.time>=draft.time-1000))?old:
+      [...old,{id:'local:'+draft.rid,role:'user',text:draft.text,time:draft.time,client:draft.rid}])
+    loadSoon()
+  }
+  if(p.kind==='changed'||p.kind==='done'){if(visible)loadSoon()}
+  if(!p.thread||p.thread!==activeId.current)return
+  if(p.kind==='history'&&p.rid===readRID.current){
+    if(!p.append){headMark.current=p.mark||'';mode.applied(p)}
+    if(p.append){morePages.current=true;prevHeight.current=scroller.current?.scrollHeight||0}
+    setParts(old=>p.append?merge(p.rows,old):running?merge(p.rows,old):p.rows)
+    setCurrent(old=>({...old,own:p.own}));setOlder(p.cursor);cut(p.cut);hydrate(false)
+  }
+  if(p.kind==='progress'){reportProgress(p.message||'');return}
+  if(p.kind==='part'){
+    const row:Part=p.part
+    if(row.role==='assistant')streaming(old=>old===row.id?'':old)
+    setParts(old=>{
+      const clean=row.role==='user'?old.filter(x=>!(x.id.startsWith('local:')&&(x.client&&x.client===row.client||x.text===row.text))):old
+      return merge(clean,[row])
+    })
+  }else if(p.kind==='delta'){
+    streaming(p.item)
+    setParts(old=>{
+     const found=old.find(x=>x.id===p.item)
+     if(found)return old.map(x=>x===found?{...x,text:x.text+p.text}:x)
+     return [...old,{id:p.item,text:p.text,role:'assistant',time:Date.now()}]
+    })
+  }else if(p.kind==='done'){
+    streaming('');reportProgress('');interrupt(p.status==='interrupted');if(p.error)warn(p.error)
+    setParts(old=>old.map(row=>row.role==='tool'&&row.state==='inProgress'?{...row,state:p.status==='completed'?'completed':'interrupted'}:row))
+  }
+ })
+ const close=()=>{photoRequest.current='';showPhoto('');inspectItem(undefined);modal('')}
+ const hasApprovals=state.pending.length>0
+ const lead=work.find(x=>x.thread!==id)
+ const listPane=<div className="thread-pane">
+   <div className="thread-heading"><h1>Hội thoại</h1>
+    {phone&&<button className="network-badge" onClick={connection}>{phone.via==='usb'?<Usb/>:<Wifi/>}{transport(phone.via)}{phone.stats?.rtt!=null?' · '+ms(phone.stats.rtt)+' ms':''}</button>}
+    {!mobile&&<IconButton label="Hội thoại mới" className="new-chat" onClick={()=>change(newThread)}><SquarePen/></IconButton>}
+   </div>
+   <button className="project-choice" onClick={()=>modal('projects')}><FolderClosed/><span>{folder?.name||'Chọn dự án'}</span><ChevronDown/></button>
+   <div className="search-row"><Search/><input type="search" placeholder="Tìm hội thoại" value={q} onChange={e=>search(e.target.value)}/><IconButton label="Làm mới hội thoại" onClick={()=>updateList()}><RefreshCw className={loading?'spin':''}/></IconButton></div>
+   {mobile&&<Button className="primary new-phone" onClick={()=>change(newThread)} disabled={!can}><Plus/>Hội thoại mới</Button>}
+   <div className="thread-list scroll">
+   {!folder?<div className="list-empty">Thêm thư mục ở mục Dự án trên PC.</div>:state.status==='error'?<ErrorBox text={state.error}/>:loading&&!list.length?<Loader text="Đang tải…"/>:
+    !list.length?<div className="list-empty"><MessageSquare/><b>{q?'Không tìm thấy kết quả':'Chưa có hội thoại'}</b><p>{q?'Thử từ khóa khác.':'Bắt đầu bằng một yêu cầu cho Codex.'}</p></div>:
+    list.map((t,i)=>{
+     const when=date(t.updated),today=date(Date.now()),yesterday=date(Date.now()-86400000),active=work.some(a=>a.thread===t.id),approval=state.pending.some(a=>a.thread===t.id)
+     return <div key={t.id}>{(!i||date(list[i-1].updated)!==when)&&<div className="thread-date">{when===today?'Hôm nay':when===yesterday?'Hôm qua':when}</div>}
+      <button className={'thread-item '+(id===t.id?'is-current':'')} onClick={()=>change(t)}>
+       <div className="thread-title">{active?<LoaderCircle className="spin"/>:t.own?<MessageSquare/>:<MonitorIcon/>}<span>{t.title}</span></div>
+       <div className="thread-meta"><span>{approval?'Chờ phản hồi':active?'Đang chạy':t.own?'Umi Link':'Từ Codex'}</span><small>{ago(t.updated)}</small></div>
+      </button></div>
+    })}
+    {cursor&&<Button className="ghost full small" disabled={loading} onClick={()=>updateList(true)}>Xem thêm</Button>}
+   </div>
+  </div>
+ const talk=<div className="talk">
+  {mobile?<><MobileBar title={id?current.title:''} model={selected?modelName(selected.id):''} drawerOpen={()=>{(document.activeElement as HTMLElement)?.blur();setDetail(false)}} pickModel={()=>modal('model')} newChat={()=>createIn()} actions={()=>modal('reader')} hasWork={hasApprovals} canPick={!!selected&&!running&&!waiting}/>
+   {finding?<div className="phone-find"><Search/><input ref={findField} value={needle} onChange={e=>{findText(e.target.value);moveTo(0)}} onKeyDown={e=>{if(e.key==='Enter')moveTo(v=>(v+1)%Math.max(matches.length,1))}} placeholder="Tìm trong tin đã tải" aria-label="Tìm trong hội thoại"/>
+    {needle&&<small>{matches.length?position%matches.length+1:0}/{matches.length}</small>}
+    <IconButton label="Kết quả trước" disabled={!matches.length} onClick={()=>moveTo(p=>(p-1+matches.length)%matches.length)}><ChevronUp/></IconButton>
+    <IconButton label="Kết quả sau" disabled={!matches.length} onClick={()=>moveTo(p=>(p+1)%matches.length)}><ChevronDown/></IconButton>
+    <IconButton className="close-find" label="Đóng tìm kiếm" onClick={closeFind}><X/></IconButton>
+   </div>:quota}
+  </>:<div className="talk-bar">
+   {mobile&&<IconButton label="Quay lại" onClick={()=>setDetail(false)}><ArrowLeft/></IconButton>}
+   <div className="grow"><strong>{current.title}</strong>{mobile&&<span>{folder?.name} · {folder?.write?'Được sửa':'Chỉ đọc'}</span>}</div>
+   {!mobile&&folder&&<ProjectMode project={folder}/>}
+   {!mobile&&id&&<IconButton label="Mở trong Codex Desktop" onClick={()=>send('openCodex',{thread:id})}><ArrowUpRight/></IconButton>}
+   {id&&<IconButton label="Tải lại hội thoại" disabled={!!running||hydrating} onClick={()=>{tail.current=true;load(id)}}><RefreshCw className={hydrating?'spin':''}/></IconButton>}
+   {mobile&&<IconButton label="Tùy chọn hội thoại" onClick={()=>modal('reader')}><MoreHorizontal/></IconButton>}
+  </div>}
+  {lead&&!running&&!hasApprovals&&<button className="running-strip" onClick={()=>change(list.find(t=>t.id===lead.thread)||{...newThread,id:lead.thread,title:'Đang xử lý'})}><LoaderCircle className="spin"/>Codex đang chạy ở hội thoại khác<ChevronRight/></button>}
+  {id&&(!mobile&&!current.own||current.archived)&&<div className="external-bar"><History/><span>{current.archived?'Đã lưu trữ trên PC':mobile?'Hội thoại từ PC':'Lịch sử từ Codex trên PC. Chọn cách tiếp tục khi gửi.'}</span>
+  </div>}
+  <div className="messages scroll" style={mobile?{'--reader':font+'px'} as React.CSSProperties:undefined} ref={scroller} onScroll={e=>{const node=e.currentTarget;tail.current=node.scrollHeight-node.scrollTop-node.clientHeight<82;stick(tail.current)}}>
+   {!id&&!waiting&&!parts.length?<div className="welcome">
+     <div className="welcome-icon"><SquareTerminal/></div><h2>{folder?mobile?'Bạn muốn làm gì?':'Bạn muốn Codex làm gì?':state.status==='starting'?'Đang mở Codex…':state.libraryReady===false&&state.library?'Đang tải dự án…':'Chưa có dự án'}</h2>
+     {mobile&&folder?<FolderChip project={folder} choose={()=>modal('create')}/>:<p>{folder?'Đang làm việc trong '+folder.name:mobile?'Bật đồng bộ thanh bên hoặc chia sẻ thư mục từ Umi Link trên PC.':'Chọn một thư mục để bắt đầu.'}</p>}
+     {folder?<div className="quick-prompts">{prompts.map(({title,text,icon:Icon})=><button type="button" key={title} onClick={()=>{edit(text);box.current?.focus()}}><Icon/>{title}<ArrowUpRight/></button>)}</div>:
+      !mobile&&<Button className="primary" onClick={manage}>Quản lý dự án<ArrowUpRight/></Button>}
+    </div>:<div className="message-width">
+      {older&&<Button className="older ghost" disabled={hydrating} onClick={()=>load(id,true)}><History/>Tải tin nhắn cũ hơn</Button>}
+      {partial&&(!mobile||tools)&&<div className="fine align-center">Một số hoạt động dài đã được thu gọn để tải nhanh.</div>}
+      {hydrating&&!parts.length&&<Loader text="Đang mở hội thoại…"/>}
+      {!hydrating&&id&&!parts.length&&!waiting&&!running&&!error&&<div className="list-empty"><MessageSquare/>Không có tin nhắn để hiển thị.</div>}
+      {timeline(parts,!mobile||tools,row=><Message key={row.id} row={row} stream={stream===row.id} openImage={openPhoto}/>,openActivity)}
+      {waiting&&queued.current&&!parts.some(p=>p.role==='user'&&p.text===queued.current?.text&&p.time>=queued.current.time-1000)&&<div className="optimistic"><Message row={{id:'pending',text:queued.current.text,role:'user',time:queued.current.time}}/></div>}
+      {(running||waiting)&&!pending.length&&<div className={'thinking'+(progress?' working-step':'')} role="status">{progress?<><SquareTerminal size={16}/><span>{progress}</span></>:<><i/><i/><i/>{waiting?'Đang gửi…':'Codex đang làm việc'}</>}</div>}
+      {wasInterrupted&&<div className="fine align-center">Đã dừng tác vụ.</div>}
+    </div>}
+  </div>
+  <div className="composer-wrap">
+   {hasApprovals&&<ReplyStrip state={state} current={id} open={openReply}/>}
+   {!atBottom&&<IconButton className="jump" label="Cuộn xuống" onClick={bottom}><ArrowDown/></IconButton>}
+   {(error||!online||state.status==='error')&&<div className="chat-warning"><ErrorBox text={!online?'Đang kết nối lại với PC…':error||state.error} action={lost?()=>{edit(lost);attach(lostImage.current);setLost('');warn('')}:error?()=>warn(''):undefined} label={lost?'Khôi phục tin':'Đóng'}/></div>}
+   {mobile&&id&&!current.archived&&<div className="chat-context">
+      <button onClick={()=>modal('reader')}><FolderClosed/><span>{folder?.name||'Dự án'}</span>{!folder?.write&&<LockKeyhole/>}</button>
+    </div>}
+   {current.archived?<div className="archived-note"><History/>Đọc lại hội thoại đã lưu trữ trên PC.</div>:<div className="composer">
+    {!mobile&&<input type="file" ref={picker} hidden accept="image/png,image/jpeg,image/webp,image/bmp,image/avif" onChange={e=>{chooseImage(e.target.files?.[0]);e.target.value=''}}/>}
+    {image&&<div className="attached-image"><img src={image} alt="Ảnh đang đính kèm"/><span>1 ảnh · {Math.ceil(image.length*.75/1024)} KB<small>Chỉ tải lên khi bạn gửi</small></span><IconButton label="Gỡ ảnh" onClick={()=>attach('')}><X/></IconButton></div>}
+    <textarea ref={box} onPaste={e=>{const file=e.clipboardData.files[0];if(file?.type.startsWith('image/')){e.preventDefault();chooseImage(file)}}} rows={1} maxLength={24000} value={text} disabled={!can||waiting}
+      placeholder={running?'Bổ sung yêu cầu cho Codex…':mobile?'Nhắn cho Codex':'Nhắn cho Codex…'} aria-label="Tin nhắn cho Codex"
+      onCompositionStart={()=>typing.current=true} onCompositionEnd={()=>typing.current=false}
+      onChange={e=>edit(e.target.value)} onKeyDown={e=>{
+       if(e.key==='Enter'&&!e.shiftKey&&(!mobile||e.ctrlKey)&&!e.nativeEvent.isComposing){e.preventDefault();sendText()}
+      }}/>
+    <div className="composer-tools">
+     {mobile?<IconButton className="attach-file" label="Thêm vào tin nhắn" disabled={!can||waiting||converting} onClick={()=>modal('plus')}>{converting?<LoaderCircle className="spin"/>:<Plus/>}</IconButton>:<IconButton className="attach-file" label="Đính kèm ảnh" disabled={!can||waiting||converting} onClick={selectImage}>{converting?<LoaderCircle className="spin"/>:<Paperclip/>}</IconButton>}
+     <TurnControls value={mode} disabled={!selected||!!running||waiting} modal={modal}/>
+     <span className="grow"/>
+     {mobile&&phone?.voiceReady&&<IconButton className="voice-key" label="Nhập bằng giọng nói" disabled={!can||waiting} onClick={startVoice}><Mic/></IconButton>}
+     {running&&<IconButton className="stop-btn" label="Dừng tác vụ" onClick={()=>send('stop',{thread:id,project})}><Square fill="currentColor"/></IconButton>}
+     {(!running||!!text.trim())&&<IconButton label={running?'Bổ sung yêu cầu':'Gửi tin nhắn'} className="send-btn" disabled={!text.trim()||!can||waiting||hydrating||converting} onClick={()=>sendText()}>{waiting?<LoaderCircle className="spin"/>:<ArrowUp/>}</IconButton>}
+    </div>
+   </div>}
+   {!mobile&&!current.archived&&<div className="composer-note">{running?'Gửi thêm hướng dẫn trong khi Codex đang làm việc.':'Enter để gửi · Shift + Enter để xuống dòng'}</div>}
+  </div>
+ </div>
+ const library=state.library?<Library state={state} phone={phone} visible={visible} show={!mobile||!detail} current={id} project={project} connection={connection}
+    pick={entry=>pickThread(entry,entry.project)} create={createIn}
+    onRows={rows=>{setList(rows);const row=rows.find(t=>t.id===activeId.current);if(row)setCurrent(row)}}/>:listPane
+ return <div className="chat-layout" hidden={!visible}>
+   {mobile&&phone?<PhoneDrawer visible={visible} open={!detail} setOpen={open=>setDetail(!open)} phone={phone} body={talk}
+     settings={settings} connection={connection} replies={()=>openReply()} create={()=>createIn()} pending={state.pending.length}>{library}</PhoneDrawer>:<>{library}{talk}</>}
+   {dialog==='activity'&&inspect?<ActivitySheet row={parts.find(v=>v.id===inspect.id)||inspect} thread={id} project={project} close={close}/>:dialog==='reset'?<Sheet title="Bắt đầu cuộc trò chuyện mới?" close={close} icon={<SquarePen/>}>
+     <p>Bản nháp hiện tại trong {folder?.name} sẽ được xóa.</p>
+     <div className="sheet-buttons"><Button onClick={close}>Giữ bản nháp</Button><Button className="primary" onClick={()=>{close();edit('');attach('');attachments.current.delete(project+':');sessionStorage.removeItem(draftKey(project));setDetail(true)}}>Trò chuyện mới</Button></div>
+   </Sheet>:dialog==='plus'?<Sheet title="Thêm vào cuộc trò chuyện" close={close} icon={<Plus/>}>
+     <Row icon={<ImagePlus/>} color="violet" title={image?'Thay ảnh':'Đính kèm ảnh'} sub="Chọn ảnh trên điện thoại" action={()=>{close();selectImage()}}/>
+     {phone?.voiceReady&&<Row icon={<Mic/>} title="Nhập bằng giọng nói" sub="Dùng trình nhận giọng nói của Android" action={()=>{close();startVoice()}}/>}
+     <Row icon={<FolderOpen/>} title={id?'Chat mới ở dự án khác':'Chọn dự án'} sub={folder?.name} action={()=>modal('create')}/>
+   </Sheet>:dialog==='photo'?<Sheet title="Ảnh trong hội thoại" close={close} icon={<Paperclip/>} wide>
+      {photoError?<ErrorBox text={photoError}/>:photoView?<><div className={'photo-reader scroll '+(zoomPhoto?'zoomed':'')}><img src={photoView} alt="Ảnh trong hội thoại" onClick={()=>magnify(!zoomPhoto)} onError={()=>previewError('Không đọc được ảnh. Hãy mở trên PC.')}/></div>
+       <Button className="full" onClick={()=>magnify(!zoomPhoto)}>{zoomPhoto?'Vừa khung':'Phóng to ảnh'}</Button></>:<Loader text="Đang tải ảnh…"/>}
+   </Sheet>:dialog==='reader'?<Sheet title="Tùy chọn hội thoại" icon={<MessageSquare/>} close={close}>
+     {mobile&&<div className="selected-thread-info"><b>{id?current.title:'Cuộc trò chuyện mới'}</b><small>{folder?.name} · {folder?.write?'Được sửa tệp':'Chỉ đọc tệp'}</small></div>}
+     {id&&<Row title="Tìm trong hội thoại" icon={<TextSearch/>} action={()=>{close();startFind(true)}}/>}
+     {id&&!running&&<Row title="Tải lại hội thoại" icon={<RefreshCw/>} action={()=>{close();tail.current=true;load(id)}}/>}
+     <Row title={id?'Trò chuyện mới trong dự án…':'Chọn dự án làm việc'} icon={<FolderOpen/>} action={()=>modal('create')}/>
+     <GroupTitle>Cỡ chữ</GroupTitle>
+     <div className="segments">{[14,16,18,20].map(px=><button key={px} style={{fontSize:px}} onClick={()=>{fontSize(px);localStorage.setItem('reader-font',String(px))}} aria-pressed={font===px}>{px===14?'Nhỏ':px===16?'Vừa':px===18?'Lớn':'Rất lớn'}</button>)}</div>
+     <Row title="Hiện lệnh và hoạt động" icon={<SquareTerminal/>} sub={tools?'Chạm vào lệnh để mở kết quả.':'Chỉ hiện hoạt động đang chạy.'} action={()=>{showTools(!tools);localStorage.setItem('reader-tools',tools?'no':'yes')}} end={tools?<Check className="color-mint"/>:<ChevronRight/>}/>
+   </Sheet>:dialog==='create'?<Sheet title="Trò chuyện mới" close={close} icon={<SquarePen/>}>
+      <ProjectChooser projects={state.projects} active={project} select={target=>{if(!id&&target===project){close();setDetail(true)}else pickThread(newThread,target)}}/>
+   </Sheet>:dialog==='projects'?<Sheet title="Chọn dự án" close={close} icon={<FolderClosed/>}>
+     <div className="option-list">{state.projects.map(f=><Row key={f.id} title={f.name} icon={<FolderClosed/>} color="gold" sub={f.write?'Được sửa tệp':'Chỉ đọc'} end={f.id===project?<Check className="color-mint"/>:<ChevronRight/>} action={()=>switchProject(f.id)}/>)}</div>
+     {!mobile?<Button className="full" onClick={()=>{close();manage()}}><Plus/>Quản lý dự án</Button>:<p className="fine">Thêm thư mục hoặc đổi quyền trong mục Dự án trên PC.</p>}
+   </Sheet>:dialog==='external'?<Sheet title="Tiếp tục hội thoại" close={close} icon={<History/>}>
+     <p>Nếu Codex đang chờ bạn trả lời, hãy chọn Cần phản hồi trong chat. Muốn gửi tin mới, hãy chọn cách tiếp tục bên dưới.</p>
+     <Row icon={<GitBranch/>} color="violet" title="Tạo nhánh mới và gửi" sub="Giữ nguyên lịch sử gốc, tiếp tục trong hội thoại riêng." action={()=>sendText('fork')}/>
+     <Row icon={<MessageSquare/>} title="Phiên trên PC đã dừng" sub="Tiếp tục gửi vào cùng hội thoại. Chỉ chọn khi cửa sổ cũ đã dừng làm việc." action={()=>sendText('resume')}/>
+   </Sheet>:['model','effort','speed'].includes(dialog)?<TurnSheet type={dialog} models={state.models} value={mode} close={close}/>:null}
+ </div>
+}
+function MonitorIcon(){return <SquareTerminal/>}
