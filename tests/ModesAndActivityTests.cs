@@ -120,6 +120,32 @@ public sealed class ModesAndActivityTests
         Assert.False(DesktopModes.RadioLabel("Mặc định Bộ mô hình khuyên dùng",id));
         Assert.False(DesktopModes.RadioLabel("6.3 Astra","gpt-6.2-astra"));
     }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LiveUpdatesAreScopedToManagedStartsAndResumes(bool resume)
+    {
+        const string feature="features.step_model_switching";
+        var model=ModelOptions.Read(Models(),default)[0];
+        var folder=new Folder("workspace","Folder","example",false);
+        var managed=CodexEngine.BasicThreadParameters(folder,resume?"original-thread":"",model,"low","default");
+        var config=El(managed).Get("config");
+        Assert.True(config.Is(feature));
+        Assert.True(config.Is("features.default_mode_request_user_input"));
+        Assert.Equal("low",config.Str("model_reasoning_effort"));
+        Assert.Equal("read-only",managed["sandbox"]);
+        Assert.Equal("on-request",managed["approvalPolicy"]);
+        Assert.Equal("user",managed["approvalsReviewer"]);
+        Assert.Equal(resume,El(managed).Is("excludeTurns"));
+        Assert.Equal(resume?"original-thread":"",El(managed).Str("threadId"));
+        Assert.False(managed.ContainsKey(feature));
+        var seed=new Dictionary<string,object?>();
+        model.Apply(seed,"low","default",turn:false);
+        Assert.False(El(seed).Get("config").TryGetProperty(feature,out _));
+        var turn=new Dictionary<string,object?>();
+        model.Apply(turn,"low","default",turn:true);
+        Assert.False(turn.ContainsKey("config"));
+    }
     [Fact]
     public void MidTurnModeChangeTargetsOnlyTheExpectedTurnAndRequestedFields()
     {
@@ -133,6 +159,19 @@ public sealed class ModesAndActivityTests
         Assert.Equal(5,next.Count);Assert.Equal("a",next["model"]);Assert.Equal("persistent",next["effort"]);Assert.Equal("default",next["serviceTier"]);
         Assert.Throws<InvalidOperationException>(()=>CodexEngine.TurnModeParameters("thread-a","turn-a",model,El(new{model="a",expectedTurnId="turn-a",changeModel=true,effort="unknown"})));
         Assert.Throws<InvalidOperationException>(()=>CodexEngine.TurnModeParameters("thread-a","turn-a",model,El(new{model="a",expectedTurnId="turn-a",changeSpeed=true,serviceTier="bogus"})));
+    }
+    [Fact]
+    public void BackgroundNeverOpensThePairedHostAndRejectsOtherForegroundWindows()
+    {
+        Assert.True(HostWindow.StartHidden(true,false,false));
+        Assert.True(HostWindow.StartHidden(true,true,true));
+        Assert.True(HostWindow.StartHidden(false,false,true));
+        Assert.False(HostWindow.StartHidden(false,false,false));
+        Assert.False(HostWindow.StartHidden(false,true,true));
+        Assert.False(CodexWindow.SameForeground(0,0,false));
+        Assert.False(CodexWindow.SameForeground(12,23,false));
+        Assert.False(CodexWindow.SameForeground(12,12,true));
+        Assert.True(CodexWindow.SameForeground(12,12,false));
     }
     [Fact]
     public void PreserveManualFollowUpsOnlyAndNeverReloadADraft()

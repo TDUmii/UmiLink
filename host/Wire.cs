@@ -13,6 +13,7 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
     public bool SupportsTerminal {get;init;}
     public bool SupportsBoundInternet {get;init;}
     public string SessionId {get;} = Json.Id();
+    internal string AccessRevision {get;set;}=Json.Id();
     public string Kid { get; } = kid;
     public string Name { get; } = name;
     public string Via { get; } = via;

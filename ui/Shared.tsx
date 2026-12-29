@@ -27,7 +27,7 @@ export function Loader({text='Đang kết nối…'}:{text?:string}){
 export function Switch({value,set,label,disabled=false}:{value:boolean;set:(v:boolean)=>void;label:string;disabled?:boolean}){
  return <button type="button" className="switch" role="switch" aria-label={label} aria-checked={value} disabled={disabled} onClick={()=>set(!value)}><span/></button>
 }
-export function Sheet({title,children,close,wide=false,icon}:{title:string;children:ReactNode;close:()=>void;wide?:boolean;icon?:ReactNode}){
+export function Sheet({title,children,close,wide=false,icon,compact=false}:{title:string;children:ReactNode;close:()=>void;wide?:boolean;icon?:ReactNode;compact?:boolean}){
  const ref=useRef<HTMLDivElement>(null)
  const closeAction=useRef(close);closeAction.current=close
  useEffect(()=>{
@@ -47,8 +47,8 @@ export function Sheet({title,children,close,wide=false,icon}:{title:string;child
   return()=>{document.removeEventListener('keydown',key,true);if(last instanceof HTMLElement)last.focus({preventScroll:true})}
  },[])
  return <div className="scrim" onClick={e=>{if(e.target===e.currentTarget)close()}}>
-  <div className={'sheet'+(wide?' wide':'')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
-    <div className="sheet-head">{icon}<h2>{title}</h2><IconButton label="Đóng" onClick={close}><X/></IconButton></div>{children}
+  <div className={'sheet'+(wide?' wide':'')+(compact?' compact-control':'')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
+    {!compact&&<div className="sheet-head">{icon}<h2>{title}</h2><IconButton label="Đóng" onClick={close}><X/></IconButton></div>}{children}
   </div></div>
 }
 export function ErrorBox({text,action,label='Thử lại'}:{text:string;action?:()=>void;label?:string}){

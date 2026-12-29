@@ -5,9 +5,9 @@ using Microsoft.Data.Sqlite;
 namespace UmiLink;
 
 // Strictly read-only. Never open account JSON, app tokens, request payloads or emails.
-internal sealed class CockpitStats : IDisposable
+internal sealed partial class CockpitStats : IDisposable
 {
-    internal record Entry(int Position,int? Five,int? Week,long At);
+    internal record Entry(int Position,int? Five,int? Week,long At,long FiveReset=0,long WeekReset=0);
     internal record Snapshot(bool Available,string Source,int Members,int Loaded,int? Five,int? Week,double? Speed,
         long SpeedAt,long Updated,Entry[] Accounts,string Message,long FiveReset=0,long WeekReset=0);
     private readonly string path;
@@ -24,6 +24,7 @@ internal sealed class CockpitStats : IDisposable
     public CockpitStats(string? root=null)
     {
         path=root??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".cockpit_tools");
+        if(root==null)CachedReset=ReadCachedReset;
     }
     public object View()=>new {kind="quota",quota=latest};
     private static Snapshot Missing(string message)=>new(false,"",0,0,null,null,null,0,0,[],message);
@@ -55,8 +56,10 @@ internal sealed class CockpitStats : IDisposable
             .Select(m=>m.Str("sourceAccountId",170) is {Length:>0} key?key:m.Str("accountId",170))
             .Where(s=>s.Length>0).Distinct().Take(500).ToArray();
     }
-    internal Snapshot Read(string[] pool)
+    internal Snapshot Read(string[] pool)=>Read(pool,out _);
+    private Snapshot Read(string[] pool,out string[] accounts)
     {
+        accounts=[];
         if(!Directory.Exists(path)||!File.Exists(Path.Combine(path,"codex-quota-history-v1.sqlite")))
             return Missing("Chưa tìm thấy dữ liệu Cockpit Tools trên PC.");
         var ids=new List<string>();
@@ -71,6 +74,7 @@ internal sealed class CockpitStats : IDisposable
         bool all=group.Length==0;
         if(all)group=ids.Distinct().ToArray();
         if(group.Length==0)return Missing("Chưa có tài khoản Codex.");
+        accounts=group;
         List<Entry> rows=[];
         using(var db=Open("codex-quota-history-v1.sqlite"))
         using(var cmd=db.CreateCommand())
@@ -104,8 +108,13 @@ internal sealed class CockpitStats : IDisposable
     internal async Task<Snapshot> Resolve(long now)
     {
         Snapshot? aggregate=null;
-        try{aggregate=Read(members);}catch(Exception e) when(e is IOException or SqliteException or UnauthorizedAccessException or InvalidCastException or OverflowException){}
-        if(aggregate is {Available:true}){personal=null;personalAt=0;return aggregate;}
+        string[] accounts=[];
+        try{aggregate=Read(members,out accounts);}catch(Exception e) when(e is IOException or SqliteException or UnauthorizedAccessException or InvalidCastException or OverflowException){}
+        if(aggregate is {Available:true}){
+            personal=null;personalAt=0;
+            return await WithResetTimes(aggregate,accounts,now);
+        }
+        resets.Clear();
         if(Personal==null)return aggregate??Missing("Chưa đọc được hạn mức.");
         bool changed=Interlocked.Exchange(ref invalidate,0)!=0;
         // Only a single local request per refresh. A login change invalidates

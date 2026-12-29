@@ -278,4 +278,134 @@ public sealed class RemotePowerTests
         Assert.Throws<InvalidOperationException>(()=>RouteDirectory.Domain(value));
         Assert.Equal("desk.example.org",RouteDirectory.Domain("Desk.Example.ORG"));
     }
+    [Theory]
+    [InlineData("desktopChat")]
+    [InlineData("terminal")]
+    [InlineData("internet")]
+    [InlineData("power")]
+    public void AHandsetCanOnlyResumeAnExistingGrantAndCannotUndoWindowsRevocation(string key)
+    {
+        var phone=new Trust("test","Phone",1);
+        Assert.Throws<InvalidOperationException>(()=>DeviceAccess.Check(phone,key,"resume","usb",false));
+        Assert.Throws<InvalidOperationException>(()=>DeviceAccess.Check(phone,key,"pause","usb",false));
+        DeviceAccess.Check(phone,key,"request","usb",false);
+        var granted=DeviceAccess.Set(phone,key,true);
+        Assert.True(DeviceAccess.Active(granted,key));
+        Assert.Empty(DeviceAccess.Held(granted));
+        DeviceAccess.Check(granted,key,"pause","usb",false);
+        var off=DeviceAccess.Set(granted,key,false,true);
+        Assert.False(DeviceAccess.Active(off,key));
+        Assert.Equal(key,Assert.Single(DeviceAccess.Held(off)));
+        Assert.Throws<InvalidOperationException>(()=>DeviceAccess.Check(off,key,"request","usb",false));
+        DeviceAccess.Check(off,key,"resume","usb",false);
+        var back=DeviceAccess.Set(off,key,true);
+        Assert.True(DeviceAccess.Active(back,key));Assert.Empty(DeviceAccess.Held(back));
+        var revoked=DeviceAccess.Set(off,key,false);
+        Assert.False(DeviceAccess.Active(revoked,key));Assert.Empty(DeviceAccess.Held(revoked));
+        Assert.Throws<InvalidOperationException>(()=>DeviceAccess.Check(revoked,key,"resume","usb",false));
+        Assert.Throws<InvalidOperationException>(()=>DeviceAccess.Check(revoked,"invalid","request","usb",false));
+        Assert.Throws<InvalidOperationException>(()=>DeviceAccess.Check(off,key,"approve","usb",false));
+    }
+    [Fact]
+    public void RemotePermissionHasADisconnectGuardAndNeverReusesItsOldProvisioning()
+    {
+        var initial=DeviceAccess.Set(new Trust("phone","Android",1),"internet",true) with {Provisioned=true};
+        Assert.True(InternetProof.ValidKey(initial.InternetKey));
+        Assert.Throws<InvalidOperationException>(()=>DeviceAccess.Check(initial,"internet","pause","remote",false));
+        DeviceAccess.Check(initial,"internet","pause","remote",true);
+        var off=DeviceAccess.Set(initial,"internet",false,true);
+        Assert.Empty(off.InternetKey);Assert.Empty(off.Rendezvous);Assert.False(off.Provisioned);
+        Assert.Throws<InvalidOperationException>(()=>DeviceAccess.Check(off,"internet","resume","remote",true));
+        DeviceAccess.Check(off,"internet","resume","wifi",false);
+        var on=DeviceAccess.Set(off,"internet",true);
+        Assert.NotEqual(initial.InternetKey,on.InternetKey);
+        Assert.NotEqual(initial.Rendezvous,on.Rendezvous);Assert.False(on.Provisioned);
+    }
+    [Theory]
+    [InlineData("approve")]
+    [InlineData("reject")]
+    [InlineData("cancel")]
+    [InlineData("disconnect")]
+    [InlineData("revoke")]
+    public async Task DevicePermissionRequestIsBoundToTheLivePairedTlsSessionAndWindowsChoice(string outcome)
+    {
+        using var root=new Scratch();using var dest=new Scratch();
+        using var pc=new Storage(root.Path);using var phone=new Storage(dest.Path);
+        pc.Change(p=>p with{Paired=[new Trust(phone.Key,"Android",Json.Now),new Trust("other","Other",Json.Now)]});
+        using var engine=new CodexEngine(pc);using var host=new LinkServer(pc,engine);
+        using var deadline=new CancellationTokenSource(18000);var ct=deadline.Token;
+        using var listen=new TcpListener(IPAddress.Loopback,0);listen.Start(1);
+        using var tcp=new TcpClient();await tcp.ConnectAsync((IPEndPoint)listen.LocalEndpoint,ct);
+        var handler=host.Connect(await listen.AcceptTcpClientAsync(ct),"usb",ct);
+        listen.Stop();
+        using var tls=new SslStream(tcp.GetStream(),false,(_,cert,_,_)=>cert!=null&&Json.Fingerprint(cert)==pc.Key);
+        await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions{
+            TargetHost="umi.test",ClientCertificates=new X509CertificateCollection{phone.Cert},
+            EnabledSslProtocols=SslProtocols.Tls12|SslProtocols.Tls13,CertificateRevocationCheckMode=X509RevocationMode.NoCheck},ct);
+        async Task Send(object message)=>await Wire.Write(tls,Json.Bytes(message),ct);
+        async Task<JsonElement> Receive(string kind){
+            while(true){
+                var p=await Wire.Read(tls,ct);
+                if(p.Str("kind")=="ping")await Send(new{op="pong",id=p.Num("id")});
+                if(p.Str("kind")==kind)return p;
+            }
+        }
+        async Task<string> Revision()=> (await Receive("controls")).Get("access").Str("revision");
+        static string Id()=>Guid.NewGuid().ToString("D");
+        const string key="desktopChat",op="accessChange";
+        await Send(new{op="connect",host=host.Id,controls=true,name="test"});
+        await Receive("welcome");
+        var rev=await Revision();Assert.Equal(24,rev.Length);
+        await Send(new{op,key,action="request",revision=rev,kid="other",rid=Id()});
+        await Receive("error");Assert.Null(host.AccessRequest);
+        await Send(new{op,key,action="resume",revision=rev,rid=Id()});
+        await Receive("error");Assert.Null(host.AccessRequest);
+        await Send(new{op,key,action="request",revision=rev,rid=Id()});
+        var pending=(await Receive("controls")).Get("access");
+        Assert.Equal(key,pending.Str("waiting"));Assert.True(pending.Num("expires")>Json.Now);
+        Assert.False(pending.TryGetProperty("ticket",out _));
+        await Receive("accessResult");
+        var ticket=El(host.AccessRequest).Str("ticket");
+        Assert.NotEmpty(ticket);
+        Assert.All(pc.Current.Paired,d=>Assert.False(d.DesktopChat));
+        Assert.Throws<InvalidOperationException>(()=>host.DecideAccess("wrong-ticket",true));
+        await Send(new{op="accessDecision",ticket,accept=true});
+        await Send(new{op="devicePolicy",kid=phone.Key,key,value=true});
+        await Send(new{op,key,action="request",revision=rev,rid=Id()});
+        await Receive("error");
+        Assert.All(pc.Current.Paired,d=>Assert.False(d.DesktopChat));
+        if(outcome=="disconnect"){
+            await Send(new{op="bye"});await handler.WaitAsync(ct);
+            Assert.Null(host.AccessRequest);
+            Assert.Throws<InvalidOperationException>(()=>host.DecideAccess(ticket,true));
+            return;
+        }
+        if(outcome=="cancel"){
+            await Send(new{op,key,action="cancel",revision=pending.Str("revision"),rid=Id()});
+            Assert.Equal("cancel",(await Receive("accessResult")).Str("status"));
+        }else if(outcome=="revoke"){
+            host.DevicePolicy(phone.Key,key,false);
+        }else{
+            host.DecideAccess(ticket,outcome=="approve");
+            rev=await Revision();
+            var status=(await Receive("accessResult")).Str("status");
+            Assert.Equal(outcome=="approve"?"granted":"declined",status);
+        }
+        Assert.Null(host.AccessRequest);
+        Assert.Throws<InvalidOperationException>(()=>host.DecideAccess(ticket,true));
+        Assert.Equal(outcome=="approve",pc.Current.Paired[0].DesktopChat);
+        Assert.False(pc.Current.Paired[1].DesktopChat);
+        if(outcome=="approve"){
+            await Send(new{op,key,action="pause",revision=rev,rid=Id()});
+            rev=await Revision();await Receive("accessResult");
+            Assert.False(pc.Current.Paired[0].DesktopChat);Assert.True(DeviceAccess.Suspended(pc.Current.Paired[0],key));
+            await Send(new{op,key,action="resume",revision=rev,rid=Id()});
+            rev=await Revision();await Receive("accessResult");
+            Assert.True(pc.Current.Paired[0].DesktopChat);
+            host.DevicePolicy(phone.Key,key,false);
+            await Send(new{op,key,action="resume",revision=rev,rid=Id()});
+            await Receive("error");Assert.False(pc.Current.Paired[0].DesktopChat);
+        }
+        await Send(new{op="bye"});await handler.WaitAsync(ct);
+    }
 }

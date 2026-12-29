@@ -29,7 +29,8 @@ internal sealed class Shell : IDisposable
         data=storage;ui=post;window=action;
         codex=new(data);server=new(data,codex);usb=new(data);mirror=new(data,usb);
         server.Terminal.Local+=ui;
-        server.Terminal.Prompt+=()=>window("show");
+        server.Terminal.Prompt+=()=>window("terminal");
+        server.AccessPrompt+=()=>window("access");
         updates=new(data,ui,()=>Active||mirror.Busy||server.Cast.Active||server.Power.Waiting||server.Terminal.Busy,()=>window("quit"));
         updates.Available+=version=>UpdateAvailable?.Invoke(version);
         mirror.Changed+=Local;mirror.Notice+=Toast;
@@ -43,13 +44,14 @@ internal sealed class Shell : IDisposable
         codex.ThreadJobUpdate+=(owner,msg)=>{if(owner==CodexEngine.WindowsOwner)ui(msg);else server.SendThreadJob(owner,msg);};
         codex.Broadcast+=payload=>{ui(payload);server.Broadcast(payload);};
         codex.AdminChanged+=Local;codex.Notice+=Log;
-        server.Notify+=Log;server.Changed+=Local;server.Pairing+=()=>window("show");
-        server.Power.Changed+=()=>{if(server.Power.Waiting)window("show");};
+        server.Notify+=Log;server.Changed+=Local;server.Pairing+=()=>window("pairing");
+        server.Power.Changed+=()=>{if(server.Power.Waiting)window("power");};
         usb.Changed+=Local;
     }
     public void Start()
     {
         server.Start();_=Task.Run(usb.Watch);_=Task.Run(codex.Start);_=Task.Run(cockpit.Watch);
+        _=updates.Request("watch",false);
     }
     private void Log(string message)
     {
@@ -65,7 +67,8 @@ internal sealed class Shell : IDisposable
         var s=data.Current;
         object[] entries;lock(sync) entries=log.Reverse().ToArray();
         ui(new {kind="local",name=s.Name,version=ReleaseManifest.Current,lan=s.Lan,usb=s.Usb,paused=s.Paused,minimize=s.Minimize,
-            folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
+            folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,held=DeviceAccess.Held(d),registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
+            accessRequest=server.AccessRequest,
             remote=new{s.Internet,s.FixedHost,s.Locate,tunnel=server.Tunnel},power=server.Power.View(),device=usb.Info,log=entries,
             mirror=mirror.View(),cast=server.Cast.View(),desktopQuestions=s.DesktopQuestions,shareQuota=s.ShareQuota});
     }
@@ -77,7 +80,7 @@ internal sealed class Shell : IDisposable
         {
             switch(op)
             {
-                case "ready": Local();ui(codex.State());ui(cockpit.View());break;
+                case "ready": Local();ui(codex.State());ui(cockpit.View());server.Terminal.ReplayConsent();break;
                 case "update":await updates.Request(p.Str("action",16),p.Is("value"),p.Str("version",24));break;
                 case "mirror":await Task.Run(()=>mirror.Handle(p));break;
                 case "castStart":server.StartCast(p);break;
@@ -85,12 +88,13 @@ internal sealed class Shell : IDisposable
                 case "castStop":server.Cast.Stop();break;
                 case "terminalPhone":server.RunOnPhone(p);break;
                 case "terminalDecision":await server.Terminal.Decide(p.Str("ticket",80),p.Is("accept"));break;
+                case "accessDecision":server.DecideAccess(p.Str("ticket",80),p.Is("accept"));break;
                 case "mediaOpen":await Media.Open(p,codex,ui);break;
                 case "mediaClose":Media.Close(p.Str("rid",80));break;
                 case "openCodex":
                     if(Guid.TryParseExact(p.Str("thread",64),"D",out var thread))
                         Process.Start(new ProcessStartInfo("codex://threads/"+thread.ToString("D")){UseShellExecute=true});
-                    else if(CodexWindow.Find() is { } windowRef) {windowRef.Restore();windowRef.Dispose();}
+                    else if(CodexWindow.Find() is { } windowRef) {windowRef.OpenByUser();windowRef.Dispose();}
                     else Process.Start(new ProcessStartInfo("codex://"){UseShellExecute=true});
                     break;
                 case "window": window(p.Str("action",30));break;

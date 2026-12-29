@@ -41,13 +41,16 @@ internal sealed record ModelOptions(string Id,string Name,string[] Efforts,strin
         if(tier!="default"&&!Tiers.Contains(tier))throw new InvalidOperationException("Mô hình này không hỗ trợ chế độ tốc độ đã chọn. Hãy chọn lại.");
         return (effort,tier);
     }
-    public void Apply(Dictionary<string,object?> parameters,string effort,string tier,bool turn)
+    public void Apply(Dictionary<string,object?> parameters,string effort,string tier,bool turn,bool liveUpdates=false)
     {
         parameters["model"]=Id;
         if(!turn)
         {
-            // Enable structured questions only for the session opened by Umi Link.
+            // These are session overrides, never changes to the user's config file.
             var config=new Dictionary<string,object?>{["features.default_mode_request_user_input"]=true};
+            // Only Umi Link's own writer can publish turn/settings/update. A
+            // temporary Desktop seed releases its writer before any real turn.
+            if(liveUpdates)config["features.step_model_switching"]=true;
             if(effort!="")config["model_reasoning_effort"]=effort;
             parameters["config"]=config;
         }

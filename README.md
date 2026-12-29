@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | ![Chat mới](docs/preview/android.png) | ![Thanh bên theo dự án](docs/preview/android-drawer.png) | ![Đọc hội thoại](docs/preview/android-reader.png) |
 
-Ảnh minh họa dùng dữ liệu mẫu. Kết quả đo trên máy thật nằm trong [biên bản kiểm thử](docs/KIEM-THU.md).
+Ảnh minh họa dùng dữ liệu mẫu hoặc chỉ giữ vùng điều khiển trên thiết bị thật. Kết quả đo trên máy thật nằm trong [biên bản kiểm thử](docs/KIEM-THU.md).
 
 ## Tải Umi Link
 
@@ -26,6 +26,8 @@
 6. Trên Android, cho phép thông báo nếu muốn nhận câu hỏi khi dùng ứng dụng khác. Trong **Tổng quan** trên PC, công tắc **Câu hỏi từ Codex Desktop** cho phép nhận thêm biểu mẫu đang mở trong Codex Desktop.
 
 ![Tổng quan Umi Link trên Windows](docs/preview/windows.png)
+Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.md#umi-link-chạy-nền-trên-windows). Điện thoại gửi tin và nhận trạng thái mà vẫn giữ nguyên cửa sổ đang dùng trên PC. Muốn thay đổi quyền, vào **Cài đặt → [Quyền trên PC](docs/HUONG-DAN.md#quyền-trên-pc)** trên Android. Quyền mới cần xác nhận trên Windows.
+
 ## Từ điện thoại đến đúng PC
 
 - **Chọn PC** bằng nút hai mũi tên trên thanh bên hoặc **Kết nối → Đổi PC**. Đặt tên riêng như Máy nhà và Văn phòng. Chọn Internet trên máy đã cấp quyền từ xa, Wi-Fi nếu đang cùng mạng, hoặc Tự động. Mỗi PC nhớ đường truyền riêng. Tại một thời điểm điện thoại điều khiển một PC.
@@ -33,11 +35,11 @@
 - **Ghim trên điện thoại** bằng cách nhấn giữ chat. Mục **Đã ghim** tách theo PC. Mục **Ghim từ Codex** giữ các ghim đọc từ Desktop.
 - **Dữ liệu di động** trong Cài đặt cho biết dung lượng ước tính dùng chung cho các PC. Chọn mức MB hoặc GB để cảnh báo ở 80% và tạm dừng trước khi hết ngân sách. Không cần quyền hệ thống mới.
 - **Gửi thêm ngay** khi thấy vòng quay bên chat. Với lượt do Umi Link mở, Codex nhận trực tiếp tin bổ sung. Với lượt của Desktop, Umi Link tìm thao tác Chuyển hướng trên đúng tin và kiểm tra mã lượt trước khi báo thành công.
-- **Đổi cấu hình khi đang chạy** bằng cách chạm tên model phía trên hoặc kéo thanh suy luận bên cạnh ô nhập. Fast và ∞ Liên tục có nút riêng. Mức hỗ trợ tùy mô hình và phiên Codex trên PC.
+- **Đổi cấu hình khi đang chạy** bằng cách chạm tên model phía trên hoặc kéo thanh suy luận bên cạnh ô nhập. Chạm ⚡ để bật Fast, ∞ để bật Liên tục. Thả tay để lưu, chạm ra ngoài để đóng. Mức hỗ trợ tùy mô hình và phiên Codex trên PC.
 - **[Tác vụ nền](docs/HUONG-DAN.md#xóa-lưu-trữ-và-khôi-phục-dưới-nền)** xử lý tối đa 50 chat mỗi nhóm. Sau khi PC nhận việc, bạn có thể rời app. Xem tiến độ, dừng phần còn lại hoặc kiểm tra các mục chưa rõ. Xóa cần xác nhận, tác động đến chat gốc và có thể bao gồm cả chat con.
 - **Ảnh và video** chỉ tải khi chạm. Xem video dưới 200 MB, tua hoặc xoay ngang. Bản xem tạm được giải phóng khi đóng hoặc rời app. Trong **Cài đặt → Ảnh và video**, quyền tải qua mạng tính phí mặc định tắt riêng cho ảnh và video.
 - **Terminal** cần bật riêng trong **Thiết bị** trên PC. Mỗi dòng lệnh phải được duyệt trên máy nhận. Windows chạy PowerShell bằng tài khoản thường, Android chạy trong tiến trình cách ly.
-- **Hạn mức** hiển thị tổng Cockpit khi có dữ liệu. Nếu thiếu, app hỏi phiên Codex hiện tại và gắn nhãn **Cá nhân** khi nhận được hạn mức.
+- **Hạn mức** hiển thị tổng Cockpit khi có dữ liệu. Chạm tổng để xem phần trăm, giờ hồi và thời gian còn lại của từng tài khoản cho cả 5 giờ và tuần. Nếu thiếu, app hỏi phiên Codex hiện tại và gắn nhãn **Cá nhân** khi nhận được hạn mức.
 
 | Chọn PC | Ghim theo máy | Ngân sách hằng tháng |
 | --- | --- | --- |
@@ -114,7 +116,7 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 ## Giới hạn cần biết
 
 - Để dùng đồng bộ nhanh, cập nhật cả hai máy lên 1.6.0 hoặc mới hơn. Ứng dụng theo dõi thay đổi nội dung của chat đang mở và dấu hiệu lượt chạy trong danh sách. Khi đổi mạng hoặc thiếu dữ liệu, ứng dụng kiểm tra lại lịch sử trên PC.
-- [Dùng chung chat](docs/HUONG-DAN.md#tiếp-tục-chat-đang-có-trên-pc) cần Codex Desktop hỗ trợ hàng đợi. Khi bổ sung vào lượt đang chạy, Desktop phải hiện được đúng chat và nút **Chuyển hướng** hoặc **Steer**. Khi chưa thể bổ sung ngay, tin gửi tay đã vào hàng đợi vẫn nằm trong đúng chat. Kiểm tra lịch sử và hàng đợi trước khi gửi lại. Đổi model, mức suy luận hoặc tốc độ cần cửa sổ Codex hỗ trợ. Quyền chạy lệnh do phiên Desktop quyết định.
+- [Dùng chung chat](docs/HUONG-DAN.md#tiếp-tục-chat-đang-có-trên-pc) cần Codex Desktop hỗ trợ hàng đợi. Khi bổ sung vào lượt đang chạy, cửa sổ Desktop phải ở trước cùng, hiển thị đúng chat và nút **Chuyển hướng** hoặc **Steer**. Khi chưa thể bổ sung ngay, tin gửi tay đã vào hàng đợi vẫn nằm trong đúng chat. Kiểm tra lịch sử và hàng đợi trước khi gửi lại. Để điều khiển bộ chọn hoặc gửi biểu mẫu Desktop, cần đúng cửa sổ Codex ở trước cùng. Umi Link không tự chuyển cửa sổ hay đổi chat đang mở. Quyền chạy lệnh do phiên Desktop quyết định.
 - [Hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi) cần PC thức và Umi Link đang chạy. Khi mở lại sau giờ hẹn, tin chưa gửi được đánh dấu **Lỡ hẹn**. Khi Codex xác nhận đã nhận tin, lịch tự biến mất trên cả PC và điện thoại. Mở biểu tượng đồng hồ để xem các tin còn chờ hoặc cần kiểm tra.
 - Android báo câu hỏi và yêu cầu xác nhận khi được bật. Không báo mỗi khi Codex trả lời xong. Với thao tác xóa có thể chọn riêng **Báo khi xong**. Dòng trạng thái kết nối nền có nút **Ngắt kết nối**.
 - Điện thoại và PC xác thực chứng chỉ của nhau qua TLS. Khi bật Internet, lớp TLS bên trong đi qua kết nối WebSocket bảo mật và Cloudflare Tunnel. Nếu bật tự tìm, ntfy.sh nhận một bản tin mã hóa chứa địa chỉ cùng mốc thời gian. Các dịch vụ trung gian vẫn có thể thấy thông tin kết nối như địa chỉ IP và thời điểm kết nối. Việc gửi yêu cầu, ảnh và sử dụng công cụ của Codex vẫn theo tài khoản, nhà cung cấp và thiết lập trên PC. Trình nhận giọng nói do Android cung cấp có thể dùng mạng.

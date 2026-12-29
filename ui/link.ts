@@ -10,11 +10,14 @@ export interface Sample {n:number;avg:number;min:number;max:number;p50:number;p9
 export interface Peer {terminal?:boolean;name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
 export type PowerAction='lock'|'sleep'|'restart'|'shutdown'
 export interface Countdown {action:PowerAction;name:string;remain:number;seconds:number;mine?:boolean}
-export interface Controls {terminal?:boolean;desktopChat?:boolean;power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
+export type AccessKey='desktopChat'|'terminal'|'power'|'internet'
+export interface AccessView {revision:string;enabled:AccessKey[];held:AccessKey[];internetOn:boolean;waiting:AccessKey|'';expires:number}
+export interface Controls {access?:AccessView;terminal?:boolean;desktopChat?:boolean;power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
 export interface Tunnel {phase:string;problem:string;directory:string;domain:string;managedPort:number}
 export interface Remote {internet:boolean;fixedHost:string;locate:boolean;tunnel:Tunnel}
-export interface Trusted {terminal?:boolean;desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
+export interface Trusted {held?:AccessKey[];terminal?:boolean;desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
 export interface PC {
+  accessRequest?:{ticket:string;key:AccessKey;name:string;via:string;expires:number}
   remote?:Remote;power?:Countdown
   cast:{state:string;name?:string;via?:string;control:boolean;width:number;height:number;message:string}
   mirror:Mirror;desktopQuestions:boolean;shareQuota:boolean;library:boolean
@@ -110,4 +113,4 @@ export const efforts:Record<string,string>={low:'Thấp',medium:'Vừa',high:'Ca
 export type Page='home'|'chats'|'projects'|'devices'|'settings'|'mirror'
 export interface Alerts {jobs?:boolean;enabled:boolean;granted:boolean;running:boolean;background?:boolean}
 export interface Mirror {installed:boolean;state:string;version:string;problem:string;via:string;readOnly:boolean;quality:string;wifi:string}
-export interface Quota {available:boolean;fiveReset?:number;weekReset?:number;source:string;members:number;loaded:number;five:number|null;week:number|null;speed:number|null;speedAt:number;updated:number;message:string;accounts:{position:number;five:number|null;week:number|null;at:number}[]}
+export interface Quota {available:boolean;fiveReset?:number;weekReset?:number;source:string;members:number;loaded:number;five:number|null;week:number|null;speed:number|null;speedAt:number;updated:number;message:string;accounts:{position:number;five:number|null;week:number|null;at:number;fiveReset?:number;weekReset?:number}[]}

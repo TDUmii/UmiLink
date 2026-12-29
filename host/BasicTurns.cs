@@ -62,13 +62,29 @@ internal sealed partial class CodexEngine
             if(!settings.ContainsKey("serviceTier"))tier=previous.Tier;
             var writer=Writer(id);
             if(!allowed())return;
-            var reply=await writer.Request("turn/settings/update",settings,9);
+            JsonElement reply;
+            try{reply=await writer.Request("turn/settings/update",settings,9);}
+            catch(InvalidOperationException ex)when(ex.Message.Contains("step_model_switching",StringComparison.OrdinalIgnoreCase)||
+                ex.Message.Contains("method not found",StringComparison.OrdinalIgnoreCase)){
+                throw new InvalidOperationException("Phiên Codex này chưa hỗ trợ đổi giữa lượt. Cập nhật Codex trên PC rồi thử trong lượt sau.");
+            }
+            catch(InvalidOperationException ex)when(ex.Message.Contains("fallback metadata",StringComparison.OrdinalIgnoreCase)){
+                throw new InvalidOperationException("Codex chưa có đủ thông tin về mô hình để đổi giữa lượt. Hãy chọn mô hình trong danh sách của PC cho lượt sau.");
+            }
             if(reply.Str("status")!="applied")throw new InvalidOperationException("Codex không còn xử lý lượt này. Chưa áp dụng thay đổi.");
             choices[id]=(model.Id,effort,tier);
             if(allowed()&&Projects().Contains(folder))send(new{kind="desktopModeResult",rid,project=folder.Id,thread=id,
                 turn=current.Turn,model=model.Id,effort,serviceTier=tier,applied=true});
             Broadcast?.Invoke(new{kind="modeChanged",thread=id,project=folder.Id,model=model.Id,effort,serviceTier=tier});
         }finally{mutations.Release();}
+    }
+    internal static Dictionary<string,object?> BasicThreadParameters(Folder f,string id,ModelOptions model,string effort,string tier)
+    {
+        var config=new Dictionary<string,object?> {["cwd"]=f.Path,["sandbox"]=f.Write?"workspace-write":"read-only",
+            ["approvalPolicy"]="on-request",["approvalsReviewer"]="user"};
+        if(id!=""){config["threadId"]=id;config["excludeTurns"]=true;}
+        model.Apply(config,effort,tier,turn:false,liveUpdates:true);
+        return config;
     }
     private async Task StartBasic(JsonElement p,Folder f,string id,string rid,string text,object[] input,Func<bool> allowed,Action<object> send)
     {
@@ -96,10 +112,7 @@ internal sealed partial class CodexEngine
         try{
             await writer.Start(storage.Dir);
             if(!allowed()||stopQuestions.IsCancellationRequested)return;
-            var config=new Dictionary<string,object?> {["cwd"]=f.Path,["sandbox"]=f.Write?"workspace-write":"read-only",
-                ["approvalPolicy"]="on-request",["approvalsReviewer"]="user"};
-            if(!fresh){config["threadId"]=id;config["excludeTurns"]=true;}
-            model.Apply(config,effort,tier,false);
+            var config=BasicThreadParameters(f,id,model,effort,tier);
             var response=await writer.Request(fresh?"thread/start":"thread/resume",config);
             var thread=response.Get("thread");var returned=thread.Str("id");
             if(!Guid.TryParseExact(returned,"D",out _)||!fresh&&returned!=id||!SameFolder(thread.Str("cwd"),f))

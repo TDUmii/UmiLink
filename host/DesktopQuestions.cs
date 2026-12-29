@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Automation;
+using System.Windows.Automation.Text;
+using System.Runtime.InteropServices;
 
 namespace UmiLink;
 
@@ -10,8 +12,9 @@ namespace UmiLink;
 internal static class DesktopQuestions
 {
     internal record Form(string Ticket,string Document,string Prompt,string[] Options,bool Next,
-        AutomationElement Input,AutomationElement[] Radios,AutomationElement Submit,AutomationElement? Skip);
-    private static readonly string[] SendLabels=["Gửi","Submit","Send","Gửi câu trả lời","Submit answers","Submit answer"];
+        AutomationElement Input,AutomationElement[] Radios,AutomationElement Submit,AutomationElement? Skip,
+        AutomationElement Group,AutomationElement Page,int[] InputIdentity,nint RootHandle);
+    private static readonly string[] SendLabels=["Gửi","Submit","Send","Gửi câu trả lời","Gửi trả lời","Send answer","Submit answers","Submit answer"];
     private static readonly string[] NextLabels=["Tiếp tục","Tiếp theo","Next","Continue"];
     private static readonly string[] SkipLabels=["Bỏ qua","Skip","Skip question"];
     private static string Text(string value)=>Regex.Replace(value.Trim(),@"\s+"," ");
@@ -25,16 +28,16 @@ internal static class DesktopQuestions
     }
     internal static string Key(int[] runtime,string doc,string text,string[] options)
         =>"desk-"+Convert.ToHexString(SHA256.HashData(Json.Bytes(new {runtime,doc,text,options})))[..32].ToLowerInvariant();
-    public static Form? Current()
+    public static Form? Current(ReplyCard? known=null)
     {
         using var window=CodexWindow.Find();
         if(window==null||!window.Valid)return null;
         var root=AutomationElement.FromHandle(window.Hwnd);
-        return Find(root);
+        return Find(root,known);
     }
     private static AutomationElement[] All(AutomationElement e,ControlType type)
         =>e.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,type)).Cast<AutomationElement>().ToArray();
-    internal static Form? Find(AutomationElement root)
+    internal static Form? Find(AutomationElement root,ReplyCard? known=null)
     {
         var walk=TreeWalker.ControlViewWalker;
         var inputCondition=new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
@@ -46,16 +49,16 @@ internal static class DesktopQuestions
             var parent=walk.GetParent(input);
             if(parent==null||parent.Current.ControlType!=ControlType.Group)continue;
             var label=Name(parent);
-            if(label.Length>5000||label.Length<8)continue;
+            if(label.Length>(known==null?5000:10000)||label.Length<8)continue;
             var buttons=All(parent,ControlType.Button).Where(b=>!b.Current.IsOffscreen).ToArray();
             var submits=buttons.Where(b=>Is(Name(b),SendLabels)||Is(Name(b),NextLabels)).ToArray();
             var skip=buttons.LastOrDefault(b=>Is(Name(b),SkipLabels));
-            if(submits.Length!=1||skip==null||All(parent,ControlType.Edit).Length!=1)continue;
+            if(submits.Length!=1||skip==null&&known==null||All(parent,ControlType.Edit).Length!=1)continue;
             var direct=parent.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text))
                 .Cast<AutomationElement>().Select(Name).Where(s=>s.Length>2&&s is not ("Câu hỏi" or "Question" or "Questions")).ToArray();
-            var prompt=direct.OrderByDescending(s=>s.Length).FirstOrDefault()??"";
+            var prompt=known?.Questions is [var q]&&direct.Contains(q.Text)?q.Text:direct.OrderByDescending(s=>s.Length).FirstOrDefault()??"";
             var submit=submits[0];
-            if(!IsQuestion(label,prompt,Name(submit),skip!=null))continue;
+            if(!IsQuestion(label,prompt,Name(submit),skip!=null||known!=null))continue;
             var radios=All(parent,ControlType.RadioButton);
             var options=radios.Select(Name).ToArray();
             if(options.Length>20||options.Any(s=>s.Length is 0 or >512)||options.Distinct().Count()!=options.Length)continue;
@@ -64,82 +67,198 @@ internal static class DesktopQuestions
             if(doc==null||doc.Current.ControlType!=ControlType.Document)continue;
             string title=Json.Limit(Name(doc),160);
             if(result!=null)return null; // Ambiguous forms must be answered on the PC.
-            result=new(Key(parent.GetRuntimeId(),title,prompt,options),title,prompt,options,Is(Name(submit),NextLabels),input,radios,submit,skip);
+            var ticket=Key(parent.GetRuntimeId(),title,prompt,options);
+            // Editing can hide Skip. Only an already verified group may continue
+            // without it. Never discover a new question from a generic editor.
+            if(skip==null&&known?.Ticket!=ticket)continue;
+            result=new(ticket,title,prompt,options,Is(Name(submit),NextLabels),input,radios,submit,skip,parent,doc,input.GetRuntimeId(),root.Current.NativeWindowHandle);
         }
         return result;
     }
     public static ReplyCard ToCard(Form f,string thread,string project)
         =>new(f.Ticket,thread,project,"question","","",
            [new QuestionField("reply","",f.Prompt,false,f.Options,[])],true,"desktop",Json.Now,f.Document,f.Next);
-    private static void Invoke(AutomationElement button)
+    private static void RequireVisible(Form form)
+    {
+        if(!CodexWindow.CanInteract(form.RootHandle))
+            throw new InvalidOperationException("Codex PC đang ở nền. Câu trả lời được giữ trên điện thoại. Mở lại câu hỏi trên PC rồi nhấn gửi.");
+    }
+    private static void Invoke(Form form,AutomationElement button,Func<bool> allowed)
     {
         if(!button.Current.IsEnabled||button.Current.IsOffscreen||
             !button.TryGetCurrentPattern(InvokePattern.Pattern,out var op))throw new InvalidOperationException("Nút xác nhận trên PC chưa sẵn sàng.");
+        RequireVisible(form);
+        if(!allowed())throw new InvalidOperationException("Quyền trả lời câu hỏi trên PC đã tắt.");
         ((InvokePattern)op).Invoke();
     }
-    private static string InputValue(AutomationElement field)
+    private static string InputValue(AutomationElement field)=>NormalizeAnswer(RawValue(field));
+    private static string RawValue(AutomationElement field)
     {
         if(!field.TryGetCurrentPattern(ValuePattern.Pattern,out var raw)||field.Current.IsPassword||((ValuePattern)raw).Current.IsReadOnly)
             throw new InvalidOperationException("Không thể kiểm tra ô nhập của câu hỏi trên PC.");
-        return ((ValuePattern)raw).Current.Value.Replace("\u200b","").Replace("\r\n","\n").Trim();
+        return ((ValuePattern)raw).Current.Value;
     }
     internal static bool HasSelection(AutomationElement radio)
         =>radio.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pattern)&&((SelectionItemPattern)pattern).Current.IsSelected;
-    internal static void Respond(ReplyCard expected,JsonElement payload,Func<bool> allowed,Func<Form?> read)
+    internal static string NormalizeAnswer(string text)=>text.Replace("\u200b","").Replace("\r\n","\n").Replace('\r','\n').Trim();
+    internal static bool CanUseDraft(string draft,string answer,bool typed)
+        =>draft==""||typed&&answer!=""&&NormalizeAnswer(draft)==NormalizeAnswer(answer);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint hwnd,uint flags);
+    [DllImport("user32.dll")] private static extern bool PostMessage(nint hwnd,uint msg,nuint value,nint flags);
+    private static void CommitFreeText(Form form,string answer,Func<bool> allowed)
+    {
+        // Chromium can expose ValuePattern's new text to accessibility without
+        // firing a DOM input event. Send one fixed space to this editor's own
+        // verified Chromium widget. No global keys, clipboard, or Enter.
+        var node=form.Page;
+        nint widget=0;
+        for(int i=0;node!=null&&i<16;i++){
+            if(node.Current.NativeWindowHandle!=0&&node.Current.ClassName.StartsWith("Chrome_WidgetWin_",StringComparison.Ordinal)){
+                widget=node.Current.NativeWindowHandle;
+                break;
+            }
+            node=TreeWalker.RawViewWalker.GetParent(node);
+        }
+        if(widget==0||form.RootHandle==0||GetAncestor(widget,2)!=form.RootHandle||!form.Page.Current.IsEnabled||form.Page.Current.IsOffscreen||Json.Limit(Name(form.Page),160)!=form.Document)
+            throw new InvalidOperationException("Chưa xác định được cửa sổ nhập câu trả lời.");
+        if(!allowed()||InputValue(form.Input)!=answer)
+            throw new InvalidOperationException("Nội dung câu trả lời hoặc quyền vừa thay đổi.");
+        RequireVisible(form);
+        if(form.Input.TryGetCurrentPattern(TextPattern.Pattern,out var pattern)){
+            var end=((TextPattern)pattern).DocumentRange;
+            end.MoveEndpointByRange(TextPatternRangeEndpoint.Start,end,TextPatternRangeEndpoint.End);
+            RequireVisible(form);end.Select();
+        }
+        if(!form.Input.Current.HasKeyboardFocus||form.Input.Current.IsOffscreen)
+            throw new InvalidOperationException("Ô trả lời đã mất tiêu điểm. Chưa gửi.");
+        var original=RawValue(form.Input);
+        var disabled=!form.Submit.Current.IsEnabled;
+        if(NormalizeAnswer(original)!=answer||!allowed()||!form.Input.Current.HasKeyboardFocus||
+            !CodexWindow.CanInteract(form.RootHandle)||!PostMessage(widget,0x0102,0x20,1))
+            throw new InvalidOperationException("Không thể cập nhật ô trả lời trong Codex PC.");
+        for(int i=0;i<15;i++){
+            Thread.Sleep(70);
+            var actual=RawValue(form.Input);
+            if(NormalizeAnswer(actual)!=answer)break;
+            if(actual!=original||disabled&&form.Submit.Current.IsEnabled)return;
+        }
+        throw new InvalidOperationException("PC đã hiện chữ nhưng chưa nhận thao tác nhập. Mở đúng câu hỏi trên PC rồi thử lại.");
+    }
+    internal static bool Advanced(bool samePage,bool originalPresent,bool nextRequired,bool differentQuestion,bool composerReady)
+        =>samePage&&!originalPresent&&(differentQuestion||!nextRequired&&composerReady);
+    private static bool Advanced(Form original,Form? after)
+    {
+        // Losing UIA, minimizing the window, switching tabs, or a transient
+        // rerender must never be interpreted as an acknowledgement.
+        var doc=original.Page;
+        if(doc.Current.IsOffscreen||!doc.Current.IsEnabled||Json.Limit(Name(doc),160)!=original.Document)return false;
+        if(after!=null){
+            if(after.Ticket==original.Ticket||after.Document!=original.Document||after.Prompt==original.Prompt)return false;
+            return Automation.Compare(after.Page,doc);
+        }
+        if(original.Next)return false;
+        bool visible=false;
+        try{visible=!original.Group.Current.IsOffscreen&&Name(original.Group).Contains(original.Prompt,StringComparison.Ordinal);}
+        catch(ElementNotAvailableException){}
+        if(visible)return false;
+        var groups=All(doc,ControlType.Group);
+        if(groups.Any(g=>!g.Current.IsOffscreen&&IsQuestion(Name(g),original.Prompt,"Submit",true)&&
+            All(g,ControlType.Edit).Any(e=>!e.Current.IsOffscreen&&e.Current.ClassName=="ProseMirror")))return false;
+        var editor=All(doc,ControlType.Edit).Any(e=>e.Current.ClassName=="ProseMirror"&&!e.Current.IsOffscreen&&
+            !e.Current.IsPassword&&e.Current.IsEnabled&&!e.GetRuntimeId().SequenceEqual(original.InputIdentity));
+        var running=All(doc,ControlType.Button).Any(b=>!b.Current.IsOffscreen&&b.Current.IsEnabled&&
+            Name(b) is "Ngừng" or "Dừng" or "Stop" or "Stop generating");
+        return Advanced(true,false,false,false,editor||running);
+    }
+    internal static void Respond(ReplyCard expected,JsonElement payload,Func<bool> allowed,Func<Form?> read,Action<string>? progress=null)
     {
         Form Same()
         {
             if(!allowed())throw new InvalidOperationException("Quyền trả lời câu hỏi trên PC đã tắt.");
             var f=read();
             if(f==null||f.Next!=expected.Next||f.Ticket!=expected.Ticket||f.Prompt!=expected.Questions[0].Text||!f.Options.SequenceEqual(expected.Questions[0].Options))
-                throw new InvalidOperationException("Câu hỏi trên PC đã thay đổi hoặc đã được trả lời.");
-            return f;
+                throw new InvalidOperationException("Câu hỏi trên PC đã thay đổi. Chưa xác nhận được câu trả lời.");
+            RequireVisible(f);return f;
         }
         _=QuestionForms.Result(payload,expected,false);
+        bool accept=payload.Is("accept");
         var form=Same();
-        if(InputValue(form.Input)!="")throw new InvalidOperationException("Bạn đang nhập câu trả lời trên PC. Umi Link giữ nguyên bản nháp đó.");
-        if(!payload.Is("accept"))
+        var answer=accept?NormalizeAnswer(QuestionForms.Answer(payload,expected.Questions[0])):"";
+        int selected=payload.Get("custom").Is("reply")?-1:Array.IndexOf(form.Options,answer);
+        bool typed=accept&&selected<0;
+        if(typed&&(answer.Length==0||answer.Any(c=>char.IsControl(c)&&c!='\n'&&c!='\t')))
+            throw new InvalidOperationException("Câu trả lời trống hoặc có ký tự không được hỗ trợ.");
+        var draft=InputValue(form.Input);
+        if(!CanUseDraft(draft,answer,typed))throw new InvalidOperationException("PC có bản nháp khác. Umi Link giữ nguyên bản nháp đó.");
+        if(!accept)
         {
             if(form.Skip==null)throw new InvalidOperationException("Không tìm thấy nút bỏ qua.");
-            Invoke(form.Skip);
+            Invoke(form,form.Skip,allowed);
         }
         else
         {
-            var answer=QuestionForms.Answer(payload,expected.Questions[0]).Replace("\r\n","\n");
-            int selected=Array.IndexOf(form.Options,answer);
-            if(selected>=0)
-            {
-                if(!HasSelection(form.Radios[selected]))Invoke(form.Radios[selected]);
+            bool Matches(Form f){
+                var value=InputValue(f.Input);
+                return typed?value==answer:value==""&&HasSelection(f.Radios[selected]);
             }
-            else
-            {
-                if(answer.Any(c=>char.IsControl(c)&&c!='\n'&&c!='\t'))throw new InvalidOperationException("Câu trả lời có ký tự không được hỗ trợ.");
-                ((ValuePattern)form.Input.GetCurrentPattern(ValuePattern.Pattern)).SetValue(answer);
+            if(typed){
+                // ProseMirror must enter its free-answer mode before setting
+                // the value. Never use the global clipboard or simulated Enter.
+                Form Focus(Form source){
+                    if(!source.Input.Current.HasKeyboardFocus){RequireVisible(source);source.Input.SetFocus();}
+                    for(int i=0;i<9;i++){
+                        Thread.Sleep(55);source=Same();
+                        if(source.Input.Current.HasKeyboardFocus)return source;
+                    }
+                    throw new InvalidOperationException("Chưa chọn được ô trả lời trên PC. Hãy mở đúng câu hỏi rồi thử lại.");
+                }
+                form=Focus(form);
+                draft=InputValue(form.Input);
+                if(!CanUseDraft(draft,answer,true))throw new InvalidOperationException("Bản nháp trên PC vừa thay đổi. Chưa gửi.");
+                if(draft==""){
+                    if(!allowed())throw new InvalidOperationException("Quyền trả lời câu hỏi trên PC đã tắt.");
+                    var editor=(ValuePattern)form.Input.GetCurrentPattern(ValuePattern.Pattern);
+                    RequireVisible(form);editor.SetValue(answer);
+                    Thread.Sleep(75);form=Same();
+                }
+                if(draft==""||!form.Submit.Current.IsEnabled){
+                    // Wait out the accessibility edit before the DOM input.
+                    Thread.Sleep(100);form=Focus(Same());
+                    CommitFreeText(form,answer,allowed);
+                    Thread.Sleep(195);
+                }
+            }else if(!HasSelection(form.Radios[selected]))Invoke(form,form.Radios[selected],allowed);
+            // Do not trust the first accessibility echo. Wait for the editor
+            // and its enabled submit action to settle across consecutive reads.
+            int stable=0;
+            for(int i=0;i<24&&stable<3;i++){
+                Thread.Sleep(62);form=Same();
+                stable=Matches(form)&&form.Submit.Current.IsEnabled?stable+1:0;
             }
-            bool matched=false;
-            for(int i=0;i<12;i++)
-            {
-                Thread.Sleep(55);
-                form=Same();
-                var value=InputValue(form.Input);
-                matched=selected>=0?HasSelection(form.Radios[selected])&&value=="":value==answer;
-                if(matched&&form.Submit.Current.IsEnabled)break;
+            if(stable<3)throw new InvalidOperationException("PC chưa nhận đủ nội dung hoặc nút Gửi chưa sẵn sàng. Chưa gửi.");
+            if(typed){
+                progress?.Invoke("filled");
+                // Invoke once. A separate focus click can submit the same
+                // button twice in Chromium when the form stays on screen.
+                Thread.Sleep(75);
             }
-            if(!matched||!form.Submit.Current.IsEnabled||!allowed())throw new InvalidOperationException("Chưa xác minh được lựa chọn trên PC. Chưa gửi.");
             form=Same();
-            var confirmed=InputValue(form.Input);
-            if(selected>=0?confirmed!=""||!HasSelection(form.Radios[selected]):confirmed!=answer)
-                throw new InvalidOperationException("Lựa chọn trên PC vừa thay đổi. Chưa gửi.");
-            Invoke(form.Submit);
+            if(!Matches(form)||!form.Submit.Current.IsEnabled||!allowed())
+                throw new InvalidOperationException("Câu trả lời trên PC vừa thay đổi. Chưa gửi.");
+            Invoke(form,form.Submit,allowed);
         }
-        int misses=0;
-        for(int i=0;i<18;i++)
-        {
-            Thread.Sleep(65);
-            var after=read();
-            if(after?.Ticket==expected.Ticket){misses=0;continue;}
-            if(after!=null||++misses>=2)return;
+        progress?.Invoke("checking");
+        int confirmed=0;
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(watch.ElapsedMilliseconds<4800){
+            Thread.Sleep(105);
+            if(!allowed())throw new InvalidOperationException("Quyền vừa thay đổi. Chưa xác nhận được kết quả trên PC.");
+            try{
+                var after=read();
+                confirmed=Advanced(form,after)?confirmed+1:0;
+                if(confirmed>=3)return;
+            }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException){confirmed=0;}
         }
-        throw new InvalidOperationException("PC chưa xác nhận. Hãy kiểm tra câu hỏi trước khi gửi lại.");
+        throw new InvalidOperationException(typed?"PC chưa xác nhận gửi. Nếu câu hỏi còn mở, bạn có thể gửi lại đúng nội dung đã nhập.":"PC chưa xác nhận. Hãy kiểm tra câu hỏi trước khi gửi lại.");
     }
 }

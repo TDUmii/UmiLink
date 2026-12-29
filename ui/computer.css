@@ -83,3 +83,21 @@
 .route-reset{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .sheet .route-reset p{font-size:12.5px;line-height:1.65;margin:0}
 .route-reset .sheet-buttons{margin-top:12px}
+.device-rights .right-held{display:block;color:var(--gold);font-size:11px}
+.access-target,.access-wait{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:13px}
+.access-target{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.access-target b{color:var(--text);overflow-wrap:anywhere;min-width:0;font-size:14px;font-weight:550}
+.access-target>span{flex:none}
+.access-wait{margin-top:15px}
+.access-confirm h3{font-size:17px;margin:16px 0 10px;line-height:1.45}
+.permission-list .row{min-height:68px;gap:10px}
+.permission-list .row .row-text{min-width:0}
+.permission-list .row .row-text strong,.permission-list .row .row-text span{white-space:normal;line-height:1.5}
+.permission-list .request-right,.permission-list .text-link{color:var(--primary);min-height:44px;min-width:64px;max-width:90px;font-size:13px;font-weight:550}
+.permission-list .request-right{justify-content:flex-end}
+.permission-list .switch{position:relative}
+.permission-list .switch:before{content:"";position:absolute;inset:-11px -4px}
+.permission-list .switch[aria-checked=true]:before{background:none}
+.sheet p.access-help{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font-size:13px;line-height:1.55;margin:13px 0 0}
+.access-help svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--mint)}
+@media(max-width:365px){.permission-list .row .row-icon{display:none}.permission-list .row{gap:7px}}

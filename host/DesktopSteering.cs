@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Windows.Automation;
 
@@ -109,20 +108,13 @@ internal static class DesktopSteering
     }
     internal static bool EmptyDraft(string value)=>value.Length<64&&value.All(c=>char.IsWhiteSpace(c)||c is '\u200b' or '\ufeff');
     internal static bool Idle(uint now,uint? last)=>last.HasValue&&unchecked(now-last.Value)>=2400;
-    private static AutomationElement? Document(CodexWindow window)
-    {
-        if(!window.Valid||window.Minimized)return null;
-        var docs=AutomationElement.FromHandle(window.Hwnd).FindAll(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().Where(Usable).Take(2).ToArray();
-        return docs.Length==1?docs[0]:null;
-    }
     private static bool BlankEditor(AutomationElement doc)
     {
         var editors=doc.FindAll(TreeScope.Descendants,Editable).Cast<AutomationElement>().Where(Usable).Take(2).ToArray();
         if(editors.Length!=1||!editors[0].TryGetCurrentPattern(TextPattern.Pattern,out var text))return false;
         return EmptyDraft(((TextPattern)text).DocumentRange.GetText(64));
     }
-    internal static bool CanNavigate(AutomationElement root)
+    internal static bool CanSteer(AutomationElement root)
     {
         if(!Idle(unchecked((uint)Environment.TickCount),LastInput()))return false;
         var docs=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))
@@ -131,72 +123,30 @@ internal static class DesktopSteering
             !docs[0].FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Menu))
                 .Cast<AutomationElement>().Any(Usable);
     }
-    internal static bool CanReveal()
-    {
-        try{
-            using var window=CodexWindow.Find();
-            return window==null||window.Minimized||window.Valid&&CanNavigate(AutomationElement.FromHandle(window.Hwnd));
-        }catch(Exception){return false;}
-    }
-    // A link to the current route can be a no-op in Desktop. When idle and
-    // strictly on the verified, draft-free chat, revisit it through the empty
-    // composer. No thread/start, input, keystrokes, clicks or Send/Stop calls.
-    internal static bool RefreshQueue(string id,string title,Func<bool> current)
-    {
-        if(!Guid.TryParseExact(id,"D",out _)||string.IsNullOrWhiteSpace(title)||!current())return false;
-        using var window=CodexWindow.Find();
-        var last=LastInput();
-        if(window==null||!Idle(unchecked((uint)Environment.TickCount),last))return false;
-        var doc=Document(window);
-        if(doc==null||Plain(doc.Current.Name)!=Plain(title)||!BlankEditor(doc)||
-            !doc.FindAll(TreeScope.Descendants,Stops).Cast<AutomationElement>().Any(Usable)||
-            doc.FindAll(TreeScope.Descendants,Actions).Cast<AutomationElement>().Any(Usable)||
-            doc.FindAll(TreeScope.Descendants,new OrCondition(
-                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Menu),
-                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Window))).Cast<AutomationElement>().Any(Usable)
-            ||LastInput()!=last||!current()||Plain(doc.Current.Name)!=Plain(title))return false;
-        Process.Start(new ProcessStartInfo("codex://new"){UseShellExecute=true});
-        for(int i=0;i<24;i++){
-            Thread.Sleep(70);
-            if(LastInput()!=last||!window.Valid||window.Minimized)return false;
-            try{
-                var next=Document(window);
-                if(next==null)continue;
-                string page=Plain(next.Current.Name);
-                if(page==""||page==Plain(title))continue;
-                if(page is not ("ChatGPT" or "Codex"))return false;
-                if(!BlankEditor(next)&&i<14)continue;
-                if(LastInput()!=last||!window.Valid||Plain(next.Current.Name)!=page)return false;
-                // Restore the original route even if the turn completed in transit.
-                Process.Start(new ProcessStartInfo("codex://threads/"+id){UseShellExecute=true});
-                return true;
-            }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException){}
-        }
-        return false;
-    }
     internal static bool Apply(string title,string text,Func<bool> allowed)
     {
         using var window=CodexWindow.Find();
-        if(window==null||!window.Valid||window.Minimized||!allowed())return false;
+        if(window==null||!window.Foreground||!allowed())return false;
+        bool Current()=>allowed()&&window.Foreground;
         AutomationElement root;
         AutomationElement? button;
         try{
             root=AutomationElement.FromHandle(window.Hwnd);
-            button=Find(root,title,text,verifiedActiveTurn:true);
+            button=CanSteer(root)?Find(root,title,text,verifiedActiveTurn:true):null;
         }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException){
             // Desktop may replace the document during a route change. No
             // action has been invoked yet, so it is safe to inspect it again.
             return false;
         }
-        if(button==null||!window.Valid||!allowed())return false;
-        if(IsSteer(button.Current.Name))return Invoke(button,allowed);
-        if(!IsMenu(button.Current.Name)||!Invoke(button,allowed))return false;
+        if(button==null||!Current())return false;
+        if(IsSteer(button.Current.Name))return Invoke(button,Current);
+        if(!IsMenu(button.Current.Name)||!Invoke(button,Current))return false;
         for(int i=0;i<8;i++){
             Thread.Sleep(65);
-            if(!window.Valid||!allowed())return false;
+            if(!Current())return false;
             var items=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem))
                 .Cast<AutomationElement>().Where(e=>Usable(e)&&IsSteer(e.Current.Name)).Take(2).ToArray();
-            if(items.Length==1&&Find(root,title,text)!=null)return Invoke(items[0],allowed);
+            if(items.Length==1&&Find(root,title,text)!=null)return Invoke(items[0],Current);
         }
         return false;
     }
@@ -216,11 +166,10 @@ internal sealed partial class CodexEngine
         var history=await rpc.Request("thread/turns/list",new{threadId=id,limit=4,itemsView="full",sortDirection="desc"},12);
         return ReceiptTurn(history,client);
     }
-    private async Task FinishSteer(string id,string rid,string project,Task<string> pendingInput,Func<bool> permit,Action<object> send,string actor,bool remote)
+    private async Task FinishSteer(string id,string rid,string project,Task<string> pendingInput,Func<bool> permit,Action<object> send)
     {
         try{
             var result=await pendingInput;
-            if(result=="queued")_=EnsureDesktopOpen(id,rid,actor,remote,false);
             if(permit())send(new{kind="steerResult",thread=id,project,rid,result});
             Broadcast?.Invoke(new{kind="changed",project,thread=id});
         }catch(Exception){/* A disconnected peer can confirm from history on reconnect. */}
@@ -260,14 +209,11 @@ internal sealed partial class CodexEngine
         try{
             await desktopInput.WaitAsync(stopQuestions.Token);
             try{
-                for(int i=0;i<11&&Current();i++){
+                for(int i=0;i<6&&Current();i++){
                     var list=await rpc.Request("thread/queue/list",new{threadId=id,limit=2},6);
                     var rows=list.Values("data").ToArray();
                     if(rows.Length!=1||rows[0].Str("id")!=queuedId||rows[0].Str("clientUserMessageId")!=client)break;
                     if(await Task.Run(()=>DesktopSteering.Apply(title,text,Current))){attempted=true;break;}
-                    if(i==1&&Guid.TryParseExact(id,"D",out _)&&DesktopSteering.CanReveal()&&Current())
-                        Process.Start(new ProcessStartInfo("codex://threads/"+id){UseShellExecute=true});
-                    if(i==4&&Current())await Task.Run(()=>DesktopSteering.RefreshQueue(id,title,Current));
                     await Task.Delay(i<2?150:300,stopQuestions.Token);
                 }
             }finally{desktopInput.Release();}

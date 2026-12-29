@@ -158,15 +158,14 @@ internal static class UpdateInstaller
             return 0;
         }catch(Exception){
             if(closing&&original!=null){
-                try{Restart(original);}catch{}
-                System.Windows.MessageBox.Show("Không cập nhật được Umi Link. Kiểm tra thư mục ứng dụng và tải lại bản ZIP chính thức nếu cần.","Umi Link");
+                try{Restart(original,true);}catch{}
             }
             return 1;
         }
     }
-    private static void Restart(string target)
+    private static void Restart(string target,bool failed=false)
     {
-        using var child=Process.Start(new ProcessStartInfo(target){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(target)!});
+        using var child=Process.Start(new ProcessStartInfo(target){UseShellExecute=false,Arguments=failed?"--background --update-failed":"--background",WorkingDirectory=Path.GetDirectoryName(target)!});
         if(child==null)throw new IOException();
     }
     internal static string EntryName(ZipArchiveEntry entry)

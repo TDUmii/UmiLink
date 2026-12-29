@@ -94,4 +94,52 @@ public sealed class ConnectionTests
         Assert.Equal("review",await guard.TryRun("A",()=>throw new IOException())!);
         Assert.False(guard.Any);
     }
+    [Fact]
+    public void CachedQuotaAcceptsOnlyTheMatchingPlatformAccountAndRealWindow()
+    {
+        const long now=1800000000000;
+        var data=El(new{platform="codex",accountId="sample-id",quota=new{data=new{
+            hourly=new{windowMinutes=300,resetAt=now/1000+100,remainingPercent=81},
+            weekly=new{windowMinutes=10080,resetAt=now/1000+510000,remainingPercent=11},
+            unrelated="not-shared"}}});
+        Assert.Null(CockpitStats.ParseReset(data,"other",now));
+        var v=CockpitStats.ParseReset(data,"sample-id",now);
+        Assert.Equal(now+100000,v!.Five);Assert.Equal(now+510000000,v.Week);
+        Assert.Equal(81,v.FiveRemaining);Assert.Equal(11,v.WeekRemaining);
+        var dump=JsonSerializer.Serialize(v);
+        Assert.DoesNotContain("not-shared",dump);Assert.DoesNotContain("sample-id",dump);
+        foreach(var invalid in new object[]{
+            new{windowMinutes=60,resetAt=1800000010},new{windowMinutes=300,resetAt=0},
+            new{windowMinutes=300,resetAt=long.MaxValue},new{windowMinutes=300,resetAt=1800500000},
+            new{windowMinutes=300,resetAt="1800000010"}})
+            Assert.Null(CockpitStats.ParseReset(El(new{platform="codex",accountId="one",quota=new{data=new{hourly=invalid}}}),"one",now));
+    }
+    [Fact]
+    public async Task CockpitResetsFollowKeysAcrossReordersWithoutMixingRowsOrAccounts()
+    {
+        using var scratch=new Scratch();
+        scratch.Db("codex_accounts.sqlite","CREATE TABLE summaries(account_id TEXT,position INTEGER,source INTEGER);INSERT INTO summaries VALUES('fixture-A',1,0),('fixture-B',2,0),('fixture-C',3,0);");
+        scratch.Db("codex-quota-history-v1.sqlite","CREATE TABLE quota_samples(account_id TEXT,short_remaining INTEGER,weekly_remaining INTEGER,observed_at INTEGER);INSERT INTO quota_samples VALUES('fixture-A',51,61,4),('fixture-B',52,62,5),('fixture-C',53,63,6);");
+        using var stats=new CockpitStats(scratch.Path);
+        const long now=1800000000000;
+        int reads=0;
+        stats.CachedReset=(key,_)=>{
+            Interlocked.Increment(ref reads);
+            if(key=="fixture-C")throw new IOException("cache unavailable");
+            return Task.FromResult<CockpitStats.ResetInfo?>(key=="fixture-A"?
+                new(now+120000,now+1100000,51,61):new(now+180000,now+1200000,52,99));
+        };
+        var first=await stats.Resolve(now);
+        Assert.Equal(3,reads);Assert.Equal(156,first.Five);Assert.Equal(186,first.Week);
+        Assert.Equal(now+120000,first.Accounts[0].FiveReset);
+        Assert.Equal(now+1100000,first.Accounts[0].WeekReset);
+        Assert.Equal(now+180000,first.Accounts[1].FiveReset);
+        Assert.Equal(0,first.Accounts[1].WeekReset);Assert.Equal(0,first.Accounts[2].FiveReset);
+        scratch.Db("codex_accounts.sqlite","UPDATE summaries SET position=4-position;");
+        var second=await stats.Resolve(now+2000);
+        Assert.Equal(3,reads);Assert.Equal(now+120000,second.Accounts[2].FiveReset);
+        Assert.Equal(0,second.Accounts[0].FiveReset);
+        Assert.DoesNotContain("fixture",JsonSerializer.Serialize(second,Json.Options));
+        await stats.Resolve(now+122000);Assert.Equal(5,reads);
+    }
 }

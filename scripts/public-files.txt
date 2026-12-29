@@ -81,6 +81,7 @@ host/app.manifest
 host/AppUpdates.cs
 host/Attachment.cs
 host/BasicTurns.cs
+host/CockpitResets.cs
 host/CockpitStats.cs
 host/CodexEngine.cs
 host/CodexInstall.cs
@@ -93,6 +94,7 @@ host/DesktopModes.cs
 host/DesktopMedia.cs
 host/DesktopQuestions.cs
 host/DesktopSteering.cs
+host/DeviceAccess.cs
 host/InternetProof.cs
 host/LinkServer.cs
 host/LiveHistory.cs
@@ -200,6 +202,7 @@ ui/Mirror.tsx
 ui/Mobile.tsx
 ui/onboarding.css
 ui/Pairing.tsx
+ui/PcAccess.tsx
 ui/phone-chat.css
 ui/PhoneChat.tsx
 ui/photo.ts

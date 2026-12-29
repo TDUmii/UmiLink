@@ -4,6 +4,7 @@ import {ArrowLeftRight} from 'lucide-react'
 import './host-picker.css'
 import {ArrowRight,Check,ChevronRight,ChevronLeft,CircleHelp,Info,Link2,LoaderCircle,MessagesSquare,Monitor,MonitorSmartphone,Moon,Network,Radio,RefreshCw,Settings2,ShieldCheck,Smartphone,Sun,HardDrive,Unlink,Usb,Wifi} from 'lucide-react'
 import {DevicePanel,useDeviceStatus} from './DeviceAccess'
+import {PcAccess} from './PcAccess'
 import {PhoneInvite} from './Pairing'
 import {StoragePanel} from './StoragePanel'
 import {DataAllowance,DataUsageSheet,UsageBanner,usageText,type Usage} from './DataUsage'
@@ -49,12 +50,13 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
   <ArrowLeftRight/>{scan?'Chọn máy tính':'Đổi PC'}</button>
  usePackets(m=>{
   if(m.kind==='dataUsage')setUsage(m as unknown as Usage)
-  if(m.kind==='mobile'&&m.status!=='online'&&(sheet==='power'||sheet==='terminal'))close()
+  if(m.kind==='mobile'&&(m.status!=='online'||m.selected!==p.selected)&&['power','terminal','access'].includes(sheet))close()
   if(m.kind==='controls'&&m.pending&&sheet==='power')close()
   if(m.kind!=='back')return
   if(document.querySelector('.scrim')){
-   const entries=document.querySelectorAll<HTMLButtonElement>('.scrim .sheet-head button')
-   entries[entries.length-1]?.click()
+   const scrim=Array.from(document.querySelectorAll<HTMLElement>('.scrim')).at(-1)
+   if(scrim?.querySelector('.compact-control'))scrim.click()
+   else scrim?.querySelector<HTMLButtonElement>('.sheet-head button')?.click()
   }else if(document.querySelector('.end-selection'))document.querySelector<HTMLButtonElement>('.end-selection')?.click()
   else if(verify||p.manual)skip()
   else if(active&&page==='chats'&&!inChat)back()
@@ -117,6 +119,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
   <div className="connected-hero"><Landscape connected small/><div className="connected-host"><h2>{p.alias||p.host}</h2><span>{p.name}<ArrowRight size={13}/>{transport(p.via)}</span></div></div>
   <GroupTitle>Đường truyền</GroupTitle>{modes}
   <div className="panel phone-controls">
+   <Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" end={<span className="remote-link-state">{controls?.access?.waiting?'Chờ duyệt':controls?.access?controls.access.enabled.length+'/4':null}<ChevronRight/></span>} action={()=>show('access')}/>
    <Row title="Nguồn PC" icon={<Power/>} color="violet" action={()=>show('power')}/>
    <Row title="Terminal" icon={<SquareTerminal/>} color="green" action={()=>show('terminal')}/>
    <Row title="Truy cập từ xa" icon={<Globe2/>} color={p.remoteAvailable?'green':''} end={<span className="remote-link-state">{p.remoteAvailable?'Đã bật':p.remoteEnabled?'Đang chờ':'Đã tắt'}<ChevronRight/></span>} action={internet}/>
@@ -132,6 +135,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
     {alerts.enabled&&!alerts.granted&&<Row title="Cấp quyền thông báo" sub="Cho phép hiện câu hỏi khi dùng ứng dụng khác" icon={<BellRing/>} action={()=>send('alertPermission')}/>}
     {alerts.background&&alerts.granted&&active&&!alerts.running&&<Row title="Kết nối nền chưa sẵn sàng" sub="Chạm để thử lại khi ứng dụng đang mở" icon={<RefreshCw/>} action={()=>send('background',{value:true})}/>}
     <Row title="Quyền và kết nối nền" icon={<ShieldCheck/>} color="green" action={()=>show('device')}/>
+    {active&&<Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" action={()=>show('access')}/>}
     <Row title="Dữ liệu di động" icon={<Signal/>} color="green" sub={usageText(usage)} action={()=>show('usage')}/>
     <Row title="Ảnh và video" icon={<Images/>} color="blue" action={()=>show('media')}/>
     <Row title="Bộ nhớ tạm" icon={<HardDrive/>} color="violet" action={()=>show('storage')}/>
@@ -157,6 +161,7 @@ export function Mobile({phone:p,controls,state,page,go,light,theme,children,inCh
   {!verify&&view!=='chats'&&<nav className="mobile-nav">
    {tabs.map(([tab,name,Icon])=><button type="button" className={view===tab?'selected':''} disabled={!active&&tab==='chats'} key={tab} onClick={()=>go(tab)}><div><Icon/>{tab==='chats'&&state.pending.length>0&&<Dot/>}</div>{name}</button>)}
   </nav>}
+  {sheet==='access'&&active&&<PcAccess key={p.selected} phone={p} controls={controls} close={close}/>}
   {sheet==='usage'?<DataUsageSheet close={close}/>:sheet==='pcs'?<HostPicker phone={p} blocked={!!controls?.pending} close={close} add={addPc}/>:sheet==='terminal'&&active?<TerminalSheet name={p.host} enabled={!!controls?.terminal} close={close}/>:sheet==='media'?<MediaSettings close={close}/>:sheet==='storage'?<StoragePanel close={close}/>:sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
    sheet==='internet'?<Sheet title="Truy cập từ xa" icon={<Globe2/>} close={close}>
     {p.remoteEnabled?<><Row icon={<ShieldCheck/>} title={p.host||'Máy tính'} sub={p.remoteAvailable?'Đã đăng ký Internet':'Đang chờ địa chỉ'} color="green"/>

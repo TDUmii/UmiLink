@@ -114,7 +114,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const basicMode=!!running&&!!state.turnModes
  const syncMode=shared&&!!state.desktopModes||basicMode
  const [syncing,setSyncing]=useState(false),[modeProblem,setModeProblem]=useState('')
- const modeRequest=useRef(''),modeDeadline=useRef(0)
+ const modeRequest=useRef(''),modeDeadline=useRef(0),requestedSheet=useRef('')
  useEffect(()=>{
    modeRequest.current='';setSyncing(false);setModeProblem('')
    return()=>clearTimeout(modeDeadline.current)
@@ -130,14 +130,14 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  function applyMode(value:string,speed:string,model?:string){
    if(!syncMode||!id||!selected||!can||modeRequest.current||current.archived||modeTurn.current!==(running?.turn||''))return
    const rid=uid()
-   modeRequest.current=rid;setSyncing(true);setModeProblem('')
+   modeRequest.current=rid;requestedSheet.current=dialog;setSyncing(true);setModeProblem('')
    send(basicMode?'turnMode':'desktopMode',{rid,thread:id,project,model:model||selected.id,effort:value,serviceTier:speed,
      changeModel:!!model,expectedTurnId:running?.turn,
-     changeEffort:dialog==='effort'&&(!basicMode||value!==effort||speed===tier),changeSpeed:dialog==='speed'||dialog==='effort'&&speed!==tier})
+     changeEffort:dialog==='effort'&&value!==effort,changeSpeed:dialog==='speed'||dialog==='effort'&&speed!==tier})
    clearTimeout(modeDeadline.current)
    modeDeadline.current=window.setTimeout(()=>{
      if(modeRequest.current!==rid)return
-     modeRequest.current='';setSyncing(false);setModeProblem('Chưa có xác nhận. Kiểm tra lại mức trên PC.')
+     modeRequest.current='';setSyncing(false);setModeProblem('Chưa có xác nhận. Kiểm tra lại mức trên PC.');warn('Chưa có xác nhận. Kiểm tra lại mức trên PC.')
    },16000)
  }
  const busyIds=new Set([...state.active.map(t=>t.thread),...(state.desktopActive||[]),...state.pending.map(t=>t.thread)])
@@ -357,7 +357,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
        else warn(p.message)
     }else{
        mode.synced({model:p.model,effort:p.effort,tier:p.serviceTier})
-       if(dialog==='effort'||dialog==='speed'||dialog==='model')modal('')
+       if(dialog===requestedSheet.current&&(dialog==='speed'||dialog==='model'))modal('')
        setModeProblem('');receiptText((p.applied?'Áp dụng từ bước tiếp theo':'Đã đồng bộ với Codex PC')+' · '+modelName(p.model)+' · '+(efforts[p.effort]||p.effort)+(p.serviceTier==='priority'?' · Fast':p.serviceTier==='ultrafast'?' · Ultrafast':''))
     }
     return
@@ -634,7 +634,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    </Sheet>:dialog==='projects'?<Sheet title="Chọn dự án" close={close} icon={<FolderClosed/>}>
      <div className="option-list">{state.projects.map(f=><Row key={f.id} title={f.name} icon={<FolderClosed/>} color="gold" sub={desktopChat?'Theo quyền Codex PC':f.write?'Được sửa tệp':'Chỉ đọc'} end={f.id===project?<Check className="color-mint"/>:<ChevronRight/>} action={()=>switchProject(f.id)}/>)}</div>
      {!mobile?<Button className="full" onClick={()=>{close();manage()}}><Plus/>Quản lý dự án</Button>:<p className="fine">Thêm thư mục hoặc đổi quyền trong mục Dự án trên PC.</p>}
-   </Sheet>:['model','effort','speed'].includes(dialog)?<TurnSheet type={dialog} models={state.models} value={mode} desktop={syncMode?{apply:applyMode,busy:syncing,error:modeProblem,basic:basicMode}:undefined} close={close}/>:null}
+   </Sheet>:['model','effort','speed'].includes(dialog)?<TurnSheet type={dialog} chooseModel={()=>openMode('model')} models={state.models} value={mode} desktop={syncMode?{apply:applyMode,busy:syncing,error:modeProblem,basic:basicMode}:undefined} close={close}/>:null}
  </div>
 }
 function MonitorIcon(){return <SquareTerminal/>}

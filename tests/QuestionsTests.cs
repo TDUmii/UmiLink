@@ -121,4 +121,25 @@ public class QuestionsTests
             Assert.Equal("default",turn["serviceTier"]);
         }
     }
+    [Fact]
+    public void AnUnchangedFreeAnswerMayBeRetriedButOtherDraftsRemainUntouched()
+    {
+        const string answer="Chọn cấu hình khác\nMức rất cao ✨";
+        Assert.True(DesktopQuestions.CanUseDraft("",answer,true));
+        Assert.True(DesktopQuestions.CanUseDraft(answer.Replace("\n","\r\n")+"\u200b",answer,true));
+        Assert.False(DesktopQuestions.CanUseDraft("đang soạn",answer,true));
+        Assert.False(DesktopQuestions.CanUseDraft(answer,answer,false));
+        Assert.False(DesktopQuestions.CanUseDraft(answer,"",false));
+        Assert.Equal(answer,DesktopQuestions.NormalizeAnswer(" "+answer.Replace("\n","\r")+"\u200b\n"));
+    }
+    [Fact]
+    public void AHiddenOrUnchangedQuestionIsNotASuccessfulAnswer()
+    {
+        Assert.False(DesktopQuestions.Advanced(false,false,false,false,true));
+        Assert.False(DesktopQuestions.Advanced(true,true,false,false,true));
+        Assert.False(DesktopQuestions.Advanced(true,false,true,false,true));
+        Assert.False(DesktopQuestions.Advanced(true,false,false,false,false));
+        Assert.True(DesktopQuestions.Advanced(true,false,false,false,true));
+        Assert.True(DesktopQuestions.Advanced(true,false,true,true,false));
+    }
 }

@@ -48,7 +48,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var d=prefs.Paired.FirstOrDefault(a=>a.Kid==wire.Kid);
         if(d==null||!Allowed(wire))return;
         var granted=d.Internet&&prefs.Internet;
-        wire.Send(new {kind="controls",terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted});
+        wire.Send(new {kind="controls",terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted,access=AccessView(wire)});
         // Never provision or rotate a discovery key through a public route.
         if(wire.Via!="remote"&&wire.SupportsBoundInternet)wire.Send(new {kind="routeConfig",enabled=granted,
             internetKey=granted?d.InternetKey:"",receipt=granted&&!d.Provisioned,
@@ -91,24 +91,6 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                 storage.Current.Paired.Any(d=>d.Kid==wire.Kid&&d.PowerKey==powerKey));
             wire.Send(new {kind="powerAck",rid,action,cancelled=false});
         }catch(InvalidOperationException e){wire.Send(new {kind="powerError",rid,message=e.Message});}
-    }
-    public void DevicePolicy(string kid,string option,bool value)
-    {
-        if(option is not ("internet" or "power" or "desktopChat" or "terminal"))throw new InvalidOperationException("Quyền không hợp lệ.");
-        lock(guard){
-            if(!storage.Current.Paired.Any(t=>t.Kid==kid))throw new InvalidOperationException("Điện thoại chưa ghép.");
-            storage.Change(p=>p with {Paired=p.Paired.Select(d=>d.Kid!=kid?d:option=="terminal"?d with{Terminal=value}:option=="desktopChat"?d with{DesktopChat=value}:option=="power"?d with { Power=value,PowerKey=value?d.PowerKey:"" }:
-                d with{Internet=value,Provisioned=value&&d.Internet&&d.Provisioned,
-                    InternetKey=value?(InternetProof.ValidKey(d.InternetKey)?d.InternetKey:InternetProof.NewKey()):"",
-                    Rendezvous=value?(RouteDirectory.Valid(d.Rendezvous)?d.Rendezvous:RouteDirectory.Create()):""}).ToArray()});
-            if(peers.TryGetValue(kid,out var current)&&!value){
-                Power.Cancel(current.SessionId);
-                if(option=="terminal"||option=="internet"&&current.Via=="remote")Terminal.Cancel(current);
-                if(option=="internet"&&current.Via=="remote")current.Dispose();
-            }
-        }
-        if(!value&&option is "internet" or "desktopChat")engine.RevokeScheduled(kid,option=="internet");
-        SettingsChanged();
     }
     private readonly object guard=new();
     private Pair? request;
@@ -183,6 +165,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             storage.Change(s=>s with { Paired=s.Paired.Where(d=>d.Kid!=kid).ToArray() });
             engine.RevokeScheduled(kid);
             if(peers.TryRemove(kid,out var wire)) wire.Dispose();
+            CancelDeviceAccessLocked(kid);
             if(request?.Kid==kid)request.Deny();
             window=0;
         }
@@ -196,6 +179,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             if(!Lan)StopFindingLocked();
             if(request!=null && !Enabled(request.Via))request.Deny();
             foreach(var w in peers.Values) if(!Enabled(w.Via)) w.Dispose();
+            if(accessAsk is {} a&&!Allowed(a.Wire))CancelDeviceAccessLocked(a.Wire.Kid);
         }
         engine.StopRestrictedBatches();
         gateway?.Apply();
@@ -472,7 +456,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                 var trusted=storage.Current.Paired.FirstOrDefault(d=>d.Kid==kid);
                 if(trusted==null||!Enabled(via)||remote&&(!trusted.Internet||!trusted.Provisioned||trusted.InternetKey!=authenticatedKey))return;
                 wire=new Wire(client,ssl,kid,trusted.Name,via){SupportsControls=intro.Is("controls"),SupportsTerminal=intro.Is("terminal"),SupportsBoundInternet=intro.Is("boundInternet")};
-                if (peers.TryGetValue(kid,out var old)) old.Dispose();
+                if (peers.TryGetValue(kid,out var old)){CancelDeviceAccessLocked(kid);old.Dispose();}
                 peers[kid]=wire;
             }
             occupied=false; limiter.Release();
@@ -489,6 +473,8 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             await wire.Run(p=>
             {
                 if(!Allowed(wire))return Task.CompletedTask;
+                if(p.Str("op")=="accessChange"){AccessMessage(wire,p);return Task.CompletedTask;}
+                if(p.Str("op") is "accessDecision" or "devicePolicy")return Task.CompletedTask;
                 if(p.Str("op")=="terminalRun"){Terminal.Request(wire,p,true);return Task.CompletedTask;}
                 if(p.Str("op")=="terminalResult"){Terminal.Returned(wire,p);return Task.CompletedTask;}
                 if(p.Str("op").StartsWith("terminal",StringComparison.Ordinal))return Task.CompletedTask;
@@ -529,6 +515,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             if(wire!=null)
             {
                 wire.Dispose();Power.Cancel(wire.SessionId);Terminal.Cancel(wire);
+                lock(guard){if(accessAsk?.Wire==wire)CancelDeviceAccessLocked(wire.Kid);}
                 Cast.Disconnected(wire);
                 if (peers.TryRemove(new KeyValuePair<string,Wire>(wire.Kid,wire))) Changed?.Invoke();
             }

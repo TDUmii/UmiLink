@@ -68,11 +68,13 @@ export function DeviceRights({device:d,terminalOnline}:{device:Trusted;terminalO
  const [shell,showTerminal]=useState(false)
  const [confirmChat,askChat]=useState(false)
  const permit=(key:string,value:boolean)=>send('devicePolicy',{kid:d.kid,key,value})
+ const paused=(key:NonNullable<Trusted['held']>[number])=>d.held?.includes(key)
+ const held=(key:NonNullable<Trusted['held']>[number])=>paused(key)?<small className="right-held">Tạm tắt ở điện thoại</small>:null
  return <div className="device-rights">
-  <div><Globe2/>Internet<Switch label={'Internet · '+d.name} value={!!d.internet} set={v=>permit('internet',v)}/></div>
-  <div><Power/>Nguồn PC<Switch label={'Nguồn PC · '+d.name} value={!!d.power} set={v=>permit('power',v)}/></div>
-  <div><ShieldCheck/>Toàn quyền Codex<Switch label={'Toàn quyền Codex · '+d.name} value={!!d.desktopChat} set={v=>v?askChat(true):permit('desktopChat',false)}/></div>
-  <div><SquareTerminal/>Terminal<Switch label={'Terminal · '+d.name} value={!!d.terminal} set={v=>permit('terminal',v)}/></div>
+  <div><Globe2/><span>Internet{held('internet')}</span><Switch label={'Internet · '+d.name} value={!!d.internet||!!paused('internet')} set={v=>permit('internet',v)}/></div>
+  <div><Power/><span>Nguồn PC{held('power')}</span><Switch label={'Nguồn PC · '+d.name} value={!!d.power||!!paused('power')} set={v=>permit('power',v)}/></div>
+  <div><ShieldCheck/><span>Toàn quyền Codex{held('desktopChat')}</span><Switch label={'Toàn quyền Codex · '+d.name} value={!!d.desktopChat||!!paused('desktopChat')} set={v=>v?askChat(true):permit('desktopChat',false)}/></div>
+  <div><SquareTerminal/><span>Terminal{held('terminal')}</span><Switch label={'Terminal · '+d.name} value={!!d.terminal||!!paused('terminal')} set={v=>permit('terminal',v)}/></div>
   {d.terminal&&terminalOnline&&<button className="terminal-request" onClick={()=>showTerminal(true)}><SquareTerminal/>Chạy trên Android<ChevronRight/></button>}
   {shell&&terminalOnline&&d.terminal&&<TerminalSheet name={d.name} kid={d.kid} enabled close={()=>showTerminal(false)}/>}
   {confirmChat&&<Sheet title="Cho phép dùng Codex trên PC?" icon={<ShieldCheck/>} close={()=>askChat(false)}>

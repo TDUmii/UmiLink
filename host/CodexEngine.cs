@@ -42,7 +42,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 {
                     try
                     {
-                        var form=DesktopQuestions.Current();
+                        var form=DesktopQuestions.Current(desktopCard);
                         if(form==null)
                         {
                             if(++misses>=2&&desktopCard!=null){desktopCard=null;Refresh();}
@@ -68,14 +68,21 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             try{await Task.Delay(desktopCard==null?2100:1200,stopQuestions.Token);}catch(OperationCanceledException){return;}
         }
     }
-    private async Task ReplyDesktop(JsonElement p,string ticket,Func<bool> allowed)
+    private async Task ReplyDesktop(JsonElement p,string ticket,Func<bool> allowed,Action<object> send)
     {
         await desktopInput.WaitAsync();
         try
         {
             if(desktopCard is not {} c||ticket!=c.Ticket||c.Thread!=p.Str("thread")||c.Project!=p.Str("project")||!CanSeeQuestions||!allowed())
                 throw new InvalidOperationException("Câu hỏi không còn chờ phản hồi.");
-            await Task.Run(()=>DesktopQuestions.Respond(c,p,()=>CanSeeQuestions&&allowed(),DesktopQuestions.Current));
+            var rid=p.Str("rid",80);
+            try{
+                await Task.Run(()=>DesktopQuestions.Respond(c,p,()=>CanSeeQuestions&&allowed(),()=>DesktopQuestions.Current(c),
+                    phase=>{if(allowed())send(new{kind="decisionProgress",rid,ticket,phase});}));
+            }catch(Exception e)when(e is System.Windows.Automation.ElementNotAvailableException or
+                System.Runtime.InteropServices.COMException or System.Windows.Automation.ElementNotEnabledException){
+                throw new InvalidOperationException("Bảng câu hỏi trên PC vừa thay đổi. Chưa xác nhận được kết quả.");
+            }
             desktopCard=null;Refresh();
         }
         finally{desktopInput.Release();}
@@ -250,7 +257,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             if(op=="schedule"){await ScheduleCommand(p,actor,remote,rid,allowed,send);return;}
             if(op=="decision"&&p.Str("ticket",60).StartsWith("desk-",StringComparison.Ordinal))
             {
-                await ReplyDesktop(p,p.Str("ticket",60),allowed);
+                await ReplyDesktop(p,p.Str("ticket",60),allowed,send);
                 if(allowed())send(new {kind="decisionAck",rid,ticket=p.Str("ticket",60),accepted=p.Is("accept")});
                 return;
             }
@@ -412,11 +419,10 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                         })
                             ??throw new InvalidOperationException("Đang xác nhận các tin bổ sung. Hãy thử lại sau vài giây.");
                         if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=false,steering=true});
-                        _=FinishSteer(id,rid,project,follow,allowed,send,actor,remote);
+                        _=FinishSteer(id,rid,project,follow,allowed,send);
                     }else{
                         await EnqueueDesktop(id,rid,input);
                         if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=true,steering=false});
-                        _=EnsureDesktopOpen(id,rid,actor,remote,created);
                     }
                     Broadcast?.Invoke(new {kind="changed",project,thread=id});
                     return;

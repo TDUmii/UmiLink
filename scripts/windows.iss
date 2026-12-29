@@ -105,11 +105,11 @@ Name: "desktopicon"; Description: "Tạo lối tắt trên màn hình nền"; Fl
 Source: "{#PackageRoot}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{userprograms}\Umi Link"; Filename: "{app}\UmiLink.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\Umi Link"; Filename: "{app}\UmiLink.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\Umi Link"; Filename: "{app}\UmiLink.exe"; Parameters: "--show"; WorkingDir: "{app}"
+Name: "{userdesktop}\Umi Link"; Filename: "{app}\UmiLink.exe"; Parameters: "--show"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\UmiLink.exe"; WorkingDir: "{app}"; Description: "Mở Umi Link"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\UmiLink.exe"; Parameters: "--show"; WorkingDir: "{app}"; Description: "Mở Umi Link"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
 function HasEntries(const Directory: String): Boolean;

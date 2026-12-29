@@ -29,9 +29,10 @@ export function ReplySheet(props:Props){
  const [drafts,save]=useState<Map<string,Answer>>(()=>new Map())
  useEffect(()=>{
   const live=new Set(props.state.pending.map(p=>p.ticket))
+  if(props.ticket)live.add(props.ticket)
   save(old=>{if([...old.keys()].every(k=>live.has(k)))return old
     return new Map([...old].filter(([k])=>live.has(k)))})
- },[props.state.pending])
+ },[props.state.pending,props.ticket])
  const key=props.ticket
  if(!key)return null
  return <ReplyForm key={key} {...props} model={drafts.get(key)||{values:{},custom:{}}}
@@ -49,6 +50,7 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
  const [picking,pick]=useState(false)
  const [error,warn]=useState('')
  const [busy,loading]=useState(false),[skip,confirmSkip]=useState(false)
+ const [phase,stage]=useState('')
  const waiting=useRef(''),timer=useRef(0)
  const current=state.pending.find(p=>p.ticket===ticket)
  const snapshot=useRef<Approval>(undefined)
@@ -77,11 +79,14 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
  }
  const finish=()=>{
    clearTimeout(timer.current);waiting.current='';loading(false);confirmSkip(false)
+   save({values:{},custom:{}})
    if(next.length){select(next[0].ticket);pick(false);warn('')}else close()
  }
  usePackets(p=>{
    if(!waiting.current||p.rid!==waiting.current)return
-   if(p.kind==='decisionAck'&&p.ticket===ticket){
+   if(p.kind==='decisionProgress'&&p.ticket===ticket){
+     stage(p.phase==='filled'?'PC đã nhập câu trả lời. Đang kiểm tra nút Gửi…':'Đang chờ Codex PC xác nhận…')
+   }else if(p.kind==='decisionAck'&&p.ticket===ticket){
     notify(p.accepted?(a?.next?'Đã chọn. Đang chờ câu tiếp theo.':question?'Đã gửi câu trả lời cho Codex.':'Đã cho phép một lần.'):question?'Đã bỏ qua câu hỏi.':'Đã từ chối.')
     finish()
    }else if(p.kind==='error'){
@@ -91,15 +96,16 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
  function submit(accept:boolean){
    if(!current||!a||!online||busy||waiting.current||accept&&!ready)return
    if(!accept&&question&&!skip){confirmSkip(true);return}
-   const rid=waiting.current=uid();loading(true);warn('')
-   send('decision',{rid,ticket,project:a.project,thread:a.thread,accept,answers:accept&&question?model.values:{}})
+   const rid=waiting.current=uid();loading(true);warn('');stage('')
+   send('decision',{rid,ticket,project:a.project,thread:a.thread,accept,answers:accept&&question?model.values:{},
+     ...(accept&&a.source==='desktop'&&model.custom.reply?{custom:{reply:true}}:{})})
    timer.current=window.setTimeout(()=>{
     if(waiting.current!==rid)return
     waiting.current='';loading(false);warn('Chưa nhận xác nhận từ PC. Hãy kiểm tra trước khi gửi lại.')
-   },12000)
+   },a.source==='desktop'?18000:12000)
  }
  if(!a||(!current&&!busy&&online))return <Sheet title="Cần phản hồi" close={close} icon={<Check/>}>
-   <p>Yêu cầu này đã được xử lý hoặc không còn mở trên PC.</p>
+   {error?<><ErrorBox text={error}/>{model.values.reply&&<textarea className="reply-input" readOnly rows={3} aria-label="Câu trả lời chưa xác nhận" value={model.values.reply}/>}</>:<p>Yêu cầu này đã được xử lý hoặc không còn mở trên PC.</p>}
    {next.length>0&&<Button className="primary full" onClick={()=>choose(next[0].ticket)}>Yêu cầu tiếp theo<ChevronRight/></Button>}
  </Sheet>
  return <Sheet title={question?'Trả lời Codex':'Xác nhận yêu cầu'} close={dismiss} icon={question?<MessageCircleQuestion/>:<ShieldCheck/>}>
@@ -130,13 +136,14 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
     }):<div className="reply-permission"><h3>{topic(a)}</h3>{a.reason&&<p>{a.reason}</p>}{a.detail&&<pre className="scroll">{a.detail}</pre>}</div>}
     {!a.canAccept&&<p className="reply-note">{question?'Không thể gửi biểu mẫu này từ điện thoại. Hãy kiểm tra trên PC.':'Quyền hiện tại chưa cho phép thao tác này. Bạn vẫn có thể từ chối.'}</p>}
     {error&&<ErrorBox text={error}/>}
+    {busy&&phase&&<p className="reply-note" role="status">{phase}</p>}
     {skip&&<p className="reply-note" role="alert">Bỏ qua sẽ đóng câu hỏi này mà không gửi câu trả lời.</p>}
    </>}
   </div>
   {!picking&&<div className="reply-actions">
       <Button className={skip?'danger':'ghost'} disabled={!online||busy} onClick={()=>submit(false)}>{question?(skip?'Xác nhận bỏ qua':'Bỏ qua'):'Từ chối'}</Button>
       {skip?<Button onClick={()=>confirmSkip(false)}>Quay lại</Button>:<Button className="primary" disabled={!ready||!online||busy} onClick={()=>submit(true)}>
-       {busy?<LoaderCircle className="spin"/>:question?<SendHorizontal/>:<ShieldCheck/>}{busy?'Đang gửi…':question?(a.next?'Tiếp tục':'Gửi trả lời'):'Cho phép một lần'}
+       {busy?<LoaderCircle className="spin"/>:question?<SendHorizontal/>:<ShieldCheck/>}{busy?phase?'Chờ xác nhận…':'Đang gửi…':question?(a.next?'Tiếp tục':'Gửi trả lời'):'Cho phép một lần'}
       </Button>}
   </div>}
  </Sheet>

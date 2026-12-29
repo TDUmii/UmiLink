@@ -53,6 +53,19 @@ Mở **Cài đặt → Quyền và kết nối nền**. Các tính năng bổ su
 | Chạm và vuốt | Chỉ cần nếu muốn PC điều khiển khi đang chiếu. Không phải quyền để dùng chat. |
 | Máy đã root | Chỉ đọc trạng thái chạy nền của chính Umi Link sau khi bạn xác nhận. Không có lệnh root từ PC. Dừng chiếu trước khi kiểm tra. |
 
+### Quyền trên PC
+
+Khi đã kết nối, vào **Cài đặt → Quyền trên PC** trên Android hoặc chạm tên PC trong thanh bên rồi chọn **Quyền trên PC**. Kiểm tra tên máy trước khi thay đổi.
+
+| Quyền | Ảnh hưởng khi tạm tắt |
+| --- | --- |
+| Toàn quyền Codex | Quay về chế độ chat cơ bản. Lịch hẹn và tác vụ quản lý chat có thể dừng. |
+| Terminal | Hủy lệnh đang chờ hoặc đang chạy của điện thoại. |
+| Nguồn PC | Hủy thao tác nguồn đang chờ của điện thoại. |
+| Internet | Ngắt đường từ xa sau khi xác nhận. Bật lại qua USB hoặc Wi-Fi nội bộ. |
+
+Điện thoại có thể bật lại quyền đã được PC cấp và đang tạm tắt. Với quyền mới hoặc đã bị thu hồi, chạm **Yêu cầu** rồi mở Umi Link từ khay hệ thống Windows để kiểm tra và duyệt trong 90 giây. Không có phản hồi thì yêu cầu hết hạn. Muốn thu hồi hẳn, mở **Thiết bị** trên Windows. Mỗi lệnh Terminal vẫn phải được chấp thuận riêng trên máy nhận.
+
 ### Cập nhật phiên bản
 
 Trong **Tổng quan** trên Windows chọn **Cập nhật**, hoặc vào **Cài đặt → Cập nhật ứng dụng** trên Android. Chọn **Kiểm tra bản mới**. Trên Windows, tùy chọn **Tự kiểm tra bản mới** bật sẵn cho lần cài đầu, giữ nguyên lựa chọn cũ khi nâng cấp. Ứng dụng đang mở cũng kiểm tra theo chu kỳ 12 giờ. Nếu có bản mới, Windows hiện một thanh thông báo hoặc thông báo khay hệ thống khi cửa sổ không hoạt động. Android chỉ gửi thông báo khi cần bạn phản hồi.
@@ -150,14 +163,18 @@ Mở **Cài đặt → Dữ liệu di động** kể cả khi PC không kết n�
 
 ## Liên tục và Fast
 
-Cập nhật Umi Link lên 1.8.0 hoặc mới hơn ở cả hai máy. Có thể thay đổi trong lúc Codex làm việc mà vẫn giữ ô soạn tin, mã chat và lịch sử.
+Từ Umi Link 1.9.0 trên cả hai máy, chạm mức suy luận cạnh ô nhập. Kéo thanh đến mức muốn dùng, sau đó **chạm ra ngoài** hoặc bấm **Quay lại** trên Android để đóng. Lựa chọn được lưu khi thả tay hoặc chạm nút. Nếu đóng ngay, ứng dụng gửi thay đổi cuối cùng trước khi đóng.
 
-1. Chạm tên **Codex** hoặc tên mô hình ở đầu chat để đổi mô hình. Danh sách lấy từ Codex trên PC. Mỗi mô hình có các nấc suy luận và tốc độ riêng.
-2. Chạm mức bên cạnh nút **+** và kéo thanh trượt. Chọn **∞ Liên tục** để bật mức liên tục nếu mô hình hỗ trợ. Chạm lại để về mức vừa chọn. Nút mũi tên tròn đưa bảng về mặc định. Đóng bằng dấu × để hủy phần chưa áp dụng.
-3. Chạm **⚡ Fast** trong cùng bảng hoặc mở nút tia sét ở ô nhập. Chọn **Tiêu chuẩn** để tắt. Một số mô hình có **Ultrafast** trong bảng tốc độ. Chế độ nhanh có thể dùng thêm hạn mức.
-4. Với chat mới, nhấn **Xong**. Ứng dụng nhớ tùy chọn theo PC và mô hình. Với lượt đang chạy do Umi Link mở, nhấn **Áp dụng cho lượt này**. Codex phải xác nhận đúng mã lượt. Thay đổi áp dụng từ bước xử lý kế tiếp, phần đã bắt đầu vẫn dùng cấu hình cũ.
-5. Với chat do Codex Desktop giữ, nhấn **Áp dụng trên PC**. Cần quyền **Toàn quyền Codex**, phiên Windows mở khóa và cửa sổ Codex hỗ trợ bộ chọn. Umi Link có thể đưa đúng chat lên trước, đổi lựa chọn và kiểm tra lại bảng trên PC. Xác nhận này cho biết cấu hình hiển thị trên PC. Thời điểm mô hình dùng cấu hình mới phụ thuộc vào Codex. Nếu có hộp thoại riêng như Ultra kết hợp quyền đầy đủ, hãy đọc và quyết định trên PC.
-6. Nếu PC đang mở dự án khác có bản nháp, có hai chat trùng tên hoặc cửa sổ không nhận diện được, hãy mở đúng chat trên PC rồi chọn lại. Đóng bảng cài đặt vẫn cho phép bạn gửi tin. Ứng dụng không tự chấp thuận quyền thay bạn.
+- **∞** bật **Persistent** (Liên tục). Chạm lại để quay về nấc vừa dùng trong bảng. Kéo nút ∞ sang trái để giảm mức.
+- **⚡** bật hoặc tắt Fast. Nút tốc độ cạnh ô soạn có thêm **Ultrafast** nếu mô hình hỗ trợ. Fast và Ultra có thể tiêu hao hạn mức nhanh hơn.
+- **Tên mô hình** giữa bảng mở danh sách. Mỗi mô hình có các mức và tốc độ riêng. Có thể mở danh sách khi PC đang xác nhận mức vừa chọn. Đợi xác nhận trước khi chọn mô hình khác.
+- **Mũi tên tròn** khôi phục mức và tốc độ mặc định của mô hình. Các chấm sáng dừng khi bảng bị ẩn hoặc thiết bị yêu cầu giảm chuyển động.
+
+![Thanh Ultra và Persistent trên Android](preview/android-modes.png)
+
+Với chat mới, ứng dụng nhớ lựa chọn theo PC và mô hình. Với lượt do Umi Link khởi chạy, ứng dụng gửi yêu cầu vào đúng mã lượt đang chạy. Khi Codex xác nhận, thay đổi có hiệu lực từ bước kế tiếp. Bước đang xử lý có thể vẫn dùng cấu hình cũ.
+
+Với chat do Codex Desktop giữ, cần **Toàn quyền Codex**, phiên Windows mở khóa và đúng chat đang hiện ở cửa sổ trước cùng. Umi Link đọc lại bộ chọn trên PC rồi mới báo đã đồng bộ. Codex quyết định thời điểm dùng cấu hình mới. Nếu cần xác nhận riêng trên Desktop, hãy đọc và quyết định trên PC. Nếu PC đang mở ứng dụng khác, hãy trở lại đúng chat trước khi thử lại. Bản nháp được giữ nguyên.
 
 ## Xem lệnh trong chat
 
@@ -232,6 +249,12 @@ Trong lúc đếm ngược, chọn **Hủy lệnh** trên Windows hoặc trên c
 
 Nếu thay đổi khóa màn hình làm khóa ký không còn dùng được, hãy kiểm tra lại bảo mật Android. Tắt rồi bật lại quyền **Nguồn PC** trên PC và kết nối qua USB hoặc Wi-Fi để đăng ký khóa mới.
 
+## Umi Link chạy nền trên Windows
+
+Khi đã ghép máy, chạy tệp chương trình trực tiếp sẽ khởi động dịch vụ ở khay hệ thống. Trình cập nhật cũng khởi động lại ở khay. Khi cần mở cửa sổ, nhấp đúp biểu tượng khay, chọn **Mở Umi Link** hoặc dùng lối tắt của bộ cài. Lần cài mới chưa ghép máy sẽ hiện giao diện để thiết lập. Tham số `--background` luôn khởi động nền, còn `--show` dùng để chủ động mở giao diện.
+
+Yêu cầu ghép, duyệt quyền, Terminal, thao tác nguồn và bản cập nhật chỉ thay đổi trạng thái trên khay khi Umi Link ở nền. Di chuột lên biểu tượng để đọc trạng thái. Mở cửa sổ để xử lý các yêu cầu còn hiệu lực. Chọn **Thoát** ở khay để ngắt hẳn kết nối.
+
 ## Khi PC khởi động lại
 
 Nếu ứng dụng Windows đóng rồi mở lại trong khi bạn đang soạn tin trên điện thoại, cứ giữ Umi Link mở. Điện thoại chờ PC tải thanh bên và giữ đúng hội thoại cùng bản nháp trên màn hình. Bạn có thể gửi khi thư mục đã sẵn sàng. Tin nhắn không tự gửi lại khi mạng hồi phục.
@@ -249,8 +272,8 @@ Nếu PC thu hồi quyền chia sẻ, Umi Link không đặt bản nháp của d
 ### Nguồn câu hỏi
 
 - **Lượt chạy ở chế độ cơ bản** nhận biểu mẫu trực tiếp qua Codex App Server, cả khi bạn đang đọc một dự án khác. Chế độ câu hỏi được bật riêng cho phiên do Umi Link mở.
-- **Lượt do Codex Desktop xử lý**, kể cả tin chuyển vào hàng đợi từ điện thoại, cần bật **Dự án → Đồng bộ thanh bên Codex** và **Tổng quan → Câu hỏi từ Codex Desktop** trên PC. Mở đúng cuộc trò chuyện và giữ biểu mẫu trong cửa sổ chính. Umi Link chỉ nhận diện biểu mẫu câu hỏi có nút bỏ qua và gửi hoặc tiếp tục ở giao diện tiếng Việt hoặc tiếng Anh. Việc chuyển chat, thu nhỏ cửa sổ, đổi giao diện hoặc có nhiều biểu mẫu trùng có thể khiến điện thoại không nhận diện được.
-- Trước khi gửi vào Desktop, ứng dụng kiểm tra lại cửa sổ, câu hỏi, đáp án và ô nhập. Nếu thấy nội dung đang gõ trên máy tính, hãy hoàn tất ở PC. Umi Link không chuyển toàn bộ màn hình hay nhận phím và tọa độ Windows từ điện thoại.
+- **Lượt do Codex Desktop xử lý**, kể cả tin chuyển vào hàng đợi từ điện thoại, cần bật **Dự án → Đồng bộ thanh bên Codex** và **Tổng quan → Câu hỏi từ Codex Desktop** trên PC. Mở đúng cuộc trò chuyện và giữ biểu mẫu ở cửa sổ trước cùng khi gửi câu trả lời. Umi Link chỉ nhận diện biểu mẫu câu hỏi có nút bỏ qua và gửi hoặc tiếp tục ở giao diện tiếng Việt hoặc tiếng Anh. Việc chuyển chat, thu nhỏ cửa sổ, đổi giao diện hoặc có nhiều biểu mẫu trùng có thể khiến điện thoại không nhận diện được.
+- Khi bạn tự viết đáp án, Umi Link kiểm tra đúng biểu mẫu, điền nội dung, đọc lại và bấm gửi một lần khi nút sẵn sàng. Điện thoại giữ bản nháp cho đến khi có xác nhận. Nếu chưa rõ kết quả, kiểm tra câu hỏi trên PC trước khi thử lại. Với cùng một bản nháp vẫn còn trong đúng biểu mẫu, ứng dụng thử gửi mà không dán lần nữa. Nếu trên PC có nội dung khác, hãy hoàn tất ở PC. Điện thoại không nhận hình ảnh màn hình PC hoặc gửi phím và tọa độ tùy ý.
 - Câu hỏi nằm trong một tin nhắn thông thường vẫn là tin nhắn. Hãy trả lời bằng ô chat. Chỉ biểu mẫu có yêu cầu trả lời hoặc xác nhận mới sinh thông báo.
 
 ### Chỉ báo khi cần phản hồi
@@ -264,9 +287,9 @@ Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im 
 1. Cập nhật Umi Link ở cả hai máy. Dùng cùng tài khoản Windows với Codex Desktop. Mở **Dự án** trên PC, chọn từng thư mục muốn chia sẻ hoặc bật **Đồng bộ thanh bên Codex**.
 2. Vào **Thiết bị** trên PC. Dưới tên đúng điện thoại, bật **Toàn quyền Codex** và chọn **Cho phép thiết bị này**. Nếu bạn dùng Codex Desktop ở chế độ toàn quyền, thiết bị này có thể yêu cầu chạy lệnh, sửa và xóa tệp ngoài dự án. Chỉ cấp cho máy tin cậy. Quyền Internet và Nguồn PC vẫn được quản lý riêng.
 3. Vuốt sang phải trên điện thoại. Chọn **Dự án** hoặc **Gần đây**, chạm tên chat đang dùng. Với quyền dùng chat PC, bạn có thể gửi thẳng và mở bộ chọn mô hình ở đầu màn hình. Để trả lời biểu mẫu, dùng **Cần phản hồi**.
-4. Khi chat rảnh, PC chuyển tin vào đúng cuộc trò chuyện và có thể mở cửa sổ Codex tại chat đó. Khi thấy vòng quay, gõ thêm yêu cầu và bấm **Bổ sung yêu cầu**. Với lượt do Umi Link mở, tin được thêm trực tiếp bằng mã lượt hiện tại. Với lượt do Desktop giữ, Umi Link thử **Chuyển hướng** trên đúng tin trong cửa sổ Codex. Các tin bổ sung gần nhau được xử lý theo thứ tự gửi.
+4. Khi chat rảnh, PC chuyển tin vào hàng đợi của đúng cuộc trò chuyện. Umi Link giữ nguyên cửa sổ bạn đang dùng trên PC. Khi thấy vòng quay, gõ thêm yêu cầu và bấm **Bổ sung yêu cầu**. Với lượt do Umi Link mở, tin được thêm trực tiếp bằng mã lượt hiện tại. Với lượt do Desktop giữ, Umi Link thử **Chuyển hướng** trên đúng tin trong cửa sổ Codex. Các tin bổ sung gần nhau được xử lý theo thứ tự gửi.
 
-Để dùng Chuyển hướng, cần Desktop hỗ trợ hàng đợi, cửa sổ truy cập được, tên chat nhận diện được và nút tiếng Việt hoặc tiếng Anh. Nếu Desktop chưa làm mới hàng đợi trên chat đang mở, Umi Link có thể thoáng mở ô soạn trống rồi trở về chat cũ khi máy rảnh và ô nhập không có nháp. Không có lệnh tạo chat hay gửi tin trong bước chuyển màn hình này.
+Để dùng **Chuyển hướng**, cần Desktop hỗ trợ hàng đợi, đúng chat ở cửa sổ trước cùng và nút tiếng Việt hoặc tiếng Anh. Nếu cửa sổ đang thu nhỏ, bạn đang gõ ở PC hoặc Desktop chưa làm mới hàng đợi, tin có thể còn chờ. Umi Link không tự mở ứng dụng, chuyển chat hay chuyển sang ô soạn trống để ép cập nhật.
 
 Với tin gửi tay, **Đã bổ sung vào lượt đang chạy** nghĩa là lịch sử cho thấy đúng mã tin trong đúng lượt. **Tin đang chờ trong đúng hội thoại trên PC** nghĩa là Codex đã lưu tin vào hàng đợi của chat gốc. Nếu còn chờ, hãy mở đúng chat trên PC và tránh gửi lặp. Nếu mất cả xác nhận, kiểm tra hàng đợi và lịch sử trước khi thử lại. Lịch hẹn có quy tắc riêng ở phần dưới. Chat đã lưu trữ cần khôi phục trước khi gửi.
 
@@ -288,6 +311,8 @@ Chưa bật quyền này, điện thoại vẫn có thể đọc nội dung đư
 ## Hạn mức và tốc độ
 
 Chạm **Tổng nhóm** để xem các tài khoản dạng TK 01, TK 02… Mỗi tài khoản có tối đa 100% cho một cửa sổ. Ví dụ, ba tài khoản còn 70%, 80% và 100% sẽ có tổng 250%. Tỷ lệ này thể hiện tổng phần trăm còn lại của các tài khoản.
+
+Mỗi dòng có hai cột **5 giờ** và **Tuần**, kèm giờ hồi theo múi giờ điện thoại, ngày nếu khác hôm nay và thời gian còn lại. Giờ nhỏ dưới số TK là thời điểm lấy mẫu. **Chờ cập nhật** nghĩa là đã qua mốc dự kiến nhưng chưa có dữ liệu mới. **Chưa có giờ** nghĩa là nguồn chưa cung cấp mốc đó. Umi Link không tự cộng hạn mức khi đồng hồ đếm hết.
 
 Umi Link đọc nhóm đang hoạt động và mẫu hạn mức gần nhất mà Cockpit lưu trên PC. Nếu không xác định được nhóm, nhãn **Tổng tài khoản** biểu thị tổng các tài khoản cục bộ có dữ liệu. Tốc độ tok/s lấy từ phản hồi thành công gần nhất có số liệu. Thời điểm lấy mẫu có thể khác thanh Cockpit đang mở. Thời điểm và nguồn nằm trong bảng chi tiết. Không có thao tác đổi tài khoản hoặc đánh thức tài khoản.
 

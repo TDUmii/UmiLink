@@ -280,7 +280,7 @@ test('Active PC chat uses an explicit mode request and separates queued and stee
  await p.locator('.message.bot').waitFor()
  await p.locator('.effort-selector').click()
  await button(p,'Liên tục').click();await button(p,'Fast').click()
- await button(p,'Áp dụng trên PC').click()
+ await p.locator('.scrim').click({position:{x:5,y:9}})
  const tx=await p.evaluate(()=>window.qa.tasks.find(x=>x.op==='desktopMode'))
  assert.ok(tx.changeEffort&&tx.changeSpeed);assert.equal(tx.thread,'thread-2');assert.equal(tx.effort,'persistent');assert.equal(tx.serviceTier,'priority')
  assert.equal(await p.evaluate(()=>window.qa.tasks.filter(t=>['send','steer'].includes(t.op)).length),0)

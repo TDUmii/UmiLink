@@ -1,4 +1,12 @@
-# Kiểm thử Umi Link 1.8.0
+# Kiểm thử Umi Link 1.9.0
+
+## Phiên bản 1.9.0
+
+- Trên Redmi thật, ở ô soạn trống, thử Ultra, ⚡ và ∞, chạm bên ngoài rồi mở lại để đối chiếu lựa chọn. Quay riêng vùng điều khiển và kiểm tra chuyển động ở cả Ultra và Persistent. Khôi phục Liên tục. Kiểm thử giao diện bao gồm nút Quay lại, giảm chuyển động và chạm tên mô hình khi mức vừa chọn còn đang đồng bộ.
+- Đối chiếu nguồn Cockpit cục bộ trong một lần kiểm tra. Cả 8 dòng đều có giờ hồi riêng cho hai khung. Lần đọc sau trả đúng mốc cho từng dòng, không có thư điện tử hoặc mã tài khoản trong kết quả. Kiểm tra thêm trường hợp mốc đã qua và mốc bị thiếu bằng dữ liệu mẫu.
+- Dùng tiến trình Codex thật với hồ sơ tách biệt và dịch vụ phản hồi cục bộ. Kiểm tra yêu cầu ở bước sau khi đổi mô hình, suy luận, Fast, Liên tục và khi bổ sung tin trong cùng một lượt. Thử cả lúc tạo và mở lại phiên. Không đổi mô hình trên một tác vụ cá nhân để kiểm thử.
+- Tái hiện trường hợp điền ô soạn mà không phát sinh sự kiện nhập trong biểu mẫu WebView2 tách biệt. Kiểm tra 9 tình huống, gồm đáp án tự viết, nhiều dòng, câu kế tiếp, gửi lại nháp trùng, nội dung khác đang soạn, thay đổi cửa sổ và quyền. Kiểm tra riêng điều kiện cửa sổ trước cùng. Chưa gửi thử vào một câu hỏi cá nhân đang chờ trên Codex Desktop.
+- Kiểm thử tách quyền giữa các thiết bị, yêu cầu cũ, thu hồi khi quyền đang tạm tắt, xác nhận ngắt Internet, giới hạn quyền và khởi động ở khay. Chưa kiểm tra trực tiếp bản này trên Samsung A17 hoặc qua mạng tính phí.
 
 ## Phiên bản 1.8.0
 

@@ -21,6 +21,7 @@ import './media.css'
 import './thread-actions.css'
 import {ThreadJobCenter} from './ThreadJobs'
 import {TerminalConsent} from './Terminal'
+import {AccessConsent} from './PcAccess'
 import './terminal.css'
 import type {Controls} from './link'
 
@@ -53,7 +54,10 @@ function App(){
    allowQuota(!!p.shareQuota)
    if(!p.shareQuota){setQuota(undefined)}
   }
-  else if(p.kind==='controls')setControls(p as unknown as Controls)
+  else if(p.kind==='controls'&&(!mobile||!p.host||p.host===known.current))setControls(p as unknown as Controls)
+  else if(p.kind==='accessResult'&&p.host===known.current&&['granted','declined','expired'].includes(p.status)){
+    notify(p.status==='granted'?'PC đã cấp quyền.':p.status==='expired'?'Yêu cầu cấp quyền đã hết hạn.':'PC đã từ chối yêu cầu.',p.status!=='granted')
+  }
   else if(p.kind==='powerError'&&p.rid!=='enroll'&&!document.querySelector('.power-target'))notify(p.message,true)
   else if(p.kind==='powerAck'&&p.cancelled)notify('Đã hủy thao tác nguồn.')
   else if(p.kind==='alertSettings')setAlerts(p as unknown as Alerts)
@@ -100,6 +104,7 @@ function App(){
     <div className="boot"><Brand/><LoaderCircle className="spin"/></div>}
   <ReplySheet key={host} state={state} online={online} ticket={reply} select={selectReply} close={()=>selectReply('')} notify={notify}/>
   {!mobile&&<TerminalConsent/>}
+  {!mobile&&pc?.accessRequest&&<AccessConsent key={pc.accessRequest.ticket} request={pc.accessRequest}/>}
   {notification&&<div role="status" className={'toast '+(notification.error?'error':'')}>{notification.error?<CircleAlert/>:<CircleCheck/>}<span>{notification.text}</span><IconButton label="Đóng thông báo" onClick={()=>toast(null)}><X/></IconButton></div>}
  </div>
 }

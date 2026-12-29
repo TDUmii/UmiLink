@@ -16,6 +16,7 @@ internal sealed class CodexWindow : IDisposable
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd,out uint pid);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd,int show);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     private readonly Process process;
     private readonly int pid;
     public readonly nint Hwnd;
@@ -29,7 +30,12 @@ internal sealed class CodexWindow : IDisposable
             catch {return false;}
         }
     }
-    public void Restore(){if(!Valid)return;if(Minimized)ShowWindowAsync(Hwnd,9);SetForegroundWindow(Hwnd);}
+    internal static bool SameForeground(nint owner,nint front,bool minimized)=>owner!=0&&owner==front&&!minimized;
+    internal static bool CanInteract(nint owner)=>SameForeground(owner,GetForegroundWindow(),IsIconic(owner));
+    internal bool Foreground=>Valid&&CanInteract(Hwnd);
+    // Used only by an explicit local Windows click. No wire handler may
+    // activate, restore or navigate the user's Codex window.
+    public void OpenByUser(){if(!Valid)return;if(Minimized)ShowWindowAsync(Hwnd,9);SetForegroundWindow(Hwnd);}
     public static CodexWindow? Find()
     {
         foreach(var proc in Process.GetProcessesByName("ChatGPT").Concat(Process.GetProcessesByName("Codex")))

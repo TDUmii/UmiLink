@@ -9,9 +9,9 @@ try{
   if(mobile){
     await page.evaluate(()=>window.qa.message({kind:'controls',power:true,registered:true,remote:true,busy:false,pending:null,desktopChat:true}))
     await page.locator('.effort-selector').click()
-    await page.locator('.energy-options .continuous').click()
-    await page.locator('.energy-options .boost').click()
-    await page.getByRole('button',{name:'Xong',exact:true}).click()
+    await page.locator('.energy-picker .continuous').click()
+    await page.locator('.energy-picker .boost').click()
+    await page.locator('.scrim').click({position:{x:4,y:4}})
     await page.waitForTimeout(240)
   }
   if(!mobile){
@@ -107,7 +107,7 @@ try{
    await page.waitForTimeout(300)
    // These shots use only the synthetic conversation above.
    await page.screenshot({path:out+'/android-modes.png'})
-   await page.getByRole('button',{name:'Đóng',exact:true}).click()
+   await page.locator('.scrim').click({position:{x:4,y:4}})
    await page.evaluate(()=>{
      const qa=window.qa
      qa.message({...qa.state,pending:[{ticket:'sample-question',type:'question',source:'link',thread:'thread-1',project:'paper',
@@ -199,10 +199,10 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.8.0',latest:'1.8.0'}),mobile)
+  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.9.0',latest:'1.9.0'}),mobile)
   await snap(mobile?'android-updates':'windows-updates')
   if(!mobile){
-    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.7.1',latest:'1.8.0',size:83000000}))
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.8.0',latest:'1.9.0',size:83000000}))
     await snap('windows-available')
   }
   if(faults.length)throw Error(faults.join('\n'))

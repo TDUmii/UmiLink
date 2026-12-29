@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace UmiLink;
 
 internal sealed partial class CodexEngine
@@ -141,7 +139,6 @@ internal sealed partial class CodexEngine
                     }else{
                         await EnqueueDesktop(job.Thread,job.Id,inputs);
                         Book.Finish(job,"queued");
-                        _=EnsureDesktopOpen(job.Thread,job.Id,job.Owner,job.Remote,false);
                     }
                 }
                 Broadcast?.Invoke(new {kind="changed",project=job.Project,thread=job.Thread});
@@ -252,19 +249,5 @@ internal sealed partial class CodexEngine
     {
         var response=await rpc.Request("thread/queue/list",new {threadId=id,limit=24},8);
         return QueuePreview(response);
-    }
-    private async Task EnsureDesktopOpen(string id,string rid,string actor,bool remote,bool fresh)
-    {
-        try{
-            // A loaded Desktop session consumes the shared queue itself. Give
-            // it a chance to do so without changing the user's foreground tab.
-            if(!fresh)await Task.Delay(8500,stopQuestions.Token);
-            if(stopQuestions.IsCancellationRequested||!Authorized(actor,remote)||storage.Current.Paused)return;
-            if(!fresh&&!(await QueueState(id)).Any(q=>q.Client==rid))return;
-            if(!Guid.TryParseExact(id,"D",out var thread))return;
-            if(!fresh&&!DesktopSteering.CanReveal())return;
-            Process.Start(new ProcessStartInfo("codex://threads/"+thread.ToString("D")){UseShellExecute=true});
-        }
-        catch(Exception){/* Receipt already exists. Never send the same prompt twice. */}
     }
 }

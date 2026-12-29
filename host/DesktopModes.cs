@@ -158,10 +158,10 @@ internal static class DesktopModes
     private static AutomationElement? Selector(AutomationElement doc,Func<string,bool> label)=>
         One(doc,Buttons,e=>label(e.Current.Name)&&e.Current.BoundingRectangle.Bottom>=doc.Current.BoundingRectangle.Bottom-190&&
             e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out _));
-    private static void Dismiss(AutomationElement doc)
+    private static void Dismiss(AutomationElement doc,Func<bool> current)
     {
         var editor=One(doc,Fields);
-        if(editor!=null)editor.SetFocus();
+        if(editor!=null&&current())editor.SetFocus();
     }
     private static void ChooseModel(AutomationElement doc,AutomationElement pick,string previous,string requested,Func<bool> allowed)
     {
@@ -192,7 +192,10 @@ internal static class DesktopModes
             }
             if(target==null||!target.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var item)||!allowed()||
                 !RadioLabel(target.Current.Name,requested)||!Visible(target))throw new InvalidOperationException("Bảng mô hình Codex PC không có lựa chọn này.");
-            if(!((SelectionItemPattern)item).Current.IsSelected)((SelectionItemPattern)item).Select();
+            if(!((SelectionItemPattern)item).Current.IsSelected){
+                if(!allowed())throw Mismatch();
+                ((SelectionItemPattern)item).Select();
+            }
             // Never click the choice a second time when the UI takes a moment to rerender.
             for(int i=0;i<24&&allowed();i++){
                 Thread.Sleep(80);
@@ -202,7 +205,7 @@ internal static class DesktopModes
         }finally{
             try{
                 if(allowed()&&One(doc,Menus,e=>ModelLabel(e.Current.Name,previous)||ModelLabel(e.Current.Name,requested))!=null){
-                    Dismiss(doc);
+                    Dismiss(doc,allowed);
                     for(int i=0;i<10&&One(doc,Menus)!=null;i++)Thread.Sleep(50);
                 }
             }catch(Exception){}
@@ -215,25 +218,10 @@ internal static class DesktopModes
             effort!=null&&!levels.Contains(effort)||speed!=null&&!SupportedSpeeds.Contains(speed))throw Mismatch();
         using var window=CodexWindow.Find();
         if(window==null||!window.Valid||!allowed())throw Mismatch();
-        if(window.Minimized)window.Restore();
+        if(!window.Foreground)throw new InvalidOperationException("Codex PC đang chạy nền. Khi mở đúng chat trên PC, bạn có thể áp dụng lại. Chưa đổi cài đặt.");
         var root=AutomationElement.FromHandle(window.Hwnd);
-        AutomationElement? Document()=>One(root,Docs,d=>Clean(d.Current.Name)==Clean(title));
-        var doc=Document();
-        if(doc==null){
-            if(!allowed()||!window.Valid||!DesktopSteering.CanNavigate(root))throw Mismatch();
-            Process.Start(new ProcessStartInfo("codex://threads/"+id){UseShellExecute=true});
-            for(int i=0;i<25&&allowed()&&window.Valid;i++){
-                Thread.Sleep(80);
-                doc=Document();if(doc!=null)break;
-            }
-        }
-        if(doc==null)throw Mismatch();
-        if(effort!=null&&GetForegroundWindow()!=window.Hwnd){
-            if(!DesktopSteering.CanNavigate(root)||!allowed())throw Mismatch();
-            window.Restore();
-            for(int i=0;i<10&&window.Valid&&GetForegroundWindow()!=window.Hwnd;i++)Thread.Sleep(50);
-        }
-        bool Current()=>allowed()&&window.Valid&&!window.Minimized&&Visible(doc)&&Clean(doc.Current.Name)==Clean(title);
+        var doc=One(root,Docs,d=>Clean(d.Current.Name)==Clean(title))??throw Mismatch();
+        bool Current()=>allowed()&&window.Foreground&&Visible(doc)&&Clean(doc.Current.Name)==Clean(title);
         if(switchFrom!=null){
             var currentButton=Selector(doc,name=>switchFrom.Any(option=>ModelLabel(name,option.Id)))??throw Mismatch();
             var matching=switchFrom.Where(m=>ModelLabel(currentButton.Current.Name,m.Id)).ToArray();
@@ -258,6 +246,7 @@ internal static class DesktopModes
             throw Mismatch();
         }
         try{
+            if(!Current())throw Mismatch();
             picker.Expand();
             var view=WaitFor(_=>true);
             int wanted=effort==null?view.Index:Array.IndexOf(levels,effort);
@@ -286,10 +275,10 @@ internal static class DesktopModes
             // Some Chromium builds ignore Collapse(). Returning focus only to
             // the matching, already visible composer dismisses our own menu.
             try{
-                if(window.Valid&&Visible(doc)&&Clean(doc.Current.Name)==Clean(title)&&
+                if(Current()&&
                     One(doc,Menus,e=>ModelLabel(e.Current.Name,model.Id))!=null){
                     var editor=One(doc,Fields);
-                    if(editor!=null)editor.SetFocus();else picker.Collapse();
+                    if(Current()){if(editor!=null)editor.SetFocus();else picker.Collapse();}
                 }
             }catch(Exception){}
         }

@@ -76,6 +76,13 @@ internal sealed class TerminalBroker(Func<Wire,bool> permitted):IDisposable
     internal event Action<object>? Local;
     internal event Action? Prompt;
     internal bool Busy{get{lock(gate)return current!=null;}}
+    internal void ReplayConsent()
+    {
+        lock(gate){
+            if(!closed&&!running&&current is {OnPc:true} w&&permitted(w.Peer))
+                Local?.Invoke(new{kind="terminalConsent",ticket=w.Ticket,name=w.Peer.Name,via=w.Peer.Via,command=w.Command});
+        }
+    }
     private static object Packet(string rid,UserTerminal.Result data)=>new{kind="terminalResult",rid,data.Output,data.ExitCode,data.Message,data.Cut};
     private void End(Work work,UserTerminal.Result data)
     {

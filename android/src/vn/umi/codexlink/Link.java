@@ -346,7 +346,11 @@ final class Link {
                 if(uiVisible&&same(live)&&live.terminal&&TerminalService.valid(msg.optString("command")))transmit(msg);
                 else emit.accept(obj("kind","terminalResult","rid",msg.optString("rid"),"message","Kiểm tra lệnh và quyền Terminal trên PC.").toString());
                 return;
-            case "terminalDecision":case "terminalResult":case "terminalPhone":return;
+            case "terminalDecision":case "terminalResult":case "terminalPhone":case "accessDecision":case "devicePolicy":return;
+            case "accessChange":
+                if(uiVisible&&same(live)&&!intended.isEmpty()&&intended.equals(live.id))transmit(msg);
+                else emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Hãy mở lại quyền của PC đang kết nối.").toString());
+                return;
             case "turnMode":case "desktopMode":case "manageThreads":if(uiVisible&&same(live))transmit(msg);return;
             case "threadJobs":
                 if(same(live)&&(uiVisible||"list".equals(msg.optString("action"))))transmit(msg);
@@ -722,7 +726,7 @@ final class Link {
                         if("powerError".equals(kind)&&powerRid.equals(msg.optString("rid")))clearChallenge();
                         if("stats".equals(kind)){stats=msg.optJSONObject("link");}
                         boolean jobEvent="threadJob".equals(kind)||"threadJobs".equals(kind)||"controls".equals(kind);
-                        if(jobEvent)msg.put("host",s.id);
+                        if(jobEvent||"accessResult".equals(kind))msg.put("host",s.id);
                         emit.accept(msg.toString());
                         if("state".equals(kind)||jobEvent)events.accept(msg);
                     }

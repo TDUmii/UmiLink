@@ -18,23 +18,28 @@ internal sealed class App : Application
         if(args.Length>0&&args[0]=="--apply-update")return UpdateInstaller.Run(args);
         using var singleton=new Mutex(true,@"Local\UmiLink.Main.v1",out bool first);
         using var wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\UmiLink.Wake.v1");
-        if(!first) {wake.Set();return 0;}
-        var app=new App();
+        bool silent=args.Contains("--background",StringComparer.Ordinal);
+        if(!first) {if(!silent)wake.Set();return 0;}
+        var app=new App{ShutdownMode=ShutdownMode.OnMainWindowClose};
         try
         {
             // An MSIX parent and an Explorer launch can see different LocalAppData
             // directories. Keep the identity and workspace at one stable user path.
             string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".umilink");
             var main=new HostWindow(new Storage(dir));
+            app.MainWindow=main;
             _=Task.Run(UpdateInstaller.RefreshRegistration);
             _=Task.Run(UpdateInstaller.Prune);
             var registration=ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>main.Dispatcher.BeginInvoke(main.ShowApp),null,-1,false);
-            var code=app.Run(main);
+            main.Start(silent,args.Contains("--show",StringComparer.Ordinal));
+            if(args.Contains("--update-failed",StringComparer.Ordinal))main.UpdateFailed();
+            var code=app.Run();
             registration.Unregister(null);return code;
         }
         catch(Exception e)
         {
-            MessageBox.Show(Json.ShortError(e),"Umi Link",MessageBoxButton.OK,MessageBoxImage.Error);return 1;
+            if(!silent)MessageBox.Show(Json.ShortError(e),"Umi Link",MessageBoxButton.OK,MessageBoxImage.Error);
+            return 1;
         }
     }
 }
@@ -47,6 +52,7 @@ internal sealed class HostWindow : Window
     private readonly Shell bridge;
     private readonly Storage store;
     private bool exit,ready,closed;
+    private bool booting;
     private int framesWaiting;
     public HostWindow(Storage storage)
     {
@@ -71,11 +77,9 @@ internal sealed class HostWindow : Window
         bridge.Video+=SendVideo;
         bridge.UpdateAvailable+=version=>Dispatcher.BeginInvoke(()=>{
             if(closed||IsActive&&IsVisible&&WindowState!=WindowState.Minimized)return;
-            try{tray.ShowBalloonTip(8000,"Umi Link "+version+" đã có","Bấm để xem bản cập nhật trên Windows.",Forms.ToolTipIcon.Info);}
-            catch(InvalidOperationException){}
+            tray.Text=Json.Limit("Umi Link · Đã có phiên bản "+version,62);
         });
-        tray.BalloonTipClicked+=(_,_)=>{ShowApp();Post(new{kind="showUpdates"});};
-        Loaded+=async (_,_)=>await Boot();
+        Loaded+=async (_,_)=>{if(!booting){booting=true;await Boot();}};
         Closing+=(_,e)=>
         {
             if(!exit && bridge.Tray) {e.Cancel=true;bridge.HideScreen();Hide();return;}
@@ -85,21 +89,37 @@ internal sealed class HostWindow : Window
         };
         Closed+=(_,_)=>{closed=true;tray.Visible=false;tray.Dispose();view.Dispose();bridge.Dispose();};
     }
+    internal static bool StartHidden(bool background,bool show,bool paired)=>background||paired&&!show;
+    internal void UpdateFailed()=>tray.Text="Umi Link · Chưa cập nhật được, mở ứng dụng để thử lại";
+    internal void Start(bool background,bool show)
+    {
+        // Start all transports before the first window is requested. No
+        // invisible WebView is created, focused or activated on tray startup.
+        bridge.Start();
+        if(!StartHidden(background,show,store.Current.Paired.Length>0))Show();
+    }
     public void ShowApp()
     {
         if(closed)return;
+        tray.Text="Umi Link · Codex";
         Show();if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Activate();
     }
     private void Quit(){exit=true;Close();}
     private void WindowAction(string action)
     {
+        if(closed)return;
         switch (action)
         {
             case "min":WindowState=WindowState.Minimized;break;
             case "max":WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;break;
             case "close":Close();break;
             case "quit":Quit();break;
-            case "show":ShowApp();break;
+            // Never pop a foreground window over other applications. Pending
+            // requests are visible after the user explicitly opens the tray.
+            case "pairing":tray.Text="Umi Link · Có yêu cầu ghép thiết bị";break;
+            case "terminal":tray.Text="Umi Link · Có yêu cầu Terminal";break;
+            case "access":tray.Text="Umi Link · Có yêu cầu cấp quyền";break;
+            case "power":tray.Text="Umi Link · Có thao tác nguồn đang chờ";break;
         }
     }
     private async Task Boot()
@@ -158,7 +178,7 @@ internal sealed class HostWindow : Window
                 try { using var doc=JsonDocument.Parse(e.WebMessageAsJson); ready=true; await bridge.Handle(doc.RootElement.Clone()); }
                 catch(JsonException) {}
             };
-            bridge.Start();web.Navigate(Origin);
+            web.Navigate(Origin);
         }
         catch(Exception e)
         {

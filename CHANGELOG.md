@@ -1,5 +1,15 @@
 # Lịch sử phiên bản
 
+## 1.9.0 · 30/12/2026
+
+- Kéo thanh suy luận, chạm ⚡ hoặc ∞ để điều chỉnh. Thả tay để lưu. Chạm ngoài bảng hoặc bấm Quay lại để đóng. Ba lớp hạt sáng di chuyển trên thanh Ultra và Persistent, dừng khi khuất hoặc bật giảm chuyển động.
+- Có thể mở danh sách mô hình ngay sau khi chỉnh mức. Kết quả đồng bộ của thao tác trước không đóng danh sách. Với lượt do Umi Link mở, phiên Codex hỗ trợ đổi mô hình sẽ nhận cấu hình mới từ bước tiếp theo.
+- Sửa lỗi câu trả lời tự viết chỉ hiện trong ô trên PC. Umi Link kiểm tra nội dung, gửi một lần và giữ nháp khi chưa có xác nhận.
+- Thêm **Quyền trên PC** cho từng điện thoại. Tạm tắt và bật lại quyền đã cấp ngay trên Android. Quyền mới cần người dùng duyệt ở máy tính.
+- Hiện giờ hồi 5 giờ và tuần của từng tài khoản Cockpit, kèm thời gian còn lại. Khi thiếu dữ liệu, bảng ghi rõ mốc nào chưa có.
+- Máy Windows đã ghép có thể khởi động ngay ở khay hệ thống. Nhận tin, lịch hẹn hoặc yêu cầu trên điện thoại không tự gọi cửa sổ lên trước. Thao tác cần bộ điều khiển Desktop chờ đúng chat hiện ở trước hoặc báo chưa thực hiện.
+- Căn lại màn hình, viền và bàn phím trong hình minh họa laptop và điện thoại.
+
 ## 1.8.0 · 29/12/2026
 
 ### Chỉnh Codex ngay trong chat
