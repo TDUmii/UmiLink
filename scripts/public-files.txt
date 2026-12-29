@@ -89,6 +89,7 @@ host/CodexWindow.cs
 host/DesktopActivity.cs
 host/DesktopDelivery.cs
 host/DesktopLibrary.cs
+host/DesktopModes.cs
 host/DesktopMedia.cs
 host/DesktopQuestions.cs
 host/DesktopSteering.cs
@@ -116,6 +117,9 @@ host/SteerLane.cs
 host/Storage.cs
 host/Terminal.cs
 host/ThreadActions.cs
+host/ThreadJobBook.cs
+host/ThreadJobs.cs
+host/ThreadVerification.cs
 host/TunnelProcess.cs
 host/UmiLink.csproj
 host/UpdateInstaller.cs
@@ -163,6 +167,7 @@ tests/StorageMaintenanceTest.java
 tests/surfaces.mjs
 tests/TerminalTests.cs
 tests/thread-actions.test.mjs
+tests/ThreadJobTests.cs
 tests/touch.test.mjs
 tests/ui.test.mjs
 tests/UmiLink.Tests.csproj
@@ -210,5 +215,6 @@ ui/terminal.css
 ui/Terminal.tsx
 ui/thread-actions.css
 ui/ThreadActions.tsx
+ui/ThreadJobs.tsx
 ui/TurnOptions.tsx
 ui/Updates.tsx

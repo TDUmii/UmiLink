@@ -1,6 +1,7 @@
-import {useEffect,useRef,useState,type ButtonHTMLAttributes,type PointerEvent} from 'react'
+import {useContext,useEffect,useRef,useState,type ButtonHTMLAttributes,type PointerEvent} from 'react'
 import {Archive,ArchiveRestore,Check,CheckCheck,Circle,CheckCircle2,Copy,ListChecks,LoaderCircle,MessageSquare,Pin,PinOff,Trash2,X} from 'lucide-react'
-import {Button,IconButton,Row,Sheet} from './Shared'
+import {ThreadJobs} from './ThreadJobs'
+import {Button,IconButton,Row,Sheet,Switch} from './Shared'
 import {useThreadPins} from './pins'
 import {copy,mobile,senderForPc,uid,usePackets,type Thread} from './link'
 
@@ -13,6 +14,8 @@ type Pending={rid:string;action:Action;items:Choice[]}
 export type ThreadActions=ReturnType<typeof useThreadActions>
 
 export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string>,open:(row:Choice)=>void,host:string){
+ const jobs=useContext(ThreadJobs)
+ const [alert,setAlert]=useState(true)
  const send=senderForPc(host)
  const pins=useThreadPins(host)
  const [selection,set]=useState<Choice[]>([]),[multi,mode]=useState(false)
@@ -24,7 +27,7 @@ export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string
  const moving=archived?'unarchive':'archive'
  function cancelHold(){clearTimeout(hold.current?.timer);hold.current=undefined}
  function reset(){
-   cancelHold();mode(false);set([]);show('');report([]);count(0)
+   cancelHold();mode(false);set([]);show('');report([]);count(0);setAlert(true)
  }
  function hint(text:string){clearTimeout(note.current);notify(text);note.current=window.setTimeout(()=>notify(''),3800)}
  function menu(t:Choice){
@@ -78,10 +81,16 @@ export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string
  }
  function submit(action:Action){
    if(!allowed||!visible||request.current||!selection.length||action==='delete'&&view!=='confirm')return
+   const items=selection.map(t=>({thread:t.id,project:t.project,updated:t.updated,archived:!!t.archived}))
+   if(jobs.enabled){
+      if(jobs.submit(action,items,alert&&jobs.canNotify))reset()
+      else hint('PC đang xác nhận danh sách trước. Hãy chờ một chút.')
+      return
+   }
    const rid=uid()
    request.current={rid,action,items:selection}
    count(0);show('progress');watch(rid)
-   send('manageThreads',{action,rid,items:selection.map(t=>({thread:t.id,project:t.project,updated:t.updated,archived:!!t.archived})),
+   send('manageThreads',{action,rid,items,
      ...(action==='delete'?{confirmed:true,count:selection.length}:{})})
  }
  useEffect(()=>()=>{cancelHold();clearTimeout(timer.current);clearTimeout(note.current)},[])
@@ -124,7 +133,7 @@ export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string
     }else{report(bad);count(req.items.length-bad.length);show('result')}
  })
  function toolbar(rows:Choice[]){
-   if(!multi)return null
+   if(!multi)return jobs.shortcut
    const all=rows.slice(0,maximum),checked=all.length>0&&all.every(r=>selected.has(r.id))
    return <div className="thread-selection">
      <div className="selection-top">
@@ -158,7 +167,12 @@ export function useThreadActions(visible:boolean,allowed:boolean,busy:Set<string
      </>:<p>Bật <b>Toàn quyền Codex</b> cho điện thoại này trong mục Thiết bị trên PC để quản lý hội thoại.</p>}
      <Row icon={<Copy/>} title="Sao chép tên" action={()=>{copy(first.title);reset()}}/>
     </>:view==='confirm'?<>
-     <p>Hội thoại sẽ bị xóa trên cả PC và điện thoại. Thao tác này không thể hoàn tác.</p>
+     <p>Hội thoại và các cuộc trò chuyện con sẽ bị xóa trên cả PC và điện thoại. Không thể hoàn tác.</p>
+     {jobs.enabled&&<div className="batch-confirm">
+       <b>PC sẽ tiếp tục khi bạn rời ứng dụng.</b>
+       {mobile&&jobs.canNotify&&<div><span>Báo khi xong</span><Switch label="Báo khi xóa xong" value={alert} set={setAlert}/></div>}
+       {mobile&&!jobs.canNotify&&<small>Xem kết quả trong Tác vụ nền khi kết nối lại.</small>}
+     </div>}
      <ul className="thread-targets">{selection.map(t=><li key={t.id}>{t.title}</li>)}</ul>
      <div className="sheet-buttons"><Button onClick={close}>Hủy</Button><Button className="danger" onClick={()=>submit('delete')}><Trash2/>Xóa {selection.length} hội thoại</Button></div>
     </>:view==='progress'?<div className="thread-progress" role="status"><progress max={selection.length} value={finished}/>{finished} / {selection.length}</div>:

@@ -57,12 +57,17 @@ export function Library({state,phone,visible,show,current,project,connection,act
  useEffect(()=>{if(visible&&show&&ready&&!request.current&&Date.now()-since.current>3500)batch()},[show])
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=0},[page,query])
  usePackets(p=>{
+   if(p.kind==='threadListChanged'){
+     window.clearTimeout(refreshing.current)
+     refreshing.current=window.setTimeout(()=>{if(ready&&visible&&showing.current)batch()},180)
+     return
+   }
    if(p.kind==='threadChanged'){
      const remove=(v:LibraryData)=>({...v,rows:v.rows.filter(row=>row.id!==p.thread)})
      setLive(remove);setArchive(remove);pending.current=remove(pending.current)
      request.current='';clearTimeout(refresh.current);setLoading(false)
      window.clearTimeout(refreshing.current)
-     refreshing.current=window.setTimeout(()=>{if(showing.current)batch()},360)
+     if(!p.batch)refreshing.current=window.setTimeout(()=>{if(showing.current)batch()},360)
      return
    }
    if((p.kind==='changed'||p.kind==='done')&&ready&&visible&&!archived){

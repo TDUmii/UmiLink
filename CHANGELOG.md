@@ -1,5 +1,21 @@
 # Lịch sử phiên bản
 
+## 1.8.0 · 29/12/2026
+
+### Chỉnh Codex ngay trong chat
+
+- Chạm tên mô hình ở đầu màn hình để đổi. Kéo thanh suy luận cạnh ô soạn tin, bật **⚡ Fast** hoặc **∞ Liên tục** khi mô hình hỗ trợ. Có thể chỉnh lúc Codex đang làm việc.
+- Lượt do Umi Link mở nhắm đúng mã lượt. Với chat Desktop, ứng dụng đọc lại bộ chọn trên PC trước khi báo đã đồng bộ. Bước đang xử lý có thể vẫn dùng cấu hình cũ.
+- Khi bạn gửi thêm, Umi Link ưu tiên bổ sung vào lượt hiện hành. Nếu Codex chưa nhận ngay, tin đã vào hàng đợi sẽ được giữ trong chat gốc và có trạng thái riêng.
+
+### Quản lý 50 chat dưới nền
+
+- Sau khi PC xác nhận, bạn có thể rời màn hình hoặc mất kết nối. Chạm **Tác vụ nền** để xem tiến độ, dừng những mục chưa bắt đầu và xem lý do từng mục cần kiểm tra.
+- Có tùy chọn **Báo khi xong** cho mỗi nhóm xóa khi Android giữ kết nối nền. Chạm thông báo để xem kết quả. Không hiện tên chat.
+- PC đối chiếu kết quả còn thiếu bằng thao tác chỉ đọc. Khi khởi động lại, không tự phát lại lệnh xóa.
+
+Cập nhật cả Windows và Android. Chức năng cơ bản không yêu cầu root, gỡ lỗi USB hoặc Trợ năng. Chat do Codex Desktop giữ cần quyền **Toàn quyền Codex** của điện thoại trên PC và cửa sổ Codex tương thích. Nếu xuất hiện xác nhận đặc biệt trên PC, hãy đọc kỹ trước khi quyết định.
+
 ## 1.7.1 · 29/12/2026
 
 - Tự xóa lịch ngay khi Codex xác nhận đã nhận tin hoặc đã bổ sung vào lượt đang chạy. Cập nhật số đếm và danh sách đang mở trên cả PC lẫn điện thoại. Nội dung trong cuộc trò chuyện vẫn nguyên vẹn.

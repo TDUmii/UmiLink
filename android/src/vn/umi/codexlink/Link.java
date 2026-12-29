@@ -347,7 +347,10 @@ final class Link {
                 else emit.accept(obj("kind","terminalResult","rid",msg.optString("rid"),"message","Kiểm tra lệnh và quyền Terminal trên PC.").toString());
                 return;
             case "terminalDecision":case "terminalResult":case "terminalPhone":return;
-            case "manageThreads":if(uiVisible&&same(live))transmit(msg);return;
+            case "turnMode":case "desktopMode":case "manageThreads":if(uiVisible&&same(live))transmit(msg);return;
+            case "threadJobs":
+                if(same(live)&&(uiVisible||"list".equals(msg.optString("action"))))transmit(msg);
+                return;
             case "dataUsage":budget.status();return;
             case "dataCap":
                 if(uiVisible){budget.configure(msg);retryAt=0;remoteRetry=0;pool.execute(this::tick);}
@@ -696,7 +699,7 @@ final class Link {
                         if(kind.startsWith("media"))continue;
                         // Only native Android code may produce local device, navigation or release state.
                         if("storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
-                            "dataUsage".equals(kind)||"alertSettings".equals(kind)||"focusReply".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
+                            "dataUsage".equals(kind)||"alertSettings".equals(kind)||"focusReply".equals(kind)||"focusJobs".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
                         if(kind.startsWith("cast")){castCommand(s,msg);continue;}
                         if("routeConfig".equals(kind)){
                             if(!remote){
@@ -718,8 +721,10 @@ final class Link {
                         }
                         if("powerError".equals(kind)&&powerRid.equals(msg.optString("rid")))clearChallenge();
                         if("stats".equals(kind)){stats=msg.optJSONObject("link");}
+                        boolean jobEvent="threadJob".equals(kind)||"threadJobs".equals(kind)||"controls".equals(kind);
+                        if(jobEvent)msg.put("host",s.id);
                         emit.accept(msg.toString());
-                        if("state".equals(kind))events.accept(msg);
+                        if("state".equals(kind)||jobEvent)events.accept(msg);
                     }
                 }
             }

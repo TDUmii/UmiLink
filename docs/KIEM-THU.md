@@ -1,4 +1,12 @@
-# Kiểm thử Umi Link 1.7.1
+# Kiểm thử Umi Link 1.8.0
+
+## Phiên bản 1.8.0
+
+- Ở hồ sơ Codex tách riêng, tạo 50 mục ngắn qua giao thức chính thức rồi đưa vào kho. Trong một lần đo, PC lưu xác nhận sau 22 ms, phía gửi ngắt kết nối và PC hoàn tất 50/50 trong 4,13 giây. Phát lại cùng mã yêu cầu chỉ trả về một biên nhận. Đọc độc lập từ Codex cho thấy cả kho và danh sách đang mở đều trống.
+- Ở hồ sơ khác với 50 mục, dùng Android thật qua USB, nhấn giữ, chọn tất cả, xác nhận xóa rồi trở về màn hình chính Android sau 0,47 giây. PC hoàn tất trong 4,51 giây. Có một thông báo riêng tư. Chạm thông báo mở **Tác vụ nền**, báo thành công 50 mục. Đã gỡ kết nối kiểm thử và xác nhận kết nối ban đầu. Số đo là của hai lần chạy với dữ liệu ngắn, không đại diện cho mọi máy hoặc kích thước hội thoại.
+- Trên điện thoại thật, kéo từ Liên tục xuống Cao, chạm ∞ để trở về Liên tục và bật Fast trong bảng. Trên Codex Desktop, ở ô soạn trống chưa gửi, thử đổi mức qua lại giữa Max và Rất cao, đổi giữa Astra và Sol, kiểm tra Tiêu chuẩn, Fast và Ultrafast. Đọc lại các giá trị trước khi khôi phục. Đọc bộ chọn trên chat đang chạy vẫn giữ đúng mã lượt. Không gửi tin kiểm thử vào chat người dùng.
+- Kiểm thử tự động bao gồm ngắt giữa lệnh, dừng nhóm, thu hồi quyền, không trùng biên nhận, nhận sai thiết bị, đối chiếu sau khi mất phản hồi, chọn 50 mục, màn hình hẹp, đổi mô hình trong khi giữ bản nháp và từ chối mã lượt cũ. Trường hợp đã gửi vào hàng đợi hiển thị khác với bổ sung đã xác nhận.
+- Phần chưa xác nhận trực tiếp trên thiết bị là Samsung A17 và việc đổi mô hình giữa một lượt thật đang suy luận qua Internet. Các bài kiểm tra giao diện cùng bộ chọn PC tách riêng không chứng minh mô hình đã dùng cấu hình mới cho bước đã bắt đầu.
 
 ## Phiên bản 1.7.1
 

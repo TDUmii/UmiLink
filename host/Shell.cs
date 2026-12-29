@@ -40,6 +40,7 @@ internal sealed class Shell : IDisposable
         server.Quota=cockpit.View;
         cockpit.Updated+=p=>{ui(p);if(data.Current.ShareQuota)server.Broadcast(p);};
         codex.DesktopMonitoring=()=>server.Online;
+        codex.ThreadJobUpdate+=(owner,msg)=>{if(owner==CodexEngine.WindowsOwner)ui(msg);else server.SendThreadJob(owner,msg);};
         codex.Broadcast+=payload=>{ui(payload);server.Broadcast(payload);};
         codex.AdminChanged+=Local;codex.Notice+=Log;
         server.Notify+=Log;server.Changed+=Local;server.Pairing+=()=>window("show");

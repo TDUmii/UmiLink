@@ -23,7 +23,7 @@ internal sealed partial class CodexEngine
             if(!Guid.TryParseExact(id,"D",out _)||id.Length!=36||project.Length is <1 or >40||!seen.Add(id)||
                 updated<=0||item.Get("archived").ValueKind is not (JsonValueKind.False or JsonValueKind.True)||
                 action=="archive"&&archived||action=="unarchive"&&!archived)throw new InvalidOperationException(invalid);
-            return new ThreadChoice(id,project,updated,archived);
+            return new ThreadChoice(id.ToLowerInvariant(),project,updated,archived);
         }).ToArray();
         return(action,choices);
     }
@@ -37,42 +37,69 @@ internal sealed partial class CodexEngine
         return path!=null&&path.StartsWith(root,StringComparison.OrdinalIgnoreCase);
     }
     private bool Unfinished(string thread)=>basicWriters.ContainsKey(thread)||active.ContainsKey(thread)||
-        pending.Values.Any(q=>q.Thread==thread)||desktopCard?.Thread==thread||steeringLane.Busy(thread);
+        pending.Values.Any(q=>q.Thread==thread)||desktopCard?.Thread==thread||steeringLane.Busy(thread)||modeLocks.ContainsKey(thread);
 
-    private async Task<string> ChangeThread(string action,ThreadChoice choice,Func<bool> permit)
+    private void CompleteChange(string action,string id)
     {
-        const string stale="Hội thoại đã thay đổi. Hãy làm mới danh sách.";
-        const string busy="Đang xử lý hoặc có tin chờ gửi.";
-        const string missing="Không còn quyền quản lý hội thoại này.";
-        var id=choice.Thread;
-        if(!permit()||!scopes.TryGetValue(id,out var known)||known!=choice.Project)return missing;
-        var folder=Projects().FirstOrDefault(f=>f.Id==choice.Project);
-        if(folder==null)return missing;
-        if(Unfinished(id))return busy;
-        if(schedule==null||schedule.HasPending(id))return "Cần kiểm tra hoặc hủy tin đã hẹn trước.";
-        var thread=(await rpc.Request("thread/read",new{threadId=id,includeTurns=false},10)).Get("thread");
-        if(!SameTarget(choice,thread,folder,DesktopLibrary.Home))return stale;
-        TrackFile(thread);
-        if(thread.Get("status").Str("type")=="active"||!choice.Archived&&DesktopTurn(id)!="")return busy;
-        if(!choice.Archived){
-            var queue=await rpc.Request("thread/queue/list",new{threadId=id,limit=1},8);
-            if(queue.Get("data").ValueKind!=JsonValueKind.Array||queue.Values("data").Any())return busy;
-        }
-        var turns=await rpc.Request("thread/turns/list",new{threadId=id,limit=1,sortDirection="desc",itemsView="notLoaded"},10);
-        if(turns.Get("data").ValueKind!=JsonValueKind.Array||turns.Values("data").Any(t=>t.Str("status")=="inProgress")||Unfinished(id))return busy;
-        if(!choice.Archived&&DesktopTurn(id)!="")return busy;
-        if(!permit()||!Projects().Contains(folder)||scopes.GetValueOrDefault(id)!=folder.Id)return missing;
-        // Use Codex's native operations only. No direct moves, SQLite edits or
-        // filesystem deletion. A failure is never retried as a different action.
-        string method=action switch{"archive"=>"thread/archive","unarchive"=>"thread/unarchive","delete"=>"thread/delete",_=>throw new InvalidDataException()};
-        await rpc.Request(method,new{threadId=id},18);
         sessionFiles.TryRemove(id,out _);
-        historyFeed.Reset();
-        if(action=="delete"){
-            scopes.TryRemove(id,out _);choices.TryRemove(id,out _);threadTitles.TryRemove(id,out _);
-            try{if(Own(id))storage.Change(p=>p with{Own=p.Own.Where(t=>t!=id).ToArray()});}catch(IOException){}
-            try{if(schedule.ForgetFinished(id))ScheduleChanged();}catch(IOException){}
+        historyFeed.ForgetThread(id);
+        if(action!="delete")return;
+        scopes.TryRemove(id,out _);choices.TryRemove(id,out _);threadTitles.TryRemove(id,out _);
+        try{if(Own(id))storage.Change(p=>p with{Own=p.Own.Where(t=>t!=id).ToArray()});}catch(Exception){/* Codex already acknowledged the change. */}
+        try{if(schedule?.ForgetFinished(id)==true)ScheduleChanged();}catch(Exception){/* This cannot undo a confirmed deletion. */}
+    }
+    private async Task<string> ChangeThread(string action,ThreadChoice choice,Func<bool> permit,
+        CodexRpc client,Func<bool> claim,Action<string>? changed=null)
+    {
+        string id=choice.Thread;
+        bool dispatched=false;
+        var folder=Projects().FirstOrDefault(f=>f.Id==choice.Project);
+        if(folder==null||!permit()||scopes.GetValueOrDefault(id)!=choice.Project)return "denied";
+        if(Unfinished(id))return "busy";
+        if(schedule==null||schedule.HasPending(id))return "schedule";
+        var native=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var expected=ThreadVerification.EventFor(action);
+        void Notice(string method,JsonElement data,JsonElement request){
+            if(method==expected&&data.Str("threadId")==id&&request.ValueKind==JsonValueKind.Undefined)native.TrySetResult();
         }
+        try{
+            var thread=(await client.Request("thread/read",new{threadId=id,includeTurns=false},15)).Get("thread");
+            if(!SameTarget(choice,thread,folder,DesktopLibrary.Home))return "stale";
+            TrackFile(thread);
+            if(thread.Get("status").Str("type")=="active"||!choice.Archived&&DesktopTurn(id)!="")return "busy";
+            if(!choice.Archived){
+                var queue=await client.Request("thread/queue/list",new{threadId=id,limit=1},10);
+                if(queue.Get("data").ValueKind!=JsonValueKind.Array||queue.Values("data").Any())return "busy";
+            }
+            var turns=await client.Request("thread/turns/list",new{threadId=id,limit=1,sortDirection="desc",itemsView="notLoaded"},15);
+            if(turns.Get("data").ValueKind!=JsonValueKind.Array||turns.Values("data").Any(t=>t.Str("status")=="inProgress")||Unfinished(id))return "busy";
+            if(!choice.Archived&&DesktopTurn(id)!="")return "busy";
+            if(schedule.HasPending(id))return "schedule";
+            if(!permit()||!Projects().Contains(folder)||scopes.GetValueOrDefault(id)!=folder.Id)return "denied";
+            // Mark the in-flight item before issuing the one and only mutation.
+            // Never replay it on timeout, permission loss, or process restart.
+            string method=action switch{"archive"=>"thread/archive","unarchive"=>"thread/unarchive","delete"=>"thread/delete",_=>throw new InvalidDataException()};
+            if(!claim()||!permit())return "denied";
+            client.Event+=Notice;
+            dispatched=true;
+            var ack=client.Request(method,new{threadId=id},45);
+            if(await Task.WhenAny(ack,native.Task)==ack)await ack;
+            else _=ack.ContinueWith(t=>_ = t.Exception,TaskContinuationOptions.OnlyOnFaulted);
+        }
+        catch(Exception ex){
+            if(!dispatched)return ThreadVerification.Missing(ex,id)?"missing":ThreadVerification.Classify(ex,false);
+            if(!native.Task.IsCompletedSuccessfully){
+                string result=ThreadVerification.Classify(ex,true);
+                if(result!="verify")return result;
+                changed?.Invoke("checking");
+                if(!permit())return "verify";
+                try{
+                    if(!await ThreadVerification.Check(client,action,id,folder)&&!native.Task.IsCompletedSuccessfully)return "verify";
+                }catch(Exception){if(!native.Task.IsCompletedSuccessfully)return "verify";}
+            }
+        }
+        finally{client.Event-=Notice;}
+        CompleteChange(action,id);
         return "";
     }
     private async Task Manage(JsonElement p,string actor,bool remote,Func<bool> allowed,Action<object> send)
@@ -82,9 +109,16 @@ internal sealed partial class CodexEngine
         int version=Volatile.Read(ref revision);
         bool Permit()=>allowed()&&!storage.Current.Paused&&status=="ready"&&version==Volatile.Read(ref revision)&&Authorized(actor,remote);
         if(!Permit())throw PermissionRequired();
-        if(Interlocked.Exchange(ref managing,1)!=0)throw new InvalidOperationException("PC đang xử lý một danh sách khác. Hãy chờ kết quả.");
+        if(p.Is("background")){
+            StartThreadBatch(actor,rid,action,items,remote,p.Is("alert"),version,Permit,send);
+            return;
+        }
+        // Older phones did not consent to a detached operation. Preserve their
+        // connection-scoped behaviour and original response format.
+        if(Interlocked.CompareExchange(ref managing,1,0)!=0)throw new InvalidOperationException("PC đang xử lý một danh sách khác. Hãy chờ kết quả.");
         var done=new List<ThreadOutcome>();
         try{
+            if(ThreadBatchBusy)throw new InvalidOperationException("PC đang xử lý tác vụ nền.");
             var token="manage:"+rid;
             if(sends.Count>2048)foreach(var item in sends.Where(x=>x.Value<Json.Now-3600000))sends.TryRemove(item.Key,out _);
             if(!sends.TryAdd(token,Json.Now))throw new InvalidOperationException("Yêu cầu đã được xử lý. Hãy làm mới danh sách.");
@@ -92,9 +126,7 @@ internal sealed partial class CodexEngine
                 if(!Permit())break;
                 string error;
                 await mutations.WaitAsync();
-                try{error=await ChangeThread(action,item,Permit);}
-                catch(TimeoutException){error="Chưa xác nhận được kết quả. Hãy kiểm tra lại trên PC.";}
-                catch(Exception){error="Codex chưa thể xử lý. Hãy kiểm tra hội thoại trên PC.";}
+                try{error=ThreadVerification.Message(await ChangeThread(action,item,Permit,rpc,()=>true));}
                 finally{mutations.Release();}
                 done.Add(new(item.Thread,item.Project,error));
                 if(error=="")Broadcast?.Invoke(new{kind="threadChanged",action,thread=item.Thread,project=item.Project});

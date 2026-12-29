@@ -94,4 +94,74 @@ public sealed class ModesAndActivityTests
         Assert.Null(ActivityView.SessionFile(dir.Path,id,Path.Combine(dir.Path,"sessions","..","x",id+".jsonl")));
         var before=ActivityView.Stamp(path);File.AppendAllText(path,"Z");Assert.NotEqual(before,ActivityView.Stamp(path));
     }
+    [Theory]
+    [InlineData("6.3 Astra \u00a0 Persistent","gpt-6.3-astra",true)]
+    [InlineData("GPT-6.2 Sol Cao","gpt-6.2-sol",true)]
+    [InlineData("6.3 Astra Persistent","gpt-6.3-sol",false)]
+    [InlineData("6.3 Astra Persistent","gpt-6",false)]
+    [InlineData("6.3 Astra","gpt-6.3-astra",false)]
+    [InlineData("6.3 Astra Persistent","user",false)]
+    public void NativeSelectorRequiresTheModelAndItsOwnSuffix(string name,string model,bool expected)
+        =>Assert.Equal(expected,DesktopModes.ModelLabel(name,model));
+    [Fact]
+    public void NativeIndexMustMatchTheAdvertisedScaleAndSelectedModel()
+    {
+        string id="gpt-6.3-astra";
+        var levels=DesktopModes.Levels(["persistent","high","low","medium","xhigh","max","ultra"]);
+        Assert.Equal(new[]{"low","medium","high","xhigh","max","ultra","persistent"},levels);
+        Assert.Equal(6,DesktopModes.Position("6.3 Astra Persistent, 7 trên 7.",id,levels));
+        Assert.Equal(2,DesktopModes.Position("GPT-6.3 Astra High, 3 of 7.",id,levels));
+        Assert.Equal(-1,DesktopModes.Position("6.3 Astra Cao, 3 trên 5.",id,levels));
+        Assert.Equal(-1,DesktopModes.Position("6.2 Sol Cao, 3 trên 7.",id,levels));
+        Assert.Equal(-1,DesktopModes.Position("6.3 Astra Cao, 8 trên 7.",id,levels));
+        Assert.Empty(DesktopModes.Levels(["high","unexpected"]));
+        Assert.True(DesktopModes.RadioLabel("6.3 Astra",id));
+        Assert.False(DesktopModes.RadioLabel("6.3 Astra Extended",id));
+        Assert.False(DesktopModes.RadioLabel("Mặc định Bộ mô hình khuyên dùng",id));
+        Assert.False(DesktopModes.RadioLabel("6.3 Astra","gpt-6.2-astra"));
+    }
+    [Fact]
+    public void MidTurnModeChangeTargetsOnlyTheExpectedTurnAndRequestedFields()
+    {
+        var model=ModelOptions.Read(Models(),default)[0];
+        var input=El(new{model="a",expectedTurnId="turn-a",effort="persistent",serviceTier="priority",changeSpeed=true,approvalPolicy="never",cwd="elsewhere"});
+        var speed=CodexEngine.TurnModeParameters("thread-a","turn-a",model,input);
+        Assert.Equal(3,speed.Count);
+        Assert.Equal("thread-a",speed["threadId"]);Assert.Equal("turn-a",speed["turnId"]);Assert.Equal("priority",speed["serviceTier"]);
+        Assert.Throws<InvalidOperationException>(()=>CodexEngine.TurnModeParameters("thread-a","turn-b",model,input));
+        var next=CodexEngine.TurnModeParameters("thread-a","turn-a",model,El(new{model="a",expectedTurnId="turn-a",changeModel=true,effort="persistent",serviceTier="default"}));
+        Assert.Equal(5,next.Count);Assert.Equal("a",next["model"]);Assert.Equal("persistent",next["effort"]);Assert.Equal("default",next["serviceTier"]);
+        Assert.Throws<InvalidOperationException>(()=>CodexEngine.TurnModeParameters("thread-a","turn-a",model,El(new{model="a",expectedTurnId="turn-a",changeModel=true,effort="unknown"})));
+        Assert.Throws<InvalidOperationException>(()=>CodexEngine.TurnModeParameters("thread-a","turn-a",model,El(new{model="a",expectedTurnId="turn-a",changeSpeed=true,serviceTier="bogus"})));
+    }
+    [Fact]
+    public void PreserveManualFollowUpsOnlyAndNeverReloadADraft()
+    {
+        Assert.True(CodexEngine.AllowQueue(El(new{desktop=true,followUp=true,queueIfBusy=true})));
+        Assert.False(CodexEngine.AllowQueue(El(new{desktop=true,followUp=true})));
+        Assert.False(CodexEngine.AllowQueue(El(new{desktop=true,queueIfBusy=true})));
+        Assert.False(CodexEngine.AllowQueue(El(new{followUp=true,queueIfBusy=true})));
+        Assert.True(DesktopSteering.EmptyDraft("\r\n\u200b"));
+        Assert.False(DesktopSteering.EmptyDraft("\u200bX"));Assert.False(DesktopSteering.EmptyDraft("\ufffc"));
+        Assert.False(DesktopSteering.EmptyDraft(new string(' ',64)));
+        Assert.False(DesktopSteering.Idle(30000,null));Assert.False(DesktopSteering.Idle(30000,29000));
+        Assert.True(DesktopSteering.Idle(30000,27000));
+    }
+    [Theory]
+    [InlineData("Tốc độ Siêu nhanh","ultrafast")]
+    [InlineData("Tốc độ Tiêu chuẩn","default")]
+    [InlineData("Speed: Fast","priority")]
+    [InlineData("Tốc độ Nhanh","priority")]
+    [InlineData("Tốc độ không rõ","")]
+    [InlineData("Action Fast","")]
+    public void ReadBothTheBinaryAndMultiTierDesktopPicker(string title,string tier)
+        =>Assert.Equal(tier,DesktopModes.MenuSpeed(title));
+    [Fact]
+    public void SpeedRadioMatchesOnlyTheLeadingOption()
+    {
+        Assert.Equal("priority",DesktopModes.SpeedOption("Nhanh Tốc độ gấp 1,5 lần"));
+        Assert.Equal("ultrafast",DesktopModes.SpeedOption("Siêu nhanh The fastest available responses"));
+        Assert.Equal("default",DesktopModes.SpeedOption("Tiêu chuẩn Tốc độ tiêu chuẩn"));
+        Assert.Equal("",DesktopModes.SpeedOption("Build Fast"));
+    }
 }

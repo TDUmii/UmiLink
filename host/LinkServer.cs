@@ -35,7 +35,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
     public object? Tunnel=>gateway?.View();
     public void ApplyRemote(bool restart=false){gateway?.Apply(restart);}
     private bool HasPower(Wire w)=>Allowed(w)&&storage.Current.Paired.Any(d=>d.Kid==w.Kid&&d.Power);
-    private bool Eligible(Wire w,string action)=>HasPower(w)&&(action=="lock"||engine.ActiveCount==0);
+    private bool Eligible(Wire w,string action)=>HasPower(w)&&(action=="lock"||engine.ActiveCount==0&&!engine.Delivering);
     private bool CanUseInternet(string key)=>Enabled("remote")&&storage.Current.Paired.Any(t=>t.Kid==key&&t.Internet&&t.Provisioned&&InternetProof.ValidKey(t.InternetKey));
     private void BroadcastOptions()
     {
@@ -48,7 +48,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var d=prefs.Paired.FirstOrDefault(a=>a.Kid==wire.Kid);
         if(d==null||!Allowed(wire))return;
         var granted=d.Internet&&prefs.Internet;
-        wire.Send(new {kind="controls",terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0,remote=granted});
+        wire.Send(new {kind="controls",terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted});
         // Never provision or rotate a discovery key through a public route.
         if(wire.Via!="remote"&&wire.SupportsBoundInternet)wire.Send(new {kind="routeConfig",enabled=granted,
             internetKey=granted?d.InternetKey:"",receipt=granted&&!d.Provisioned,
@@ -77,7 +77,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             }
             var powerKey=storage.Current.Paired.FirstOrDefault(t=>t.Kid==wire.Kid)?.PowerKey??"";
             if(powerKey=="")throw new InvalidOperationException("Kết nối cục bộ để đăng ký xác thực nguồn trước.");
-            if(action!="lock"&&engine.ActiveCount!=0)throw new InvalidOperationException("Hãy đợi tác vụ Codex trong Umi Link kết thúc.");
+            if(action!="lock"&&(engine.ActiveCount!=0||engine.Delivering))throw new InvalidOperationException("Hãy đợi tác vụ Codex trong Umi Link kết thúc.");
             if(op=="powerPrepare"){
                 var q=Power.Prepare(wire.SessionId,action,()=>Eligible(wire,action));
                 wire.Send(new {kind="powerChallenge",rid,q.Action,q.Token,q.Expires});
@@ -197,6 +197,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             if(request!=null && !Enabled(request.Via))request.Deny();
             foreach(var w in peers.Values) if(!Enabled(w.Via)) w.Dispose();
         }
+        engine.StopRestrictedBatches();
         gateway?.Apply();
         Power.Recheck();BroadcastOptions();
         Broadcast(DesktopPolicy());
@@ -211,6 +212,11 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
     private bool Enabled(string via) => via switch{"usb"=>Usb,"wifi"=>Lan,"remote"=>gateway?.Enabled==true&&storage.Current.Internet&&!storage.Current.Paused,_=>false};
     private bool Allowed(Wire w) => w.Open && Enabled(w.Via) && peers.TryGetValue(w.Kid,out var current) && current==w
         && storage.Current.Paired.Any(d=>d.Kid==w.Kid&&(w.Via!="remote"||d.Internet&&d.Provisioned));
+    public void SendThreadJob(string kid,object payload)
+    {
+        if(peers.TryGetValue(kid,out var wire)&&Allowed(wire)&&
+            CodexEngine.CanUseDesktop(storage.Current,kid,wire.Via=="remote"))wire.Send(payload);
+    }
     public void Broadcast(object payload)
     {
         if(peers.IsEmpty) return;

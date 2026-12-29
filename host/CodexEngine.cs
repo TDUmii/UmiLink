@@ -85,7 +85,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     private readonly LiveHistory historyFeed=new();
     private readonly SteerLane steeringLane=new();
     private readonly MediaDeltas mediaDeltas=new();
-    public bool Delivering=>steeringLane.Any;
+    public bool Delivering=>!modeLocks.IsEmpty||steeringLane.Any||ThreadBatchBusy||Volatile.Read(ref managing)!=0;
     private readonly SemaphoreSlim mutations = new(1,1);
     private readonly SemaphoreSlim boot = new(1,1);
     private readonly SemaphoreSlim indexing = new(1,1);
@@ -109,7 +109,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     public string[] Recent => recent;
     public bool Busy(string project) => active.Values.Any(r=>r.Project==project);
     public bool BusyPath(string path)=>Projects().Any(f=>SameFolder(path,f)&&Busy(f.Id));
-    public object State() => new {kind="state", status, error, models,desktopRuntime=rpc.Desktop, library=storage.Current.Library, libraryReady, revision,desktopActive,active=active.Values.ToArray(),
+    public object State() => new {kind="state", status, error, models,threadJobs=threadJobs!=null,turnModes=true,desktopModes=rpc.Desktop,desktopRuntime=rpc.Desktop, library=storage.Current.Library, libraryReady, revision,desktopActive,active=active.Values.ToArray(),
         pending=Cards(), projects=Projects().Select(p=>new {p.Id,p.Name,p.Write}).ToArray()};
     public void Refresh() => Broadcast?.Invoke(State());
     public async Task Start()
@@ -246,6 +246,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             if (!allowed()) return;
             if (op=="sync") { send(State()); return; }
             if(op=="unwatch"){historyFeed.Forget(actor,p.Str("watch",40));return;}
+            if(op=="threadJobs"){await ThreadJobsCommand(p,actor,remote,rid,allowed,send);return;}
             if(op=="schedule"){await ScheduleCommand(p,actor,remote,rid,allowed,send);return;}
             if(op=="decision"&&p.Str("ticket",60).StartsWith("desk-",StringComparison.Ordinal))
             {
@@ -257,6 +258,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             if(op=="manageThreads"){await Manage(p,actor,remote,allowed,send);return;}
             if(op=="library"){await Library(p,rid,send,allowed);return;}
             var f=Project(project);
+            if(op=="turnMode"){await ChangeBasicMode(p,f,allowed,send);return;}
+            if(op=="desktopMode"){await DesktopModeCommand(p,f,actor,remote,allowed,send);return;}
             var cursor=p.Str("cursor",3000);
             if (op=="list")
             {
@@ -351,6 +354,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             {
                 if (!allowed()) return;
                 f=Project(project);
+                if(changingThreads.ContainsKey(id))throw new InvalidOperationException("PC đang cập nhật hội thoại này. Hãy mở lại khi xong.");
                 if (id!="") await CheckScope(id,f);
                 if (op=="stop")
                 {
@@ -393,13 +397,22 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     send(new {kind="opening",project,thread=id,rid,fresh=created,desktop=true,title=display});
                     var runningTurn=created?"":DesktopTurn(id);
                     var steer=runningTurn!=""&&(op=="steer"||p.Is("followUp"));
-                    if(op=="steer"&&!steer)throw new InvalidOperationException("Lượt vừa kết thúc. Kiểm tra tin trước khi gửi lại.");
+                    bool queueIfBusy=AllowQueue(p);
+                    if(op=="steer"&&!steer&&!queueIfBusy)throw new InvalidOperationException("Lượt vừa kết thúc. Kiểm tra tin trước khi gửi lại.");
                     if(!permit())throw PermissionRequired();
                     if(steer){
-                        var follow=steeringLane.TryRun(id,()=>AppendDesktop(id,rid,input,text,runningTurn,permit))
+                        var acceptedRevision=Volatile.Read(ref revision);
+                        bool Accepted()=>!storage.Current.Paused&&Authorized(actor,remote)&&Projects().Contains(f)&&
+                            acceptedRevision==Volatile.Read(ref revision)&&scopes.GetValueOrDefault(id)==project&&
+                            !changingThreads.ContainsKey(id)&&(queueIfBusy||allowed());
+                        var follow=steeringLane.TryRun(id,async()=>{
+                            if(!Accepted())return "notSent";
+                            try{await CheckDesktopThread(id,f);}catch(Exception){return "notSent";}
+                            return await AppendDesktop(id,rid,input,text,runningTurn,Accepted,queueIfBusy);
+                        })
                             ??throw new InvalidOperationException("Đang xác nhận các tin bổ sung. Hãy thử lại sau vài giây.");
                         if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=false,steering=true});
-                        _=FinishSteer(id,rid,project,follow,allowed,send);
+                        _=FinishSteer(id,rid,project,follow,allowed,send,actor,remote);
                     }else{
                         await EnqueueDesktop(id,rid,input);
                         if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=true,steering=false});

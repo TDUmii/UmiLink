@@ -30,6 +30,46 @@ internal sealed partial class CodexEngine
         try{CloseBasic(id,writer,disconnected);}
         finally{mutations.Release();}
     }
+    // The writer for a basic turn is already local. Target that exact turn,
+    // never resume a thread or silently start a replacement when it ended.
+    internal static Dictionary<string,object?> TurnModeParameters(string id,string turn,ModelOptions model,JsonElement p)
+    {
+        if(string.IsNullOrWhiteSpace(turn)||turn!=p.Str("expectedTurnId",110)||p.Str("model",100)!=model.Id)
+            throw new InvalidOperationException("Lượt đã thay đổi. Hãy chọn lại cài đặt trong lượt hiện tại.");
+        var (effort,tier)=model.Resolve(p);
+        var changes=new Dictionary<string,object?> {["threadId"]=id,["turnId"]=turn};
+        if(p.Is("changeModel"))changes["model"]=model.Id;
+        if((p.Is("changeModel")||p.Is("changeEffort"))&&effort!="")changes["effort"]=effort;
+        if(p.Is("changeModel")||p.Is("changeSpeed"))changes["serviceTier"]=tier;
+        if(changes.Count<=2)throw new InvalidOperationException("Chọn cài đặt muốn thay đổi.");
+        return changes;
+    }
+    private async Task ChangeBasicMode(JsonElement p,Folder folder,Func<bool> allowed,Action<object> send)
+    {
+        string id=p.Str("thread",110),rid=p.Str("rid",80);
+        if(!Guid.TryParseExact(rid,"D",out _)||!Guid.TryParseExact(id,"D",out _))throw new InvalidOperationException("Không nhận diện được lượt này.");
+        await mutations.WaitAsync(stopQuestions.Token);
+        try{
+            if(!allowed()||storage.Current.Paused||!Projects().Contains(folder)||!Own(id)||scopes.GetValueOrDefault(id)!=folder.Id||
+                changingThreads.ContainsKey(id)||!active.TryGetValue(id,out var current)||current.Project!=folder.Id)
+                throw new InvalidOperationException("Lượt này đã kết thúc hoặc quyền đã thay đổi. Chưa đổi cài đặt.");
+            var model=models.FirstOrDefault(m=>m.Id==p.Str("model",100))??throw new InvalidOperationException("Mô hình không còn khả dụng.");
+            var settings=TurnModeParameters(id,current.Turn,model,p);
+            if(!choices.TryGetValue(id,out var previous)||(!p.Is("changeModel")&&previous.Model!=model.Id))
+                throw new InvalidOperationException("Mô hình đã thay đổi. Hãy mở lại hội thoại.");
+            var (effort,tier)=model.Resolve(p);
+            if(!settings.ContainsKey("effort"))effort=previous.Effort;
+            if(!settings.ContainsKey("serviceTier"))tier=previous.Tier;
+            var writer=Writer(id);
+            if(!allowed())return;
+            var reply=await writer.Request("turn/settings/update",settings,9);
+            if(reply.Str("status")!="applied")throw new InvalidOperationException("Codex không còn xử lý lượt này. Chưa áp dụng thay đổi.");
+            choices[id]=(model.Id,effort,tier);
+            if(allowed()&&Projects().Contains(folder))send(new{kind="desktopModeResult",rid,project=folder.Id,thread=id,
+                turn=current.Turn,model=model.Id,effort,serviceTier=tier,applied=true});
+            Broadcast?.Invoke(new{kind="modeChanged",thread=id,project=folder.Id,model=model.Id,effort,serviceTier=tier});
+        }finally{mutations.Release();}
+    }
     private async Task StartBasic(JsonElement p,Folder f,string id,string rid,string text,object[] input,Func<bool> allowed,Action<object> send)
     {
         var project=f.Id;

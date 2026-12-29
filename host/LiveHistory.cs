@@ -75,6 +75,13 @@ internal sealed class LiveHistory:IDisposable
             }
         }
     }
+    internal void ForgetThread(string id)
+    {
+        lock(gate){
+            foreach(var actor in views.Where(item=>item.Value.Thread==id).Select(item=>item.Key).ToArray())views.Remove(actor);
+            if(views.Count==0&&!disposed)timer?.Change(Timeout.Infinite,Timeout.Infinite);
+        }
+    }
     internal void Reset()
     {
         lock(gate){views.Clear();if(!disposed)timer?.Change(Timeout.Infinite,Timeout.Infinite);}

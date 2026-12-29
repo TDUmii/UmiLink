@@ -99,6 +99,81 @@ internal static class DesktopSteering
         ((InvokePattern)pattern).Invoke();
         return true;
     }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct InputTime { public uint Size;public uint Time; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref InputTime info);
+    private static uint? LastInput()
+    {
+        var input=new InputTime{Size=(uint)System.Runtime.InteropServices.Marshal.SizeOf<InputTime>()};
+        return GetLastInputInfo(ref input)?input.Time:null;
+    }
+    internal static bool EmptyDraft(string value)=>value.Length<64&&value.All(c=>char.IsWhiteSpace(c)||c is '\u200b' or '\ufeff');
+    internal static bool Idle(uint now,uint? last)=>last.HasValue&&unchecked(now-last.Value)>=2400;
+    private static AutomationElement? Document(CodexWindow window)
+    {
+        if(!window.Valid||window.Minimized)return null;
+        var docs=AutomationElement.FromHandle(window.Hwnd).FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().Where(Usable).Take(2).ToArray();
+        return docs.Length==1?docs[0]:null;
+    }
+    private static bool BlankEditor(AutomationElement doc)
+    {
+        var editors=doc.FindAll(TreeScope.Descendants,Editable).Cast<AutomationElement>().Where(Usable).Take(2).ToArray();
+        if(editors.Length!=1||!editors[0].TryGetCurrentPattern(TextPattern.Pattern,out var text))return false;
+        return EmptyDraft(((TextPattern)text).DocumentRange.GetText(64));
+    }
+    internal static bool CanNavigate(AutomationElement root)
+    {
+        if(!Idle(unchecked((uint)Environment.TickCount),LastInput()))return false;
+        var docs=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))
+            .Cast<AutomationElement>().Where(Usable).Take(2).ToArray();
+        return docs.Length==1&&BlankEditor(docs[0])&&
+            !docs[0].FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Menu))
+                .Cast<AutomationElement>().Any(Usable);
+    }
+    internal static bool CanReveal()
+    {
+        try{
+            using var window=CodexWindow.Find();
+            return window==null||window.Minimized||window.Valid&&CanNavigate(AutomationElement.FromHandle(window.Hwnd));
+        }catch(Exception){return false;}
+    }
+    // A link to the current route can be a no-op in Desktop. When idle and
+    // strictly on the verified, draft-free chat, revisit it through the empty
+    // composer. No thread/start, input, keystrokes, clicks or Send/Stop calls.
+    internal static bool RefreshQueue(string id,string title,Func<bool> current)
+    {
+        if(!Guid.TryParseExact(id,"D",out _)||string.IsNullOrWhiteSpace(title)||!current())return false;
+        using var window=CodexWindow.Find();
+        var last=LastInput();
+        if(window==null||!Idle(unchecked((uint)Environment.TickCount),last))return false;
+        var doc=Document(window);
+        if(doc==null||Plain(doc.Current.Name)!=Plain(title)||!BlankEditor(doc)||
+            !doc.FindAll(TreeScope.Descendants,Stops).Cast<AutomationElement>().Any(Usable)||
+            doc.FindAll(TreeScope.Descendants,Actions).Cast<AutomationElement>().Any(Usable)||
+            doc.FindAll(TreeScope.Descendants,new OrCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Menu),
+                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Window))).Cast<AutomationElement>().Any(Usable)
+            ||LastInput()!=last||!current()||Plain(doc.Current.Name)!=Plain(title))return false;
+        Process.Start(new ProcessStartInfo("codex://new"){UseShellExecute=true});
+        for(int i=0;i<24;i++){
+            Thread.Sleep(70);
+            if(LastInput()!=last||!window.Valid||window.Minimized)return false;
+            try{
+                var next=Document(window);
+                if(next==null)continue;
+                string page=Plain(next.Current.Name);
+                if(page==""||page==Plain(title))continue;
+                if(page is not ("ChatGPT" or "Codex"))return false;
+                if(!BlankEditor(next)&&i<14)continue;
+                if(LastInput()!=last||!window.Valid||Plain(next.Current.Name)!=page)return false;
+                // Restore the original route even if the turn completed in transit.
+                Process.Start(new ProcessStartInfo("codex://threads/"+id){UseShellExecute=true});
+                return true;
+            }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException){}
+        }
+        return false;
+    }
     internal static bool Apply(string title,string text,Func<bool> allowed)
     {
         using var window=CodexWindow.Find();
@@ -141,56 +216,72 @@ internal sealed partial class CodexEngine
         var history=await rpc.Request("thread/turns/list",new{threadId=id,limit=4,itemsView="full",sortDirection="desc"},12);
         return ReceiptTurn(history,client);
     }
-    private async Task FinishSteer(string id,string rid,string project,Task<string> pendingInput,Func<bool> permit,Action<object> send)
+    private async Task FinishSteer(string id,string rid,string project,Task<string> pendingInput,Func<bool> permit,Action<object> send,string actor,bool remote)
     {
         try{
             var result=await pendingInput;
+            if(result=="queued")_=EnsureDesktopOpen(id,rid,actor,remote,false);
             if(permit())send(new{kind="steerResult",thread=id,project,rid,result});
             Broadcast?.Invoke(new{kind="changed",project,thread=id});
         }catch(Exception){/* A disconnected peer can confirm from history on reconnect. */}
     }
-    private async Task<string> AppendDesktop(string id,string client,object[] input,string text,string turn,Func<bool> allowed)
+    internal static bool AllowQueue(JsonElement p)=>p.Is("queueIfBusy")&&p.Is("followUp")&&p.Is("desktop");
+    private async Task<string> AppendDesktop(string id,string client,object[] input,string text,string turn,Func<bool> allowed,bool queueIfBusy=false)
     {
         string title=threadTitles.GetValueOrDefault(id,"");
-        bool Current()=>!stopQuestions.IsCancellationRequested&&allowed()&&DesktopTurn(id)==turn&&turn!="";
-        if(title==""||threadTitles.Count(x=>x.Value==title)!=1||!Current())return "notSent";
+        bool Valid()=>!stopQuestions.IsCancellationRequested&&allowed()&&!storage.Current.Paused;
+        bool Current()=>Valid()&&DesktopTurn(id)==turn&&turn!="";
+        bool specific=title!=""&&threadTitles.Count(x=>x.Value==title)==1;
+        bool eligible=specific&&Current();
+        if(!eligible&&!queueIfBusy)return "notSent";
+        if(!Valid())return "notSent";
         try{
             var existing=await rpc.Request("thread/queue/list",new{threadId=id,limit=1},6);
-            if(existing.Get("data").ValueKind!=JsonValueKind.Array||existing.Values("data").Any()||!Current())return "notSent";
+            if(existing.Get("data").ValueKind!=JsonValueKind.Array)return "notSent";
+            eligible=eligible&&!existing.Values("data").Any()&&Current();
         }catch(Exception){return "notSent";}
+        if(!Valid()||!eligible&&!queueIfBusy)return "notSent";
         string queuedId;
         try{queuedId=await EnqueueDesktop(id,client,input);}
         catch(Exception){
-            // The acknowledgement may have been lost after the server added
-            // the message. Reconcile by our client ID, never by the text.
+            // Do not add again when an acknowledgement may have been lost.
             try{
                 var list=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},7);
                 queuedId=list.Values("data").Single(q=>q.Str("clientUserMessageId")==client).Str("id",160);
                 if(queuedId=="")return "review";
-            }catch(Exception){return "review";}
+            }catch(Exception){
+                try{var found=await Receipt(id,client);if(found!="")return found==turn?"steered":"accepted";}
+                catch(Exception){}
+                return "review";
+            }
         }
+        if(!eligible&&queueIfBusy)return "queued";
         bool attempted=false;
         try{
             await desktopInput.WaitAsync(stopQuestions.Token);
             try{
-                for(int i=0;i<10&&Current();i++){
+                for(int i=0;i<11&&Current();i++){
                     var list=await rpc.Request("thread/queue/list",new{threadId=id,limit=2},6);
                     var rows=list.Values("data").ToArray();
                     if(rows.Length!=1||rows[0].Str("id")!=queuedId||rows[0].Str("clientUserMessageId")!=client)break;
-                    if(i==1&&Guid.TryParseExact(id,"D",out _)&&Current())
-                        Process.Start(new ProcessStartInfo("codex://threads/"+id){UseShellExecute=true});
                     if(await Task.Run(()=>DesktopSteering.Apply(title,text,Current))){attempted=true;break;}
-                    await Task.Delay(i<2?170:320,stopQuestions.Token);
+                    if(i==1&&Guid.TryParseExact(id,"D",out _)&&DesktopSteering.CanReveal()&&Current())
+                        Process.Start(new ProcessStartInfo("codex://threads/"+id){UseShellExecute=true});
+                    if(i==4&&Current())await Task.Run(()=>DesktopSteering.RefreshQueue(id,title,Current));
+                    await Task.Delay(i<2?150:300,stopQuestions.Token);
                 }
             }finally{desktopInput.Release();}
             if(attempted)for(int i=0;i<12;i++){
                 await Task.Delay(200,stopQuestions.Token);
                 if(!(await QueueState(id)).Any(q=>q.Client==client))break;
             }
-        }catch(Exception){/* A window closing or changing focus still needs safe withdrawal below. */}
+        }catch(Exception){/* Reconcile the exact queued submission even if the window closed. */}
         try{
             var left=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},7);
             if(left.Values("data").Any(q=>q.Str("id")==queuedId&&q.Str("clientUserMessageId")==client)){
+                // A normal phone follow-up may stay on the original PC chat.
+                // Timed sends and legacy clients retain their original contract.
+                if(queueIfBusy)return "queued";
                 var removed=await rpc.Request("thread/queue/delete",new{threadId=id,queuedSubmissionId=queuedId},7);
                 if(removed.Is("deleted"))return "withdrawn";
             }

@@ -31,6 +31,7 @@ internal sealed partial class CodexEngine
     }
     public void RevokeScheduled(string actor,bool remoteOnly=false)
     {
+        threadJobs?.Revoke(actor,remoteOnly);
         schedule?.Revoke(actor,remoteOnly);
         ScheduleChanged();
     }
@@ -77,6 +78,7 @@ internal sealed partial class CodexEngine
             var f=Project(p.Str("project",40));
             var thread=p.Str("thread",110);var text=p.Str("text",MessageSchedule.TextLimit+1);
             if(text.Length>MessageSchedule.TextLimit)throw new InvalidOperationException("Tin hẹn gửi dài tối đa 12.000 ký tự.");
+            if(changingThreads.ContainsKey(thread))throw new InvalidOperationException("PC đang cập nhật hội thoại này.");
             await CheckDesktopThread(thread,f);
             if(!allowed()||!Authorized(actor,remote))return;
             if(!Authorized(owner,needsInternet))throw PermissionRequired();
@@ -260,6 +262,7 @@ internal sealed partial class CodexEngine
             if(stopQuestions.IsCancellationRequested||!Authorized(actor,remote)||storage.Current.Paused)return;
             if(!fresh&&!(await QueueState(id)).Any(q=>q.Client==rid))return;
             if(!Guid.TryParseExact(id,"D",out var thread))return;
+            if(!fresh&&!DesktopSteering.CanReveal())return;
             Process.Start(new ProcessStartInfo("codex://threads/"+thread.ToString("D")){UseShellExecute=true});
         }
         catch(Exception){/* Receipt already exists. Never send the same prompt twice. */}

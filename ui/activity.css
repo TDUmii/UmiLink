@@ -76,3 +76,34 @@
 .speed-row>.lucide-zap{color:var(--gold)}
 .option-subtitle,.sheet p.mode-fine{font-size:12px;color:var(--muted);line-height:1.6;margin:4px 0 10px}
 .sheet p.mode-fine{margin:12px 0 0}
+
+/* Same discrete levels as the Codex energy control. The full rail is a native
+   range so touch drags, arrow keys and accessibility use the same values. */
+.energy-picker{display:grid;gap:16px;padding:3px 0 1px}
+.energy-current{display:flex;position:relative;align-items:center;justify-content:center;min-height:57px;text-align:center}
+.energy-current>span{display:grid;gap:1px;padding:0 40px}
+.energy-current small{font-size:12px;font-weight:500;color:var(--muted);line-height:1.5}
+.energy-current strong{font-size:23px;color:var(--text);line-height:1.4;font-weight:600;letter-spacing:-.65px}
+.energy-current button{position:absolute;inset-inline-end:0;width:44px;height:44px;border-radius:50%;background:var(--surface2);color:var(--muted)}
+.energy-rail{position:relative;padding:0 1px;touch-action:pan-y;direction:ltr}
+.energy-track{position:absolute;pointer-events:none;top:21px;left:14px;right:14px;background:var(--line2);border-radius:10px;height:6px;display:flex;align-items:center;justify-content:space-between}
+.energy-track i{position:absolute;left:0;top:0;bottom:0;background:var(--solid);border-radius:inherit}
+.energy-track b{position:relative;display:block;width:5px;height:5px;border-radius:100%;background:var(--quiet);box-shadow:0 0 0 3px var(--line2)}
+.energy-track b.on{background:var(--surface);box-shadow:0 0 0 3px var(--solid)}
+.energy-rail input[type=range]{display:block;position:relative;width:100%;height:48px;margin:0;appearance:none;-webkit-appearance:none;padding:0;cursor:pointer;touch-action:pan-y;background:none;accent-color:var(--solid);border-radius:12px}
+.energy-rail input::-webkit-slider-runnable-track{height:6px;background:transparent}
+.energy-rail input::-webkit-slider-thumb{-webkit-appearance:none;height:26px;width:26px;margin-top:-10px;background:var(--solid);border:4px solid var(--surface);box-shadow:0 0 0 1px var(--solid),0 2px 6px #090a1a33;border-radius:50%;transition:box-shadow .12s}
+.energy-rail input:active::-webkit-slider-thumb{box-shadow:0 0 0 6px color-mix(in srgb,var(--solid) 18%,transparent)}
+.energy-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:0 2px}
+.energy-options{display:flex;gap:9px}
+.energy-options:empty{display:none}
+.energy-options button{flex:1;gap:7px;border-radius:15px;min-height:48px;font-size:14px;font-weight:550;background:var(--surface2);border:1px solid var(--line);white-space:nowrap}
+.energy-options button svg:first-child{width:19px;height:19px}
+.energy-options button svg:last-child:not(:only-child){width:15px;height:15px}
+.energy-options .continuous[aria-pressed=true]{color:var(--primary);background:var(--tint);border-color:color-mix(in srgb,var(--primary) 42%,transparent)}
+.energy-options .boost[aria-pressed=true]{color:var(--gold);background:var(--gold-bg);border-color:color-mix(in srgb,var(--gold) 40%,transparent)}
+.energy-options .boost[aria-pressed=true] svg:first-child{fill:currentColor}
+.sheet p.energy-hint,.sheet p.energy-error{margin:-3px 1px 0;font-size:12.5px;line-height:1.6}
+.sheet p.energy-error{color:var(--gold);margin-top:4px}
+.energy-picker>.btn{min-height:48px;border-radius:15px}
+@media(max-width:345px){.energy-options button{font-size:13px;gap:5px}.energy-options button svg:last-child:not(:only-child){display:none}}

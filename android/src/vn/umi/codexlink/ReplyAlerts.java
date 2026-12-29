@@ -13,7 +13,10 @@ import java.util.*;
 final class ReplyAlerts {
     private static final String CHANNEL="umi.codex.replies.v1";
     private static final String OPEN="vn.umi.codexlink.ANSWER";
-    private static final int REQUEST=173,ID=7170;
+    private static final String JOBS="umi.codex.batches.v1",OPEN_JOB="vn.umi.codexlink.JOB";
+    private static final int REQUEST=173,ID=7170,JOB_ID=7172;
+    private boolean canManage,jobListReady;
+    private String requestedJob="",requestedJobHost="";
     private final MainActivity activity;
     private final NotificationManager manager;
     private final SharedPreferences prefs;
@@ -33,6 +36,9 @@ final class ReplyAlerts {
         replies.setDescription("Chỉ khi có câu hỏi hoặc yêu cầu xác nhận chưa xử lý.");
         replies.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         manager.createNotificationChannel(replies);
+        NotificationChannel batches=new NotificationChannel(JOBS,"Kết quả xóa hội thoại",NotificationManager.IMPORTANCE_DEFAULT);
+        batches.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        manager.createNotificationChannel(batches);
         ConnectedService.register(this);
         // A fresh activity must not leave notifications from a terminated session.
         try{for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications())
@@ -53,7 +59,7 @@ final class ReplyAlerts {
     }
     boolean holding(){return running;}
     private void state(){
-        if(!destroyed)activity.emit(Link.obj("kind","alertSettings","enabled",enabled(),"granted",granted(),"running",running,"background",backgroundEnabled()).toString());
+        if(!destroyed)activity.emit(Link.obj("kind","alertSettings","enabled",enabled(),"granted",granted(),"running",running,"jobs",jobsGranted(),"background",backgroundEnabled()).toString());
     }
     void visible(boolean on){
         visible=on;
@@ -84,15 +90,15 @@ final class ReplyAlerts {
     void permission(int code){if(code==REQUEST){permissionPending=false;manage();}}
     void packet(JSONObject p){
         String kind=p.optString("kind");
-        if(!"mobile".equals(kind)&&!"state".equals(kind))return;
+        if(!"mobile".equals(kind)&&!"state".equals(kind)&&!"threadJob".equals(kind)&&!"threadJobs".equals(kind)&&!"controls".equals(kind))return;
         handler.post(()->{
             if(destroyed)return;
             if("mobile".equals(kind)){
                 String next=p.optString("selected");
                 boolean online="online".equals(p.optString("status"));
                 boolean change=!next.equals(host);
-                if(change){clear();seen.clear();host=next;}
-                if(change||!online){pending=new JSONArray();hydrated=false;}
+                if(change){clearJobs(host);clear();seen.clear();host=next;}
+                if(change||!online){pending=new JSONArray();hydrated=false;canManage=false;jobListReady=false;}
                 if(online!=connected||change){
                     connected=online;
                     if(online)handler.removeCallbacks(timeout);
@@ -103,7 +109,18 @@ final class ReplyAlerts {
                     }
                     manage();
                 }
-            }else if(connected){
+            }else if(connected&&"controls".equals(kind)&&host.equals(p.optString("host"))){
+                canManage=p.optBoolean("desktopChat");
+                if(!canManage){clearJobs(host);jobListReady=false;}
+            }else if(connected&&("threadJob".equals(kind)||"threadJobs".equals(kind))){
+                if(!host.equals(p.optString("host"))||!canManage)return;
+                if("threadJob".equals(kind))job(p.optJSONObject("job"));
+                else{
+                    JSONArray rows=p.optJSONArray("jobs");if(rows==null||rows.length()>8)return;
+                    for(int i=0;i<rows.length();i++)job(rows.optJSONObject(i));
+                    jobListReady=true;deliverJob();
+                }
+            }else if(connected&&"state".equals(kind)){
                 pending=p.optJSONArray("pending");if(pending==null)pending=new JSONArray();
                 hydrated=true;
                 sync();deliverTap();
@@ -162,7 +179,63 @@ final class ReplyAlerts {
         if(!first&&Build.VERSION.SDK_INT>=26)message.setGroup("umi.reconnected").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
         manager.notify("reply:"+key,ID,message.build());
     }
+    private boolean jobsGranted(){
+        NotificationChannel ch=manager.getNotificationChannel(JOBS);
+        return granted()&&ch!=null&&ch.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
+    private void job(JSONObject row){
+        if(row==null||!row.optBoolean("complete")||!"delete".equals(row.optString("action"))||!row.optBoolean("alert"))return;
+        String key=row.optString("id");
+        if(!validJob(key))return;
+        String tag="batch:"+host+":"+key;
+        if(row.optBoolean("seen")){manager.cancel(tag,JOB_ID);return;}
+        if(visible||!running||!jobsGranted()||!connected||!canManage)return;
+        int total=row.optInt("total"),ok=row.optInt("success",-1);
+        if(total<1||total>50||ok<0||ok>total)return;
+        // Bounded receipt IDs only. No conversation names, paths or message text.
+        LinkedHashSet<String> ids=new LinkedHashSet<>(Arrays.asList(prefs.getString("batch-alerts","").split(",")));
+        ids.remove("");
+        if(!ids.add(key))return;
+        while(ids.size()>16)ids.remove(ids.iterator().next());
+        String title="Đã xóa "+ok+"/"+total+" hội thoại";
+        String note=ok==total?"Xong. Chạm để xem kết quả.":"Còn "+(total-ok)+" mục. Chạm để xem chi tiết.";
+        Intent intent=new Intent(activity,MainActivity.class).setAction(OPEN_JOB)
+            .setData(new Uri.Builder().scheme("umilink").authority("jobs").appendPath(host).appendPath(key).build())
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent tap=PendingIntent.getActivity(activity,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        int icon=activity.getResources().getIdentifier("ic_reply_notice","drawable",activity.getPackageName());
+        Notification pub=new Notification.Builder(activity,JOBS).setSmallIcon(icon).setContentTitle("Umi Link")
+            .setContentText("Có kết quả tác vụ trên PC.").build();
+        try{
+            manager.notify(tag,JOB_ID,new Notification.Builder(activity,JOBS).setSmallIcon(icon).setCategory(Notification.CATEGORY_STATUS)
+                .setContentTitle(title).setContentText(note).setContentIntent(tap).setAutoCancel(true).setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(pub).setTimeoutAfter(24*60*60*1000L).build());
+            prefs.edit().putString("batch-alerts",String.join(",",ids)).apply();
+        }catch(RuntimeException ignored){}
+    }
+    private static boolean validJob(String key){
+        return key.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    }
+    private void clearJobs(String computer){
+        if(computer.isEmpty())return;
+        try{for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications())
+            if(n.getId()==JOB_ID&&n.getTag()!=null&&n.getTag().startsWith("batch:"+computer+":"))manager.cancel(n.getTag(),JOB_ID);
+        }catch(RuntimeException ignored){}
+    }
+    private void deliverJob(){
+        if(!visible||destroyed||requestedJob.isEmpty()||!connected||!activity.bridgeReady()||!hydrated||!canManage||!jobListReady)return;
+        if(requestedJobHost.equals(host))activity.emit(Link.obj("kind","focusJobs","host",host,"job",requestedJob).toString());
+        else activity.emit(Link.obj("kind","toast","message","Kết quả thuộc máy tính khác.").toString());
+        requestedJob="";requestedJobHost="";
+    }
     void tap(Intent intent){
+        if(intent!=null&&OPEN_JOB.equals(intent.getAction())){
+            Uri target=intent.getData();
+            if(target==null||!"umilink".equals(target.getScheme())||!"jobs".equals(target.getAuthority()))return;
+            List<String> route=target.getPathSegments();
+            if(route.size()!=2||!route.get(0).matches("[A-F0-9]{24}")||!validJob(route.get(1)))return;
+            requestedJobHost=route.get(0);requestedJob=route.get(1);deliverJob();return;
+        }
         if(intent==null||!OPEN.equals(intent.getAction()))return;
         Uri uri=intent.getData();
         if(uri==null||!"umilink".equals(uri.getScheme())||!"reply".equals(uri.getAuthority()))return;
@@ -171,6 +244,7 @@ final class ReplyAlerts {
         requestedHost=parts.get(0);requested=parts.get(1);deliverTap();
     }
     private void deliverTap(){
+        deliverJob();
         if(!visible||destroyed||requested.isEmpty()||!connected||!hydrated||!activity.bridgeReady())return;
         boolean found=false;
         if(requestedHost.equals(host))for(int i=0;i<pending.length();i++){

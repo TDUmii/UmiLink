@@ -33,3 +33,40 @@
 .selection-actions .btn.pin-group{color:var(--primary);background:var(--tint)}
 .selection-actions:has(.pin-group) .btn{flex:1 1 auto;padding-inline:5px;font-size:12px;gap:5px;white-space:nowrap}
 @media(max-width:360px){.selection-actions:has(.pin-group){gap:4px}.selection-actions:has(.pin-group) .btn svg{height:14px;width:14px}}
+
+.thread-menu .thread-targets{max-height:min(28dvh,254px);overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;scrollbar-width:thin}
+.batch-confirm{display:grid;gap:6px;padding:12px 14px;background:var(--tint);border-radius:14px;font-size:13px;line-height:1.5}
+.batch-confirm b{color:var(--primary);font-weight:550}
+.batch-confirm small{font-size:12px;color:var(--muted)}
+.batch-confirm>div{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:40px}
+.batch-shortcut,.batch-head,.batch-toast,.batch-toast>button:first-child,.batch-icon{display:flex;align-items:center;gap:10px}
+.batch-shortcut{position:relative;width:100%;flex:none;min-height:44px;padding:6px 11px;background:var(--surface2);border-radius:12px;overflow:hidden;font-size:13px;margin:2px 0 9px}
+.batch-shortcut.processing{color:var(--primary);background:var(--tint)}
+.batch-shortcut>i{position:absolute;inset:auto auto 0 0;height:2px;background:var(--primary);transition:width .2s ease}
+.batch-shortcut span{flex:1;text-align:left}
+.batch-shortcut small{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.batch-shortcut>svg,.batch-toast svg,.batch-head svg{width:18px;height:18px;flex:none}
+.batch-shortcut>svg:last-of-type,.batch-head>svg{color:var(--muted);width:16px;height:16px}
+.batch-toast{position:fixed;z-index:67;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);background:var(--surface3);border:1px solid var(--line2);border-radius:18px;box-shadow:var(--shadow);max-width:calc(100% - 24px);width:max-content;gap:0;padding:1px 3px}
+.batch-toast>button:first-child{min-height:46px;font-size:13px;line-height:1.45;text-align:left;padding:9px 5px 9px 11px;overflow-wrap:anywhere}
+.batch-toast>button svg:first-child{color:var(--primary)}
+.batch-toast .icon-btn{flex:none;min-width:42px;min-height:44px}
+.batch-list{display:grid;gap:10px;min-width:0}
+.batch-entry{border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0;background:var(--side)}
+.batch-head{width:100%;padding:13px;text-align:left;min-height:64px}
+.batch-head[aria-expanded=true]>svg{transform:rotate(90deg)}
+.batch-head>span:nth-child(2){display:grid;gap:3px;flex:1;min-width:0}
+.batch-head b,.batch-issue b{font-size:14px;line-height:1.45;font-weight:550;overflow-wrap:anywhere}
+.batch-head small{font-size:12px;color:var(--muted)}
+.batch-icon{width:34px;height:34px;flex:none;justify-content:center;border-radius:11px;color:var(--primary);background:var(--tint)}
+.batch-entry progress{width:calc(100% - 26px);height:4px;display:block;margin:0 13px 13px;accent-color:var(--primary);border-radius:4px;overflow:hidden}
+.batch-detail{padding:0 13px 13px;display:grid;gap:11px;overflow-wrap:anywhere}
+.batch-count{display:flex;gap:5px 12px;flex-wrap:wrap;line-height:1.6}
+.batch-count b{font-size:12px;font-weight:500;color:var(--muted)}
+.batch-count b:first-child{color:var(--mint)}
+.sheet .batch-detail p,.sheet .batch-foot,.sheet .batch-problem{font-size:12.5px;line-height:1.6;margin:0}
+.sheet .batch-foot{text-align:center;padding:6px 0}
+.sheet .batch-problem{color:var(--gold)}
+.batch-issue{padding-top:10px;border-top:1px solid var(--line)}
+.batch-issue b{display:block;font-size:13px;margin-bottom:3px}
+@media(prefers-reduced-motion:reduce){.batch-shortcut>i{transition:none}}

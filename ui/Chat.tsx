@@ -111,6 +111,35 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const steering=useRef(new Map<string,Draft>())
  const [steerCount,markSteer]=useState(0)
  const shared=desktopChat&&!!id&&!running
+ const basicMode=!!running&&!!state.turnModes
+ const syncMode=shared&&!!state.desktopModes||basicMode
+ const [syncing,setSyncing]=useState(false),[modeProblem,setModeProblem]=useState('')
+ const modeRequest=useRef(''),modeDeadline=useRef(0)
+ useEffect(()=>{
+   modeRequest.current='';setSyncing(false);setModeProblem('')
+   return()=>clearTimeout(modeDeadline.current)
+ },[project,id,syncMode,online,running?.turn])
+ const modeTurn=useRef('')
+ const openMode=(name:string)=>{modeTurn.current=running?.turn||'';setModeProblem('');modal(name)}
+ useEffect(()=>{
+   if(!['model','effort','speed'].includes(dialog))return
+   if(modeTurn.current!==(running?.turn||'')||!online||!can){
+     modal('');warn('Lượt hoặc kết nối đã thay đổi. Chọn lại cài đặt để áp dụng.')
+   }
+ },[running?.turn,online,can,dialog])
+ function applyMode(value:string,speed:string,model?:string){
+   if(!syncMode||!id||!selected||!can||modeRequest.current||current.archived||modeTurn.current!==(running?.turn||''))return
+   const rid=uid()
+   modeRequest.current=rid;setSyncing(true);setModeProblem('')
+   send(basicMode?'turnMode':'desktopMode',{rid,thread:id,project,model:model||selected.id,effort:value,serviceTier:speed,
+     changeModel:!!model,expectedTurnId:running?.turn,
+     changeEffort:dialog==='effort'&&(!basicMode||value!==effort||speed===tier),changeSpeed:dialog==='speed'||dialog==='effort'&&speed!==tier})
+   clearTimeout(modeDeadline.current)
+   modeDeadline.current=window.setTimeout(()=>{
+     if(modeRequest.current!==rid)return
+     modeRequest.current='';setSyncing(false);setModeProblem('Chưa có xác nhận. Kiểm tra lại mức trên PC.')
+   },16000)
+ }
  const busyIds=new Set([...state.active.map(t=>t.thread),...(state.desktopActive||[]),...state.pending.map(t=>t.thread)])
  const actions=useThreadActions(visible&&(!mobile||!detail),desktopChat&&can,busyIds,row=>pickThread(row,row.project),mobile?phone?.selected||'':'windows')
  const [queue,setQueue]=useState<QueueRow[]>([]),[receipt,receiptText]=useState('')
@@ -215,7 +244,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    const draft:Draft={rid:uid(),text:text.trim(),prev:id,project,time:Date.now(),image:image||undefined}
    queued.current=draft;setWaiting(true);warn('');interrupt(false);setLost('');modal('')
    attach('');attachments.current.delete(project+':'+id);edit('');removeDraft(draftKey(project,id));stick(true);tail.current=true
-   send(liveTurn?'steer':'send',{rid:draft.rid,followUp:true,thread:id,project,text:draft.text,image:draft.image,model:selected?.id,effort,serviceTier:tier,
+   send(liveTurn?'steer':'send',{rid:draft.rid,followUp:true,queueIfBusy:desktopChat&&!running&&!!id,thread:id,project,text:draft.text,image:draft.image,model:selected?.id,effort,serviceTier:tier,
       desktop:desktopChat&&!running})
    window.setTimeout(()=>{if(queued.current?.rid===draft.rid){
      lostImage.current=draft.image||'';setLost(draft.text);queued.current=null;setWaiting(false);warn('Chưa nhận được xác nhận gửi. Kiểm tra lịch sử trước khi thử lại.')
@@ -317,11 +346,32 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   return()=>document.removeEventListener('keydown',key)
  })
  usePackets(p=>{
+  if(p.kind==='modeChanged'&&p.thread===activeId.current&&p.project===project&&syncMode&&state.models.some(m=>m.id===p.model)){
+    mode.synced({model:p.model,effort:p.effort,tier:p.serviceTier});return
+  }
+  if(modeRequest.current&&p.rid===modeRequest.current&&(p.kind==='desktopModeResult'||p.kind==='error')){
+    modeRequest.current='';clearTimeout(modeDeadline.current);setSyncing(false)
+    if(p.thread!==activeId.current||p.project!==project||!syncMode)return
+    if(p.kind==='error'){
+       if(dialog==='effort'||dialog==='speed'||dialog==='model')setModeProblem(p.message)
+       else warn(p.message)
+    }else{
+       mode.synced({model:p.model,effort:p.effort,tier:p.serviceTier})
+       if(dialog==='effort'||dialog==='speed'||dialog==='model')modal('')
+       setModeProblem('');receiptText((p.applied?'Áp dụng từ bước tiếp theo':'Đã đồng bộ với Codex PC')+' · '+modelName(p.model)+' · '+(efforts[p.effort]||p.effort)+(p.serviceTier==='priority'?' · Fast':p.serviceTier==='ultrafast'?' · Ultrafast':''))
+    }
+    return
+  }
   if(p.kind==='steerResult'&&steering.current.has(p.rid)){
     const draft=steering.current.get(p.rid)!
     steering.current.delete(p.rid);markSteer(steering.current.size)
     if(p.project===project&&p.thread===activeId.current){
       if(p.result==='steered')receiptText('Đã bổ sung vào lượt đang chạy')
+      else if(p.result==='queued'){
+        acceptedAt.current=Date.now()
+        setQueue(old=>old.some(x=>x.client===draft.rid)?old:[...old,{client:draft.rid,text:draft.text}])
+        receiptText('Tin đang chờ trong đúng hội thoại trên PC')
+      }
       else if(p.result==='accepted')receiptText('Lượt trước vừa kết thúc · Codex đã nhận tin')
       else if(p.result==='withdrawn'||p.result==='notSent'){
         lostImage.current=draft.image||'';setLost(draft.text);warn(p.result==='notSent'?'Chưa gửi. Kiểm tra lượt chạy, tên chat và tin đang chờ trên Codex PC.':'Chưa thể bổ sung vào lượt đang chạy. Đã rút tin khỏi hàng đợi.')
@@ -330,6 +380,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
     }else if(p.result==='withdrawn'||p.result==='notSent'){rememberDraft(draftKey(draft.project,draft.prev),draft.text,'');receiptText('Chưa gửi được tin bổ sung ở hội thoại trước')}
     return
   }
+  if(p.kind==='threadListChanged'&&!state.library&&visible){clearTimeout(reload.current);reload.current=window.setTimeout(()=>updateList(),180);return}
   if(p.kind==='threadChanged'){
     setList(old=>old.filter(t=>t.id!==p.thread))
     if(p.action==='delete'){
@@ -344,7 +395,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
         else warn('Hội thoại đã xóa. Nội dung chưa gửi được giữ trong ô soạn tin.')
       }else setCurrent(old=>({...old,archived:p.action==='archive'}))
     }
-    if(!state.library&&p.project===project){clearTimeout(reload.current);reload.current=window.setTimeout(()=>updateList(),380)}
+    if(!p.batch&&!state.library&&p.project===project){clearTimeout(reload.current);reload.current=window.setTimeout(()=>updateList(),380)}
     return
   }
   if(p.kind==='historyChanged'){
@@ -397,7 +448,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
         if(!steering.current.delete(draft.rid))return
         markSteer(steering.current.size)
         if(activeId.current===draft.prev)warn('Chưa xác nhận được tin bổ sung. Hãy kiểm tra trong chat.')
-      },40000)
+      },70000)
     }else if(draft&&p.queued){
       acceptedAt.current=Date.now()
       setQueue(old=>old.some(x=>x.client===draft.rid)?old:[...old,{client:draft.rid,text:draft.text}])
@@ -479,7 +530,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    </div>
   </div>
  const talk=<div className="talk">
-  {mobile?<><MobileBar shared={shared} title={id?current.title:''} model={selected?modelName(selected.id):''} drawerOpen={()=>{(document.activeElement as HTMLElement)?.blur();setDetail(false)}} pickModel={()=>modal(shared?'reader':'model')} newChat={()=>createIn()} actions={()=>modal('reader')} hasWork={hasApprovals} canPick={!!selected&&!running&&!waiting}/>
+  {mobile?<><MobileBar shared={shared&&!syncMode} title={id?current.title:''} model={selected?modelName(selected.id):''} drawerOpen={()=>{(document.activeElement as HTMLElement)?.blur();setDetail(false)}} pickModel={()=>openMode(shared&&!syncMode?'reader':'model')} newChat={()=>createIn()} actions={()=>modal('reader')} hasWork={hasApprovals} canPick={!!selected&&(!running||basicMode)&&!waiting&&!syncing&&!current.archived}/>
    {finding?<div className="phone-find"><Search/><input ref={findField} value={needle} onChange={e=>{findText(e.target.value);moveTo(0)}} onKeyDown={e=>{if(e.key==='Enter')moveTo(v=>(v+1)%Math.max(matches.length,1))}} placeholder="Tìm trong tin đã tải" aria-label="Tìm trong hội thoại"/>
     {needle&&<small>{matches.length?position%matches.length+1:0}/{matches.length}</small>}
     <IconButton label="Kết quả trước" disabled={!matches.length} onClick={()=>moveTo(p=>(p-1+matches.length)%matches.length)}><ChevronUp/></IconButton>
@@ -537,8 +588,8 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
       }}/>
     <div className="composer-tools">
      {mobile?<IconButton className="attach-file" label="Thêm vào tin nhắn" disabled={!can||waiting||converting} onClick={()=>modal('plus')}>{converting?<LoaderCircle className="spin"/>:<Plus/>}</IconButton>:<IconButton className="attach-file" label="Đính kèm ảnh" disabled={!can||waiting||converting} onClick={selectImage}>{converting?<LoaderCircle className="spin"/>:<Paperclip/>}</IconButton>}
-     {shared?<button className="follow-desktop" onClick={()=>modal('reader')} aria-label="Theo cài đặt Codex PC"><i/><span>Codex PC</span><ChevronDown/></button>:
-      <TurnControls value={mode} disabled={!selected||!!running||waiting} modal={modal}/>}
+     {shared&&!syncMode?<button className="follow-desktop" onClick={()=>modal('reader')} aria-label="Theo cài đặt Codex PC"><i/><span>Codex PC</span><ChevronDown/></button>:
+      <TurnControls value={mode} disabled={!selected||!!running&&!basicMode||waiting||syncing||!can||hydrating} modal={openMode}/>}
      <span className="grow"/>
      {mobile&&phone?.voiceReady&&<IconButton className="voice-key" label="Nhập bằng giọng nói" disabled={!can||waiting} onClick={startVoice}><Mic/></IconButton>}
      {running&&<IconButton className="stop-btn" label="Dừng tác vụ" onClick={()=>send('stop',{thread:id,project})}><Square fill="currentColor"/></IconButton>}
@@ -569,7 +620,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
      <Row icon={<FolderOpen/>} title={id?'Chat mới ở dự án khác':'Chọn dự án'} sub={folder?.name} action={()=>modal('create')}/>
    </Sheet>:dialog==='photo'&&media&&visible?<MediaViewer view={media} close={close}/>:dialog==='reader'?<Sheet title="Tùy chọn hội thoại" icon={<MessageSquare/>} close={close}>
      {(mobile||desktopChat)&&<div className="selected-thread-info"><b>{id?current.title:'Cuộc trò chuyện mới'}</b><small>{folder?.name} · {desktopChat?'Codex PC':folder?.write?'Được sửa tệp':'Chỉ đọc tệp'}</small></div>}
-     {shared&&<div className="desktop-note"><Monitor/><span>{current.model&&<b>{modelName(current.model)}{current.effort?' · '+(efforts[current.effort]||current.effort):''}<br/></b>}Mô hình, tốc độ và quyền chạy lệnh theo phiên Codex Desktop.</span></div>}
+     {shared&&<div className="desktop-note"><Monitor/><span>{current.model&&<b>{modelName(current.model)}{current.effort?' · '+(efforts[current.effort]||current.effort):''}<br/></b>}{syncMode?'Chạm tên mô hình phía trên để đổi. Suy luận và Fast nằm ở ô soạn tin.':'Mô hình, tốc độ và quyền chạy lệnh theo phiên Codex Desktop.'}</span></div>}
      {desktopChat&&id&&!current.archived&&<Row title="Hẹn gửi" icon={<AlarmClock/>} action={()=>modal('schedule')}/>}
      {desktopChat&&<Row title="Tin nhắn đã hẹn" icon={<CalendarClock/>} action={()=>modal('agenda')}/>}
      {id&&<Row title="Tìm trong hội thoại" icon={<TextSearch/>} action={()=>{close();startFind(true)}}/>}
@@ -583,7 +634,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    </Sheet>:dialog==='projects'?<Sheet title="Chọn dự án" close={close} icon={<FolderClosed/>}>
      <div className="option-list">{state.projects.map(f=><Row key={f.id} title={f.name} icon={<FolderClosed/>} color="gold" sub={desktopChat?'Theo quyền Codex PC':f.write?'Được sửa tệp':'Chỉ đọc'} end={f.id===project?<Check className="color-mint"/>:<ChevronRight/>} action={()=>switchProject(f.id)}/>)}</div>
      {!mobile?<Button className="full" onClick={()=>{close();manage()}}><Plus/>Quản lý dự án</Button>:<p className="fine">Thêm thư mục hoặc đổi quyền trong mục Dự án trên PC.</p>}
-   </Sheet>:['model','effort','speed'].includes(dialog)?<TurnSheet type={dialog} models={state.models} value={mode} close={close}/>:null}
+   </Sheet>:['model','effort','speed'].includes(dialog)?<TurnSheet type={dialog} models={state.models} value={mode} desktop={syncMode?{apply:applyMode,busy:syncing,error:modeProblem,basic:basicMode}:undefined} close={close}/>:null}
  </div>
 }
 function MonitorIcon(){return <SquareTerminal/>}

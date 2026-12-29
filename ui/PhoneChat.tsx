@@ -101,7 +101,7 @@ export function MobileBar({title,model,drawerOpen,pickModel,newChat,actions,hasW
     {hasWork&&<Dot/>}
    </IconButton>
    <button className="chat-model-title" aria-label={shared?'Thông tin phiên Codex PC':'Chọn mô hình Codex'} onClick={pickModel} disabled={!canPick}>
-    <b>Codex<ChevronDown/></b>{(title||model)&&<small>{title||model}</small>}
+    <b>{title&&model&&!shared?model:'Codex'}<ChevronDown/></b>{(title||model)&&<small>{title||model}</small>}
    </button>
    <div className="grow"/>
    <IconButton label="Cuộc trò chuyện mới" onClick={newChat}><SquarePen/></IconButton>

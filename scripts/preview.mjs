@@ -9,9 +9,9 @@ try{
   if(mobile){
     await page.evaluate(()=>window.qa.message({kind:'controls',power:true,registered:true,remote:true,busy:false,pending:null,desktopChat:true}))
     await page.locator('.effort-selector').click()
-    await page.locator('.mode-options .pick-row').filter({hasText:'Liên tục'}).click()
-    await page.locator('.speed-choice').click()
-    await page.locator('.mode-options .pick-row').filter({hasText:'Fast'}).click()
+    await page.locator('.energy-options .continuous').click()
+    await page.locator('.energy-options .boost').click()
+    await page.getByRole('button',{name:'Xong',exact:true}).click()
     await page.waitForTimeout(240)
   }
   if(!mobile){
@@ -199,10 +199,10 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.7.1',latest:'1.7.1'}),mobile)
+  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.8.0',latest:'1.8.0'}),mobile)
   await snap(mobile?'android-updates':'windows-updates')
   if(!mobile){
-    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.7.0',latest:'1.7.1',size:83000000}))
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.7.1',latest:'1.8.0',size:83000000}))
     await snap('windows-available')
   }
   if(faults.length)throw Error(faults.join('\n'))

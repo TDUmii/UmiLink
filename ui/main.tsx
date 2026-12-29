@@ -19,6 +19,7 @@ import './onboarding.css'
 import './conversation.css'
 import './media.css'
 import './thread-actions.css'
+import {ThreadJobCenter} from './ThreadJobs'
 import {TerminalConsent} from './Terminal'
 import './terminal.css'
 import type {Controls} from './link'
@@ -56,6 +57,7 @@ function App(){
   else if(p.kind==='powerError'&&p.rid!=='enroll'&&!document.querySelector('.power-target'))notify(p.message,true)
   else if(p.kind==='powerAck'&&p.cancelled)notify('Đã hủy thao tác nguồn.')
   else if(p.kind==='alertSettings')setAlerts(p as unknown as Alerts)
+  else if(p.kind==='focusJobs'&&p.host===known.current){go('chats');setDetail(true)}
   else if(p.kind==='focusReply'&&p.host===known.current&&p.ticket){go('chats');setDetail(true);selectReply(p.ticket)}
   else if(p.kind==='desktopActivity')sync(prev=>({...prev,desktopActive:p.threads}))
   else if(p.kind==='state')sync(p as unknown as State)
@@ -78,7 +80,7 @@ function App(){
   }else if(p.kind==='stats')setPhone(old=>old?{...old,stats:p.link}:old)
   else if(p.kind==='toast')notify(p.message)
   else if(p.kind==='usbBusy')usbWait(p.value)
-  else if(p.kind==='error'&&(!p.rid||page!=='chats'||!detail&&mobile))notify(p.message,true)
+  else if(p.kind==='error'&&p.op!=='threadJobs'&&(!p.rid||page!=='chats'||!detail&&mobile))notify(p.message,true)
  })
  useEffect(()=>{
    const full=()=>notify('Đã có 32 bản nháp. Hãy gửi hoặc xóa bớt một bản rồi đổi máy.',true)
@@ -87,7 +89,9 @@ function App(){
    return()=>window.removeEventListener('umi-draft-full',full)
  },[])
  const mode=()=>{theme(!light);localStorage.setItem('theme',light?'dark':'light')}
- const chat=<Chat key={mobile?known.current||'phone':'desktop'} state={state} desktopChat={!mobile||!!controls?.desktopChat} visible={page==='chats'&&online} project={project} choose={choose} phone={phone} detail={detail} setDetail={setDetail} online={online} manage={()=>go('projects')} connection={()=>{setDetail(true);go('home')}} settings={()=>{setDetail(true);go('settings')}} quota={mobile?<QuotaBar q={quota} enabled={shareQuota}/>:undefined} openReply={openReply}/>
+ const chat=<ThreadJobCenter key={mobile?known.current||'phone':'desktop'} host={mobile?phone?.selected||'':'windows'} online={online} enabled={!!state.threadJobs&&(!mobile||!!controls?.desktopChat)} canNotify={!!alerts.jobs&&!!alerts.granted&&!!alerts.running}>
+  <Chat state={state} desktopChat={!mobile||!!controls?.desktopChat} visible={page==='chats'&&online} project={project} choose={choose} phone={phone} detail={detail} setDetail={setDetail} online={online} manage={()=>go('projects')} connection={()=>{setDetail(true);go('home')}} settings={()=>{setDetail(true);go('settings')}} quota={mobile?<QuotaBar q={quota} enabled={shareQuota}/>:undefined} openReply={openReply}/>
+ </ThreadJobCenter>
  return <div className={'app '+(mobile?'mobile':'desktop')+(light?' light':'')}>
   {mobile&&phone?<Mobile controls={controls} phone={phone} state={state} page={page} go={go} light={light} theme={mode} inChat={detail} back={()=>setDetail(true)} alerts={alerts}>
     <CastConsent phone={phone}/>
