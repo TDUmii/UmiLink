@@ -1,4 +1,10 @@
-# Kiểm thử Umi Link 1.9.0
+# Kiểm thử Umi Link 1.9.1
+
+## Phiên bản 1.9.1
+
+- Khi thử luân phiên cáp, Wi-Fi và Internet trên điện thoại thật ở bản 1.9.0, có lần Windows vẫn nghe trên cổng cáp nhưng không nhận phiên mới. Đã tách bước nhận kết nối USB khỏi luồng giao diện và bỏ việc hủy yêu cầu nhận kết nối theo định kỳ.
+- Kiểm tra 60 kết nối cục bộ trong ba nhóm. Mỗi nhóm bắt đầu sau thời gian nhàn rỗi, có cả phiên đóng ngay và phiên đọc dữ liệu. Kiểm tra riêng việc tắt USB lúc đang chờ và đổi quyền ngay trước khi nhận kết nối. Chỉ chuyển tiếp khi cài đặt còn cho phép. Chứng chỉ và kiểm tra thiết bị đã ghép vẫn áp dụng cho USB.
+- Trên Redmi với giao diện 1.9.0, đã kiểm tra đủ 16 mốc của 8 dòng hạn mức, cuộn tới tài khoản cuối, đối chiếu bốn công tắc quyền và xác minh chữ ký bản công khai bằng trình cập nhật. Trên Windows, bộ cài im lặng khởi động lại dịch vụ ở khay, giữ nguyên ứng dụng ở trước và không tạo cửa sổ WebView khi chưa mở giao diện.
 
 ## Phiên bản 1.9.0
 

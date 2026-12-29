@@ -135,7 +135,9 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         Power.Changed+=()=>{Changed?.Invoke();BroadcastOptions();};
         Power.Notice+=message=>Notify?.Invoke(message);
         gateway.Apply();
-        _=Task.Run(UsbLoop);
+        // A single wait on the local USB listener must not occupy a worker
+        // used for Codex events, Wi-Fi or the Internet gateway.
+        _=Task.Factory.StartNew(UsbLoop,CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
         _=Task.Run(LanLoop);
     }
     public void Permit(bool start)
@@ -207,35 +209,49 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var data=Json.Bytes(payload);
         foreach (var w in peers.Values) if(Allowed(w)) w.Enqueue(data);
     }
-    private async Task UsbLoop()
+    // ADB forwards to loopback even when the phone is using another route.
+    // Do not repeatedly cancel outstanding AcceptEx requests during this idle
+    // period. Wait for socket readiness on one background thread. Poll returns
+    // immediately on arrival; its timeout only bounds the policy recheck.
+    internal static void AcceptUsb(TcpListener listener,Func<bool> enabled,Action<TcpClient> dispatch,CancellationToken stop)
+    {
+        var server=listener.Server;
+        server.Blocking=false;
+        while(!stop.IsCancellationRequested&&enabled())
+        {
+            if(!server.Poll(750_000,SelectMode.SelectRead))continue;
+            TcpClient client;
+            try{client=listener.AcceptTcpClient();}
+            catch(SocketException e) when(e.SocketErrorCode is SocketError.WouldBlock or SocketError.ConnectionAborted or SocketError.ConnectionReset){
+                continue; // The phone may have disconnected between Poll and Accept.
+            }
+            try{
+                if(stop.IsCancellationRequested||!enabled()){client.Dispose();return;}
+                // NetworkStream requires a blocking socket. TLS and identity
+                // checks are still performed in Connect, exactly as on Wi-Fi.
+                client.Client.Blocking=true;
+                dispatch(client);
+            }catch{client.Dispose();throw;}
+        }
+    }
+    private void UsbLoop()
     {
         var token=exit.Token;
         while(!token.IsCancellationRequested)
         {
-            TcpListener? listener=null;
-            try
-            {
-                if(Usb)
-                {
-                    listener=new TcpListener(IPAddress.Loopback,UsbPort);
+            try{
+                if(Usb){
+                    using var listener=new TcpListener(IPAddress.Loopback,UsbPort);
                     listener.Start(12);
-                    if(usbError!="") {usbError="";Changed?.Invoke();}
-                    while(Usb && !token.IsCancellationRequested)
-                    {
-                        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
-                        timeout.CancelAfter(1400);
-                        try
-                        {
-                            var client=await listener.AcceptTcpClientAsync(timeout.Token);
-                            _=Task.Run(()=>Connect(client,"usb"));
-                        }
-                        catch(OperationCanceledException) { }
-                    }
+                    if(usbError!=""){usbError="";Changed?.Invoke();}
+                    AcceptUsb(listener,()=>Usb,client=>{_=Task.Run(()=>Connect(client,"usb"));},token);
                 }
             }
-            catch(Exception) {usbError="Cổng USB đang được ứng dụng khác sử dụng.";Changed?.Invoke();}
-            finally { listener?.Stop(); }
-            await Task.Delay(1000,token);
+            catch(Exception ex) when(ex is SocketException or IOException or ObjectDisposedException or InvalidOperationException){
+                if(token.IsCancellationRequested)return;
+                if(usbError==""){usbError="Cổng USB chưa sẵn sàng. Đang thử lại.";Changed?.Invoke();}
+            }
+            if(token.WaitHandle.WaitOne(1000))return;
         }
     }
     public static Adapter[] Interfaces()

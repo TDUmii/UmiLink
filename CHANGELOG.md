@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 1.9.1 · 30/12/2026
+
+- Sửa lỗi PC có thể ngừng nhận lại kết nối cáp sau khi dùng Wi-Fi hoặc thử Internet. Chế độ Tự động có thể trở về USB khi cáp sẵn sàng. Cập nhật bản Windows để nhận thay đổi này.
+- PC tiếp tục kiểm tra cài đặt USB, trạng thái tạm dừng và danh tính của điện thoại khi kết nối lại.
+
 ## 1.9.0 · 30/12/2026
 
 - Kéo thanh suy luận, chạm ⚡ hoặc ∞ để điều chỉnh. Thả tay để lưu. Chạm ngoài bảng hoặc bấm Quay lại để đóng. Ba lớp hạt sáng di chuyển trên thanh Ultra và Persistent, dừng khi khuất hoặc bật giảm chuyển động.

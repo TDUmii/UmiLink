@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using UmiLink;
 
 namespace UmiLink.Tests;
@@ -141,5 +143,68 @@ public sealed class ConnectionTests
         Assert.Equal(0,second.Accounts[0].FiveReset);
         Assert.DoesNotContain("fixture",JsonSerializer.Serialize(second,Json.Options));
         await stats.Resolve(now+122000);Assert.Equal(5,reads);
+    }
+    [Fact] public async Task UsbAcceptsNewClientsAfterIdleAndMoreThanOneBacklogOfAbandonedProbes()
+    {
+        using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(18));
+        using var listener=new TcpListener(IPAddress.Loopback,0);
+        listener.Start(12);
+        var endpoint=(IPEndPoint)listener.LocalEndpoint;
+        var handled=0;
+        var serving=Task.Factory.StartNew(()=>LinkServer.AcceptUsb(listener,()=>true,client=>{
+            using(client){
+                Assert.True(client.Client.Blocking);
+                Interlocked.Increment(ref handled);
+                try{client.GetStream().WriteByte(42);}catch(IOException){/* probe already gone */}
+            }
+        },stop.Token),CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+        try{
+            for(int cycle=0;cycle<3;cycle++){
+                // Each gap exceeds the former 1.4 s cancellation interval.
+                await Task.Delay(1550,stop.Token);
+                for(int n=0;n<20;n++){
+                    using var phone=new TcpClient();
+                    await phone.ConnectAsync(endpoint,stop.Token);
+                    if(n%4==3){
+                        var data=new byte[1];
+                        await phone.GetStream().ReadExactlyAsync(data,stop.Token);
+                        Assert.Equal(42,data[0]);
+                    }
+                }
+            }
+            Assert.Equal(60,Volatile.Read(ref handled));
+        }finally{
+            stop.Cancel();
+            await serving.WaitAsync(TimeSpan.FromSeconds(4));
+        }
+    }
+    [Fact] public async Task UsbRechecksPolicyBeforeHandingOffAndClosesRejectedClients()
+    {
+        using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var listener=new TcpListener(IPAddress.Loopback,0);
+        listener.Start(12);
+        using var phone=new TcpClient();
+        await phone.ConnectAsync((IPEndPoint)listener.LocalEndpoint,stop.Token);
+        int checks=0,delivered=0;
+        LinkServer.AcceptUsb(listener,()=>++checks==1,client=>{delivered++;client.Dispose();},stop.Token);
+        Assert.Equal(2,checks);
+        Assert.Equal(0,delivered);
+        Assert.Equal(0,await phone.GetStream().ReadAsync(new byte[1],stop.Token));
+    }
+    [Fact] public async Task UsbWorkerExitsWhenDisabledWithoutAnyNewConnections()
+    {
+        using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(6));
+        using var started=new ManualResetEventSlim();
+        using var listener=new TcpListener(IPAddress.Loopback,0);
+        listener.Start(12);
+        int enabled=1;
+        var serving=Task.Factory.StartNew(()=>LinkServer.AcceptUsb(listener,()=>{
+            started.Set();return Volatile.Read(ref enabled)==1;
+        },client=>{client.Dispose();Assert.Fail("Unexpected handoff.");},stop.Token),CancellationToken.None,
+            TaskCreationOptions.LongRunning,TaskScheduler.Default);
+        Assert.True(started.Wait(TimeSpan.FromSeconds(3)));
+        Interlocked.Exchange(ref enabled,0);
+        await serving.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.False(stop.IsCancellationRequested);
     }
 }
