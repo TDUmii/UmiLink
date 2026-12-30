@@ -17,6 +17,11 @@ internal sealed class CodexWindow : IDisposable
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd,int show);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint hwnd);
+    [DllImport("user32.dll")] private static extern nint OpenInputDesktop(uint flags,bool inherit,uint access);
+    [DllImport("user32.dll")] private static extern bool CloseDesktop(nint desktop);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern bool GetUserObjectInformation(nint obj,int index,StringBuilder name,uint bytes,out uint needed);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd,uint attribute,out uint value,uint size);
     private readonly Process process;
     private readonly int pid;
     public readonly nint Hwnd;
@@ -33,6 +38,24 @@ internal sealed class CodexWindow : IDisposable
     internal static bool SameForeground(nint owner,nint front,bool minimized)=>owner!=0&&owner==front&&!minimized;
     internal static bool CanInteract(nint owner)=>SameForeground(owner,GetForegroundWindow(),IsIconic(owner));
     internal bool Foreground=>Valid&&CanInteract(Hwnd);
+    // Only for explicitly confirmed, directly invokable controls. Chromium
+    // may activate its window. Never use for automatic input, typing or menus.
+    internal static bool CanPress(nint owner)
+    {
+        if(owner==0||!IsWindow(owner)||!IsWindowVisible(owner)||!IsWindowEnabled(owner)||IsIconic(owner)||
+            GetForegroundWindow()==0||DwmGetWindowAttribute(owner,14,out uint cloaked,sizeof(uint))!=0||cloaked!=0)return false;
+        return InteractiveDesktop();
+    }
+    internal static bool InteractiveDesktop()
+    {
+        var desktop=OpenInputDesktop(0,false,1); // DESKTOP_READOBJECTS
+        if(desktop==0)return false;
+        try{
+            var name=new StringBuilder(128);
+            return GetUserObjectInformation(desktop,2,name,(uint)name.Capacity*2,out _)&&
+                string.Equals(name.ToString(),"Default",StringComparison.OrdinalIgnoreCase);
+        }finally{CloseDesktop(desktop);}
+    }
     // Used only by an explicit local Windows click. No wire handler may
     // activate, restore or navigate the user's Codex window.
     public void OpenByUser(){if(!Valid)return;if(Minimized)ShowWindowAsync(Hwnd,9);SetForegroundWindow(Hwnd);}

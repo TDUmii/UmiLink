@@ -1,4 +1,4 @@
-import {SquareTerminal,Volume2} from 'lucide-react'
+import {Camera,SquareTerminal,Volume2} from 'lucide-react'
 import {TerminalSheet} from './Terminal'
 import {createContext,useContext,useEffect,useRef,useState} from 'react'
 import {AlarmClock,Ban,Check,ChevronRight,Cloud,Ellipsis,Fingerprint,Globe2,KeyRound,LoaderCircle,LockKeyhole,Moon,PlugZap,Power,RefreshCw,RotateCw,ShieldCheck,Smartphone,Timer,Wifi} from 'lucide-react'
@@ -73,6 +73,7 @@ export function DeviceRights({device:d,terminalOnline}:{device:Trusted;terminalO
  return <div className="device-rights">
   <div><Globe2/><span>Internet{held('internet')}</span><Switch label={'Internet · '+d.name} value={!!d.internet||!!paused('internet')} set={v=>permit('internet',v)}/></div>
   <div><Volume2/><span>Âm thanh PC{held('audio')}</span><Switch label={'Âm thanh PC · '+d.name} value={!!d.audio||!!paused('audio')} set={v=>permit('audio',v)}/></div>
+  <div><Camera/><span>Chụp màn hình PC{held('screenshot')}</span><Switch label={'Chụp màn hình PC · '+d.name} value={!!d.screenshot||!!paused('screenshot')} set={v=>permit('screenshot',v)}/></div>
   <div><Power/><span>Nguồn PC{held('power')}</span><Switch label={'Nguồn PC · '+d.name} value={!!d.power||!!paused('power')} set={v=>permit('power',v)}/></div>
   <div><ShieldCheck/><span>Toàn quyền Codex{held('desktopChat')}</span><Switch label={'Toàn quyền Codex · '+d.name} value={!!d.desktopChat||!!paused('desktopChat')} set={v=>v?askChat(true):permit('desktopChat',false)}/></div>
   <div><SquareTerminal/><span>Terminal{held('terminal')}</span><Switch label={'Terminal · '+d.name} value={!!d.terminal||!!paused('terminal')} set={v=>permit('terminal',v)}/></div>

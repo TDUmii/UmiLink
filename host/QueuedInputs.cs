@@ -1,0 +1,107 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+
+namespace UmiLink;
+
+// A receipt from queue/add is not a turn receipt. Remember only input we
+// submitted in this process. Never reconstruct a manual send after a restart,
+// write it to the alarm ledger, or infer ownership from a preview or title.
+internal sealed class QueuedInputs
+{
+    private readonly ConcurrentDictionary<string,Entry> entries=new();
+    internal const long Lifetime=3600_000;
+    internal sealed class Entry(MessageSchedule.Job row,string fingerprint,bool timer,int revision,bool steer)
+    {
+        internal MessageSchedule.Job Row {get;}=row;
+        internal bool Timer {get;}=timer;
+        internal int Revision {get;}=revision;
+        private int invoked=steer&&row.ExpectedTurn!=""?0:1;
+        internal bool CanSteer=>Volatile.Read(ref invoked)==0;
+        internal bool Reserve()=>Interlocked.CompareExchange(ref invoked,1,0)==0;
+        internal bool Matches(JsonElement item)=>item.Str("id",161)==Row.QueueId&&
+            item.Str("clientUserMessageId",100)==Row.Id&&Fingerprint(item.Get("input"))==fingerprint;
+    }
+    // Compare content as well as both IDs. Desktop can edit an existing row
+    // in place. Keep neither the text nor the JPEG while a question is open.
+    internal static string Fingerprint(JsonElement input)
+    {
+        if(input.ValueKind!=JsonValueKind.Array||input.GetArrayLength() is <1 or >2)return "";
+        var first=input[0];
+        string text=first.Str("text",24001),image="";
+        if(first.Str("type")!="text"||text.Length is 0 or >24000||first.Values("text_elements").Any())return "";
+        if(input.GetArrayLength()==2){
+            var second=input[1];
+            image=second.Str("url",1_000_024);
+            if(second.Str("type")!="image"||!image.StartsWith("data:image/jpeg;base64,",StringComparison.Ordinal)||
+                image.Length>1_000_023||second.Str("fileId")!=""||second.Str("detail")!="")return "";
+        }
+        var bytes=Json.Bytes(new[]{text,image});
+        try{return Convert.ToHexString(SHA256.HashData(bytes));}
+        finally{Array.Clear(bytes);}
+    }
+    internal static MessageSchedule.Job Direct(string id,string owner,Folder folder,string thread,bool remote,
+        string queueId,string turn,long now)=>new(id,owner,folder.Id,folder.Path,thread,"",now,Json.Id(),remote,
+            "queued",now,now,queueId,turn);
+    internal Entry? Track(MessageSchedule.Job row,object[] input,bool timer,int epoch,bool steer)
+    {
+        if(row.State!="queued"||row.QueueId.Length is 0 or >160||row.Text!=""||entries.Count>=128)return null;
+        string digest=Fingerprint(JsonSerializer.SerializeToElement(input,Json.Options));
+        if(digest=="")return null;
+        var entry=new Entry(row,digest,timer,epoch,steer);
+        return entries.TryAdd(row.Id,entry)?entry:null;
+    }
+    internal Entry? Find(string id)=>entries.GetValueOrDefault(id);
+    internal void Forget(Entry entry)=>entries.TryRemove(new KeyValuePair<string,Entry>(entry.Row.Id,entry));
+    internal void Clear()=>entries.Clear();
+    internal void Revoke(string owner,bool remoteOnly)
+    {
+        foreach(var entry in entries.Values)
+            if(entry.Row.Owner==owner&&(!remoteOnly||entry.Row.Remote))Forget(entry);
+    }
+    internal Entry[] Snapshot(long now,int revision)
+    {
+        foreach(var entry in entries.Values)
+            if(entry.Revision!=revision||now-entry.Row.Sent>=Lifetime)Forget(entry);
+        return entries.Values.ToArray();
+    }
+}
+
+internal sealed partial class CodexEngine
+{
+    private readonly QueuedInputs trackedInputs=new();
+    private void SignalQueue()
+    {
+        try{checkQueue.Release();}catch(SemaphoreFullException){/* Check already requested. */}
+    }
+    private void TrackDirect(string id,string client,Folder f,string actor,bool remote,string key,string turn,object[] inputs,bool steer)
+    {
+        var row=QueuedInputs.Direct(client,actor,f,id,remote,key,turn,Json.Now);
+        if(trackedInputs.Track(row,inputs,false,Volatile.Read(ref revision),steer)!=null)SignalQueue();
+    }
+    private bool Live(QueuedInputs.Entry entry)=>trackedInputs.Find(entry.Row.Id)==entry&&
+        entry.Revision==Volatile.Read(ref revision)&&Json.Now-entry.Row.Sent<QueuedInputs.Lifetime&&CanDeliver(entry.Row)&&
+        (!entry.Timer||schedule?.Queued(entry.Row.Id,entry.Row.QueueId)==true);
+    private bool StillQueued(MessageSchedule.Job job)
+    {
+        var tracked=trackedInputs.Find(job.Id);
+        if(tracked is {Timer:false})return tracked.Row==job&&Live(tracked);
+        return CanDeliver(job)&&schedule?.Queued(job.Id,job.QueueId)==true;
+    }
+    private MessageSchedule.Job[] QueuedWork()
+    {
+        var recent=trackedInputs.Snapshot(Json.Now,Volatile.Read(ref revision));
+        var jobs=schedule?.View(WindowsOwner)??[];
+        foreach(var e in recent)
+            if(e.Timer&&!jobs.Any(j=>j.Id==e.Row.Id&&j.State=="queued"&&j.QueueId==e.Row.QueueId))trackedInputs.Forget(e);
+        return jobs.Where(j=>j.State=="queued"||j.State=="review"&&Json.Now-j.Changed<3600000)
+            .Concat(recent.Where(e=>!e.Timer&&Live(e)).Select(e=>e.Row)).ToArray();
+    }
+    private bool QueueIntact(string id,JsonElement queue)
+    {
+        foreach(var item in queue.Values("data")){
+            var e=trackedInputs.Find(item.Str("clientUserMessageId",100));
+            if(e!=null&&(e.Row.Thread!=id||!Live(e)||!e.Matches(item)))return false;
+        }
+        return true;
+    }
+}

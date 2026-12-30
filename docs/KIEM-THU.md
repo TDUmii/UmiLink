@@ -1,4 +1,14 @@
-# Kiểm thử Umi Link 1.10.1
+# Kiểm thử Umi Link 1.10.2
+
+## Phiên bản 1.10.2
+
+- Bộ thử Theo dõi kiểm tra bật và tắt mic bằng một chạm, thu hồi quyền, cập nhật pin điện thoại tách biệt với pin PC, thay đổi hướng màn hình, năm bố cục, các chiều rộng từ 320 đến 860 px và xử lý phản hồi chụp đến muộn. Nút Chụp không gửi lệnh mới khi chạm lặp trong lúc chờ.
+- Phép thử Windows tạo ảnh PNG từ một màn hình mẫu có tọa độ âm và kiểm tra hai mép ảnh, tên tệp riêng và thu hồi quyền trước lúc ghi. Kết nối USB và Internet mô phỏng qua TLS kiểm tra mã chụp một lần và giới hạn nội dung phản hồi. Các bài này không tự chụp màn hình cá nhân hay thay đổi trạng thái mic thật.
+- Dùng `node tests/schedule-codex.mjs 3 owned` để mở lại chat bằng Umi Link và gửi thêm tin trước khi trả lời. Trình thử mô phỏng điện thoại chưa nhận trạng thái lượt mới. Codex nhận cả hai mã tin trong cùng lượt, giữ câu hỏi cho đến khi nhận đúng đáp án và không tạo mục chờ mới.
+- Dùng `node tests/schedule-codex.mjs 3 manual` để gửi tin tay vào ba chat rảnh đã đóng. Dùng `node tests/schedule-codex.mjs 3 question` để tạo một câu hỏi trong phiên khác, xếp hai tin vào chat đó và gửi cho hai chat rảnh. Hai chat rảnh hoàn thành trước khi trả lời. Trong chat đầu, hai tin được xử lý đúng thứ tự sau khi trả lời. Không còn tin chờ hoặc lịch hẹn phát sinh từ tin gửi tay.
+- Thử với Codex app-server trên Windows, tài khoản thử trống và máy chủ phản hồi mẫu cục bộ. Phiên hỏi dùng yêu cầu phản hồi thật của app-server. Bài thử thay thao tác nút bằng bộ ghi nhận để kiểm tra thứ tự, không thao tác lên cửa sổ Codex cá nhân. Bài thử 24 chat giữ mọi phản hồi cho đến khi đủ 24 yêu cầu, tất cả đều hoàn tất một lần.
+- Trên Windows đã mở khóa, đặt biến môi trường `UMI_TEST_BUTTONS=local` và chạy `dotnet test tests/UmiLink.Tests.csproj -c Release --filter FullyQualifiedName~BackgroundControls`. Bài thử chỉ dùng cửa sổ WebView2 riêng. Kiểm tra đáp án và hàng chờ khi cửa sổ ở nền, nội dung đã sửa, thiếu quyền, hai bản xem trước trùng nhau, bản nháp và đối tượng đính kèm. Các phép thử này không chứng minh mọi phiên bản Codex Desktop đều hiện cùng một nút.
+- Giao diện điện thoại mô phỏng kiểm tra **Để sau**, đổi đáp án, xác nhận riêng đúng lựa chọn, tin chờ đổi chỗ trong lúc xác nhận và không phát sinh lệnh gửi tin hoặc trả lời câu hỏi khi chỉ yêu cầu chuyển hướng.
 
 ## Phiên bản 1.10.1
 

@@ -84,7 +84,7 @@ final class Link {
         final int gen;
         private final DataBudget budget;
         boolean power,registered,enrolling;
-        volatile boolean terminal,audio,metrics;
+        volatile boolean terminal,audio,metrics,screenshot;
         volatile String monitorScope="";
         volatile boolean countdown;
         Session(Identity identity,Socket tcp,String via,int gen,String expected,DataBudget limit)throws Exception{
@@ -222,16 +222,21 @@ final class Link {
         Session s=live;
         return same(s)&&monitorForeground&&uiVisible&&s.id.equals(id)&&!scope.isEmpty()&&scope.equals(s.monitorScope);
     }
+    private static boolean monitorAllowed(Session s,String op){
+        if("monitorShot".equals(op))return s.screenshot;
+        if("audioSet".equals(op))return s.audio;
+        return "monitorRead".equals(op)&&(s.metrics||s.audio||s.screenshot);
+    }
     private void monitor(JSONObject msg,String intended){
         Session s=live;
         String scope=msg.optString("scope"),rid=msg.optString("rid");
-        boolean change="audioSet".equals(msg.optString("op"));
+        String op=msg.optString("op");
         long consent=msg.optLong("paidRevision",-1);
         msg.remove("paidRevision");
-        if(!monitorOwner(intended,scope)||s!=live||change&&!s.audio||!change&&!s.metrics&&!s.audio)return;
+        if(s==null||!monitorOwner(intended,scope)||s!=live||!monitorAllowed(s,op))return;
         long requested=android.os.SystemClock.elapsedRealtime();
         writer.execute(()->{
-            if(s!=live||!monitorOwner(intended,scope)||change&&!s.audio||!change&&!s.metrics&&!s.audio||
+            if(s!=live||!monitorOwner(intended,scope)||!monitorAllowed(s,op)||
                 android.os.SystemClock.elapsedRealtime()-requested>3500)return;
             if(!"usb".equals(s.via)&&!budget.monitorAllowed(consent)){budget.status();return;}
             try{s.send(msg);}
@@ -247,6 +252,7 @@ final class Link {
         s.monitorScope=monitor==null?"":monitor.optString("scope");
         s.metrics=monitor!=null&&monitor.optBoolean("metrics");
         s.audio=monitor!=null&&monitor.optBoolean("audio");
+        s.screenshot=monitor!=null&&monitor.optBoolean("screenshot");
         s.terminal=msg.optBoolean("terminal");if(!s.terminal)terminal.accept(s,null);
         s.power=msg.optBoolean("power");s.registered=msg.optBoolean("registered");
         s.countdown=msg.optJSONObject("pending")!=null;
@@ -372,7 +378,7 @@ final class Link {
                 String alias=PcChoice.nickname(msg.optString("name"));
                 if(alias==null){feedback("Tên chỉ dài tối đa 32 ký tự.");return;}
                 prefs.edit().putString("alias."+id,alias).apply();publish();return;
-            case "monitorRead":case "audioSet":monitor(msg,intended);return;
+            case "monitorRead":case "audioSet":case "monitorShot":monitor(msg,intended);return;
             case "setupInternet":case "monitorDesign":case "monitorDisplay":return;
             case "terminalRun":
                 if(uiVisible&&same(live)&&live.terminal&&TerminalService.valid(msg.optString("command")))transmit(msg);
@@ -383,7 +389,7 @@ final class Link {
                 if(uiVisible&&same(live)&&!intended.isEmpty()&&intended.equals(live.id))transmit(msg);
                 else emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Hãy mở lại quyền của PC đang kết nối.").toString());
                 return;
-            case "turnMode":case "desktopMode":case "manageThreads":if(uiVisible&&same(live))transmit(msg);return;
+            case "steerQueued":case "turnMode":case "desktopMode":case "manageThreads":if(uiVisible&&same(live))transmit(msg);return;
             case "threadJobs":
                 if(same(live)&&(uiVisible||"list".equals(msg.optString("action"))))transmit(msg);
                 return;
@@ -698,7 +704,7 @@ final class Link {
                 if(offer!=null&&(offer!=invitation||!offer.valid(ip)||!uiVisible))return;
                 handshaking=s;selected=s.id;manual=false;confirmLocal=!pin.isEmpty();confirmedPC=false;pcApproved=false;needPairAck=false;
             }
-            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"monitor",true,"terminal",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
+            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"monitor",true,"screenshot",true,"terminal",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
             boolean proven=false;
             s.tls.setSoTimeout(remote?12500:100000);
             while(!closed&&gen==generation){
@@ -734,7 +740,7 @@ final class Link {
                             "error".equals(kind)&&media.owns(msg.optString("rid"))){media.packet(s,msg);continue;}
                         if(kind.startsWith("media"))continue;
                         // Only native Android code may produce local device, navigation or release state.
-                        if("monitorVisibility".equals(kind)||"storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
+                        if("phoneBattery".equals(kind)||"monitorVisibility".equals(kind)||"storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
                             "dataUsage".equals(kind)||"alertSettings".equals(kind)||"focusReply".equals(kind)||"focusJobs".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
                         if(kind.startsWith("cast")){castCommand(s,msg);continue;}
                         if("routeConfig".equals(kind)){
@@ -749,7 +755,7 @@ final class Link {
                             }
                             continue;
                         }
-                        if("monitorSample".equals(kind)||"monitorError".equals(kind)){
+                        if("monitorSample".equals(kind)||"monitorError".equals(kind)||"monitorShotResult".equals(kind)){
                             if(monitorForeground&&uiVisible&&s.monitorScope.equals(msg.optString("scope"))){
                                 msg.put("host",s.id);emit.accept(msg.toString());
                             }

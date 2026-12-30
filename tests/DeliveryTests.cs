@@ -193,6 +193,58 @@ public sealed class DeliveryTests : IDisposable
         Assert.Null(CodexEngine.ScheduledHead(thread,Queue(z),b.View(owner)));
     }
     [Fact]
+    public void ManualReceiptIsVolatileAndDoesNotAcceptEditsOrUnrelatedRows()
+    {
+        var receipts=new QueuedInputs();
+        var row=QueuedInputs.Direct(Id(),owner,folder,thread,false,"q1","turn-a",now);
+        const string text="Bổ sung trên điện thoại";
+        var proof=receipts.Track(row,Attachment.Input(default,text),false,9,true)!;
+        JsonElement Item(string content,string key="q1",string? client=null)=>Element(new {id=key,clientUserMessageId=client??row.Id,input=Attachment.Input(default,content)});
+        Assert.Equal("",proof.Row.Text);
+        Assert.True(proof.Matches(Item(text)));
+        Assert.False(proof.Matches(Item(text+"!")));
+        Assert.False(proof.Matches(Item(text,"other")));
+        Assert.False(proof.Matches(Item(text,client:Id())));
+        Assert.False(proof.Matches(Element(new{id="q1",clientUserMessageId=row.Id,input=new object[]{new{type="text",text},new {type="localImage",path="demo"}}})));
+        Assert.Empty(Open().View(owner));
+        Assert.Null(new QueuedInputs().Find(row.Id));
+        Assert.Same(proof,Assert.Single(receipts.Snapshot(now+91000,9)));
+        Assert.Empty(receipts.Snapshot(now+QueuedInputs.Lifetime,9));
+    }
+    [Fact]
+    public async Task LateSteerCanOnlyClaimTheButtonOnceEvenWhenChecksOverlap()
+    {
+        var inputs=new QueuedInputs();
+        var row=QueuedInputs.Direct(Id(),owner,folder,thread,false,"q1","turn-a",now);
+        var proof=inputs.Track(row,Attachment.Input(default,"test"),false,9,true)!;
+        Assert.True(proof.CanSteer);
+        var attempts=await Task.WhenAll(Enumerable.Range(0,32).Select(_=>Task.Run(proof.Reserve)));
+        Assert.Single(attempts,b=>b);
+        Assert.False(proof.CanSteer);
+        Assert.Null(inputs.Track(row,Attachment.Input(default,"test"),false,9,true));
+        Assert.Empty(inputs.Snapshot(now+1,10));
+        var idle=inputs.Track(row with {ExpectedTurn=""},Attachment.Input(default,"idle"),false,10,true)!;
+        Assert.False(idle.CanSteer);
+        Assert.False(idle.Reserve());
+        inputs.Revoke(owner,true);
+        Assert.Same(idle,inputs.Find(row.Id));
+        inputs.Revoke(owner,false);
+        Assert.Null(inputs.Find(row.Id));
+    }
+    [Fact]
+    public void TwoKnownQueueRowsMayProgressButUnknownRowsAndReusedIdsCannot()
+    {
+        var a=QueuedInputs.Direct(Id(),owner,folder,thread,false,"one","turn",now);
+        var b=QueuedInputs.Direct(Id(),owner,folder,thread,false,"two","turn",now+25);
+        JsonElement List(params MessageSchedule.Job[] jobs)=>Element(new{data=jobs.Select(j=>new{id=j.QueueId,clientUserMessageId=j.Id})});
+        Assert.Equal(a,CodexEngine.ScheduledHead(thread,List(a,b),[a,b]));
+        Assert.Equal(b,CodexEngine.ScheduledHead(thread,List(b),[b]));
+        Assert.Null(CodexEngine.ScheduledHead(thread,List(a,b),[a]));
+        Assert.Null(CodexEngine.ScheduledHead(thread,List(a,b),[a,a,b]));
+        Assert.Null(CodexEngine.ScheduledHead(thread,List(a,b with {QueueId=a.QueueId}),[a,b]));
+        Assert.False(CodexWindow.CanPress(0));
+    }
+    [Fact]
     public void LostQueueReplyCanOnlyRecoverOneUnchangedTextSubmission()
     {
         var b=Open();var j=Add(b);now=j.Due;

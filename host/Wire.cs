@@ -11,6 +11,7 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
 {
     public bool SupportsControls {get;init;}
     public bool SupportsMonitor {get;init;}
+    public bool SupportsScreenshot {get;init;}
     internal readonly MonitorSession Monitor=new();
     public bool SupportsTerminal {get;init;}
     public bool SupportsBoundInternet {get;init;}

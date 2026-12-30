@@ -28,11 +28,13 @@ internal sealed partial class CodexEngine
     private readonly SemaphoreSlim startingWriters=new(4,4);
 
     // Resuming a stored thread may start its queue immediately. Never wake
-    // an incomplete page, another user's manual input, or an untrusted job.
+    // an incomplete page, an unknown manual input, or an untrusted job.
     internal static MessageSchedule.Job? ScheduledHead(string id,JsonElement queue,IEnumerable<MessageSchedule.Job> jobs)
     {
         if(queue.Get("data").ValueKind!=JsonValueKind.Array||queue.Get("nextCursor").ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))return null;
-        var known=jobs.Where(j=>j.Thread==id&&j.State=="queued"&&!string.IsNullOrEmpty(j.QueueId)).ToDictionary(j=>j.Id);
+        var known=new Dictionary<string,MessageSchedule.Job>();
+        foreach(var j in jobs.Where(j=>j.Thread==id&&j.State=="queued"&&!string.IsNullOrEmpty(j.QueueId)))
+            if(!known.TryAdd(j.Id,j))return null;
         MessageSchedule.Job? head=null;
         var seen=new HashSet<string>();
         foreach(var row in queue.Values("data")){
@@ -45,11 +47,11 @@ internal sealed partial class CodexEngine
     }
 
     private MessageSchedule.Job? LiveHead(string id,JsonElement queue)
-        =>ScheduledHead(id,queue,Book.View(WindowsOwner).Where(CanDeliver));
+        =>QueueIntact(id,queue)?ScheduledHead(id,queue,QueuedWork().Where(CanDeliver)):null;
 
     private void TryWakeScheduled(string id,JsonElement queue)
     {
-        if(localWriters.ContainsKey(id)||active.ContainsKey(id)||Book.HasDueInput(id)||LiveHead(id,queue) is not {} job)return;
+        if(localWriters.ContainsKey(id)||active.ContainsKey(id)||schedule?.HasDueInput(id)==true||LiveHead(id,queue) is not {} job)return;
         if(nextWake.TryGetValue(id,out var retry)&&retry.QueueId==job.QueueId&&Json.Now<retry.After||RecentlyActive(job))return;
         // A loaded Desktop already polls its queue. If it owns the writer,
         // leave it alone and retry only the wake-up (never queue/add).
@@ -57,16 +59,22 @@ internal sealed partial class CodexEngine
             nextWake[id]=(job.QueueId,Json.Now+(Json.Now-job.Sent<20_000?8_000:30_000));
     }
 
-    // A crashed owner can leave a task_started marker without an end row.
-    // After the initial grace period let Codex itself arbitrate its writer
-    // lock. No attempt ever removes a lock or interrupts an existing turn.
-    private bool RecentlyActive(MessageSchedule.Job job)=>Json.Now-job.Sent<20_000&&DesktopTurn(job.Thread)!="";
+    // A live question or an actively changing log means another connection
+    // is still working. A crashed owner may leave an old task_started marker.
+    // In that case Codex arbitrates its writer lock, never Umi Link.
+    private bool RecentlyActive(MessageSchedule.Job job)
+    {
+        if(desktopCard?.Thread==job.Thread)return true;
+        if(DesktopTurn(job.Thread)=="")return false;
+        if(Json.Now-job.Sent<20_000)return true;
+        return sessionFiles.TryGetValue(job.Thread,out var path)&&File.GetLastWriteTimeUtc(path)>DateTime.UtcNow.AddMinutes(-2);
+    }
 
     private async Task WakeScheduled(MessageSchedule.Job job)
     {
         string id=job.Thread;
         var stop=stopQuestions.Token;
-        bool Valid()=>CanDeliver(job)&&Book.Queued(job.Id,job.QueueId);
+        bool Valid()=>StillQueued(job);
         if(!Valid()||localWriters.ContainsKey(id))return;
         await using var writer=new CodexRpc();
         var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

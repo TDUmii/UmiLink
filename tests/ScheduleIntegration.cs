@@ -19,6 +19,139 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
     private static JsonElement El(object o)=>JsonSerializer.SerializeToElement(o,Json.Options);
     private static string Id()=>Guid.NewGuid().ToString();
 
+    private async Task OwnedQuestion(Storage storage,Folder f,string phone,string id,string dir)
+    {
+        using var engine=new CodexEngine(storage){SteerOnDesktop=(_,_,_,_,_)=>false};
+        engine.DesktopMonitoring=()=>false;
+        await engine.Start();
+        async Task<JsonElement> Request(object o){
+            JsonElement reply=default;
+            await engine.Handle(El(o),r=>reply=El(r),()=>true,phone);
+            Assert.NotEqual("error",reply.Str("kind"));
+            return reply;
+        }
+        string first=Id(),second=Id();
+        Assert.True((await Request(new{op="send",rid=first,thread=id,project=f.Id,desktop=true,followUp=true,text="ask-me"})).Is("queued"));
+        for(int i=0;i<200&&!El(engine.State()).Values("pending").Any();i++)await Task.Delay(110);
+        var state=El(engine.State());
+        string ticket=Assert.Single(state.Values("pending")).Str("ticket");
+        string turn=Assert.Single(state.Values("active")).Str("turn");
+        Assert.NotEmpty(ticket);Assert.NotEmpty(turn);
+        // Simulate a phone that has not received the active-writer update.
+        var extra=await Request(new{op="send",rid=second,thread=id,project=f.Id,desktop=true,followUp=true,queueIfBusy=true,text="held-extra"});
+        Assert.Equal("accepted",extra.Str("kind"));Assert.True(extra.Is("steer"));
+        Assert.Equal(ticket,Assert.Single(El(engine.State()).Values("pending")).Str("ticket"));
+        using var reader=new CodexRpc();
+        await reader.Start(dir);
+        Assert.Empty((await reader.Request("thread/queue/list",new{threadId=id})).Values("data"));
+        var received=await Request(new{op="decision",thread=id,project=f.Id,ticket,rid=Id(),accept=true,answers=new{choice="Tím"}});
+        Assert.Equal("decisionAck",received.Str("kind"));
+        for(int i=0;i<250&&(engine.ActiveCount!=0||engine.Delivering);i++)await Task.Delay(110);
+        Assert.False(engine.Delivering);Assert.Equal(0,engine.ActiveCount);
+        var history=await reader.Request("thread/turns/list",new{threadId=id,limit=10,itemsView="full",sortDirection="asc"});
+        Assert.Equal(2,history.Values("data").Count());Assert.Equal(turn,CodexEngine.ReceiptTurn(history,first));
+        Assert.Equal(turn,CodexEngine.ReceiptTurn(history,second));
+        Assert.Empty((await reader.Request("thread/queue/list",new{threadId=id})).Values("data"));
+        log.WriteLine("Extra input accepted before answering, same original turn, question preserved and queue empty.");
+    }
+
+    private async Task DirectInputs(Storage storage,Folder folder,string phone,List<string> ids,string dir,bool ask)
+    {
+        var checks=new ConcurrentQueue<(string Text,long At)>();
+        int explicitChecks=0;
+        using var engine=new CodexEngine(storage){SteerOnDesktop=(_,text,allowed,_,confirmed)=>{
+            if(confirmed)Interlocked.Increment(ref explicitChecks);
+            if(allowed())checks.Enqueue((text,Json.Now));
+            return false; // The Desktop control is not visible yet.
+        }};
+        engine.DesktopMonitoring=()=>false;
+        int done=0,ownerDone=0;
+        engine.Broadcast+=o=>{var e=El(o);if(e.Str("kind")=="done"&&e.Str("status")=="completed")Interlocked.Increment(ref done);};
+        await engine.Start();
+        Assert.Equal("ready",El(engine.State()).Str("status"));
+        using var owner=new CodexRpc();
+        var question=new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if(ask){
+            owner.Event+=(method,data,request)=>{
+                if(method=="turn/completed"&&data.Get("turn").Str("status")=="completed")Interlocked.Increment(ref ownerDone);
+                if(method=="item/tool/requestUserInput"&&data.Str("threadId")==ids[0]&&data.Values("questions").First().Str("id")=="choice")
+                    question.TrySetResult(request.Clone());
+            };
+            await owner.Start(dir);
+            await owner.Request("thread/resume",new{threadId=ids[0],excludeTurns=true,config=new Dictionary<string,bool>{{"features.default_mode_request_user_input",true}}});
+            await owner.Request("turn/start",new{threadId=ids[0],input=Attachment.Input(default,"fixture-question"),clientUserMessageId=Id()});
+            await question.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        }
+        var jobs=new List<(string Thread,string Client)>();
+        long start=Json.Now;
+        foreach(var id in ask?ids.Prepend(ids[0]):ids.AsEnumerable()){
+            string client=Id();
+            var received=new ConcurrentQueue<JsonElement>();
+            await engine.Handle(El(new{op=ask&&id==ids[0]?"steer":"send",rid=client,thread=id,project=folder.Id,
+                desktop=true,followUp=true,queueIfBusy=true,text="manual-followup-"+jobs.Count}),o=>received.Enqueue(El(o)),()=>true,phone);
+            Assert.DoesNotContain(received,e=>e.Str("kind")=="error");
+            Assert.Contains(received,e=>e.Str("kind")=="accepted"&&e.Str("rid")==client&&e.Str("thread")==id);
+            jobs.Add((id,client));
+        }
+        int free=ids.Count-(ask?1:0);
+        for(int i=0;i<450&&(Volatile.Read(ref done)<free||engine.ActiveCount>0||ask&&Json.Now-start<3400);i++)await Task.Delay(120);
+        Assert.Equal(free,Volatile.Read(ref done));
+        if(ask){
+            var list=await owner.Request("thread/queue/list",new{threadId=ids[0]});
+            Assert.Equal(jobs.Take(2).Select(j=>j.Client),list.Values("data").Select(j=>j.Str("clientUserMessageId")));
+            Assert.Equal(0,Volatile.Read(ref ownerDone));
+            Assert.Contains(checks,c=>c.Text=="manual-followup-0"&&c.At-start>2400);
+            Assert.DoesNotContain(checks,c=>c.Text=="manual-followup-1");
+            JsonElement view=default;
+            await engine.Handle(El(new{op="read",thread=ids[0],project=folder.Id,rid=Id(),desktopQueue=true}),
+                p=>view=El(p),()=>true,phone);
+            Assert.Equal("history",view.Str("kind"));
+            Assert.Equal(2,view.Values("queue").Count());
+            Assert.True(view.Get("queue")[0].Is("canSteer"));
+            Assert.False(view.Get("queue")[1].Is("canSteer"));
+            async Task<JsonElement> Try(string target,bool confirmed){
+                JsonElement response=default;
+                await engine.Handle(El(new{op="steerQueued",thread=ids[0],project=folder.Id,client=target,rid=Id(),confirmed}),
+                    p=>response=El(p),()=>true,phone);
+                return response;
+            }
+            Assert.Equal("error",(await Try(jobs[0].Client,false)).Str("kind"));
+            Assert.Equal("error",(await Try(Id(),true)).Str("kind"));
+            Assert.Equal("review",(await Try(jobs[1].Client,true)).Str("result"));
+            Assert.Equal(0,Volatile.Read(ref explicitChecks));
+            Assert.Equal("queued",(await Try(jobs[0].Client,true)).Str("result"));
+            Assert.Equal(1,Volatile.Read(ref explicitChecks));
+            Assert.Equal(0,Volatile.Read(ref ownerDone));
+            log.WriteLine("{0} idle chats completed before answering. Two messages remained in order. Head checked {1} times.",free,checks.Count);
+            await owner.Reply(await question.Task,new{answers=new{choice=new{answers=new[]{"Tím"}}}});
+            for(int i=0;i<350&&Volatile.Read(ref ownerDone)<3;i++)await Task.Delay(120);
+            Assert.Equal(3,Volatile.Read(ref ownerDone));
+            owner.Dispose();
+        }
+        for(int i=0;i<130&&(engine.ActiveCount>0||engine.Delivering);i++)await Task.Delay(120);
+        Assert.False(engine.Delivering);Assert.Equal(0,engine.ActiveCount);
+        Assert.Empty(storage.Current.Own);
+        using var observer=new CodexRpc();
+        await observer.Start(dir);
+        foreach(var group in jobs.GroupBy(j=>j.Thread)){
+            string id=group.Key;
+            var queue=await observer.Request("thread/queue/list",new{threadId=id});
+            Assert.Empty(queue.Values("data"));
+            var history=await observer.Request("thread/turns/list",new{threadId=id,limit=32,itemsView="full",sortDirection="asc"});
+            int prior=ask&&id==ids[0]?2:1;
+            var rows=history.Values("data").ToArray();
+            Assert.Equal(prior+group.Count(),rows.Length);
+            Assert.All(rows,t=>Assert.Equal("completed",t.Str("status")));
+            foreach(var (_,client) in group){
+                Assert.Equal(rows[prior++].Str("id"),CodexEngine.ReceiptTurn(history,client));
+                Assert.Single(rows.SelectMany(t=>t.Values("items")),i=>i.Str("clientId")==client);
+            }
+        }
+        var ledger=new MessageSchedule(storage.Dir).Snapshot(CodexEngine.WindowsOwner);
+        Assert.Empty(ledger.Rows);Assert.Empty(ledger.Confirmed);
+        log.WriteLine("Confirmed {0} distinct manual inputs, no queue entries, duplicate turns or alarm records.",jobs.Count);
+    }
+
     [FixtureFact]
     public async Task TimersRunInOriginalChatsWithoutOpeningThem()
     {
@@ -51,12 +184,20 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
             for(int i=0;i<count;i++){
                 var created=await seed.Request("thread/start",new{cwd=dir,sandbox="read-only",approvalPolicy="on-request"});
                 var id=created.Get("thread").Str("id");ids.Add(id);
+                if(scenario=="question")await seed.Request("thread/name/set",new{threadId=id,name="Fixture "+i});
                 await seed.Request("turn/start",new{threadId=id,clientUserMessageId=Id(),input=Attachment.Input(default,"timer-seed")});
             }
             for(int i=0;i<300&&Volatile.Read(ref done)<count;i++)await Task.Delay(100);
             Assert.Equal(count,done);
         }
-        using var engine=new CodexEngine(storage);
+        if(scenario=="owned"){
+            await OwnedQuestion(storage,folder,phone,ids[0],dir);return;
+        }
+        if(scenario is "manual" or "question"){
+            await DirectInputs(storage,folder,phone,ids,dir,scenario=="question");
+            return;
+        }
+        using var engine=new CodexEngine(storage){SteerOnDesktop=(_,_,_,_,_)=>false};
         engine.DesktopMonitoring=()=>false;
         var events=new ConcurrentQueue<JsonElement>();
         var submitted=new ConcurrentDictionary<string,long>();

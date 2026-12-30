@@ -7,6 +7,28 @@ using System.Runtime.InteropServices;
 
 namespace UmiLink;
 
+// A second tap is needed only when a direct option could bring Desktop
+// forward. Bind it to the authenticated phone, transport, form and option.
+// Called under desktopInput. No answer text, drafts or grants go to disk.
+internal sealed class ChoiceConfirmation
+{
+    private sealed record Offer(string Ticket,int Index,bool Remote,string Token,long Until);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string,Offer> offers=new();
+    internal string Issue(string actor,bool remote,string ticket,int index,long now)
+    {
+        string token=Json.Id();
+        offers[actor]=new(ticket,index,remote,token,now+60_000);
+        return token;
+    }
+    internal bool Consume(string actor,bool remote,string ticket,int index,string token,long now)
+        =>offers.TryRemove(actor,out var offer)&&offer.Remote==remote&&offer.Ticket==ticket&&index>=0&&offer.Index==index&&
+            token==offer.Token&&now>=offer.Until-60_000&&now<=offer.Until;
+    internal void Revoke(string actor)=>offers.TryRemove(actor,out _);
+    internal void Clear()=>offers.Clear();
+}
+
+internal sealed class VisibleChoiceRequired():InvalidOperationException("Codex đang ở nền. Gửi lựa chọn này có thể đưa cửa sổ Codex lên trước trên PC.");
+
 // The installed Desktop app owns its own app-server connection. Only a question
 // that is actually present in the verified application can be answered via UIA.
 internal static class DesktopQuestions
@@ -78,16 +100,24 @@ internal static class DesktopQuestions
     public static ReplyCard ToCard(Form f,string thread,string project)
         =>new(f.Ticket,thread,project,"question","","",
            [new QuestionField("reply","",f.Prompt,false,f.Options,[])],true,"desktop",Json.Now,f.Document,f.Next);
-    private static void RequireVisible(Form form)
+    private static void RequireVisible(Form form,Func<bool>? buttonOnly=null)
     {
-        if(!CodexWindow.CanInteract(form.RootHandle))
-            throw new InvalidOperationException("Codex PC đang ở nền. Câu trả lời được giữ trên điện thoại. Mở lại câu hỏi trên PC rồi nhấn gửi.");
+        if(CodexWindow.CanInteract(form.RootHandle))return;
+        if(buttonOnly!=null&&CodexWindow.CanPress(form.RootHandle)&&!form.Page.Current.IsOffscreen&&
+            !form.Group.Current.IsOffscreen&&form.Page.Current.IsEnabled&&form.Group.Current.IsEnabled){
+            if(InputValue(form.Input)!="")throw new InvalidOperationException("PC có bản nháp khác. Umi Link giữ nguyên bản nháp đó.");
+            if(!buttonOnly())throw new VisibleChoiceRequired();
+            return;
+        }
+        throw new InvalidOperationException(buttonOnly==null
+            ?"Đưa đúng câu hỏi Codex lên trước trên PC rồi nhấn gửi lại. Câu trả lời vẫn được giữ trên điện thoại."
+            :"PC chưa sẵn sàng nhận lựa chọn. Giữ đúng câu hỏi trong cửa sổ Codex, không thu nhỏ, rồi nhấn gửi lại.");
     }
-    private static void Invoke(Form form,AutomationElement button,Func<bool> allowed)
+    private static void Invoke(Form form,AutomationElement button,Func<bool> allowed,Func<bool>? buttonOnly=null)
     {
         if(!button.Current.IsEnabled||button.Current.IsOffscreen||
             !button.TryGetCurrentPattern(InvokePattern.Pattern,out var op))throw new InvalidOperationException("Nút xác nhận trên PC chưa sẵn sàng.");
-        RequireVisible(form);
+        RequireVisible(form,buttonOnly);
         if(!allowed())throw new InvalidOperationException("Quyền trả lời câu hỏi trên PC đã tắt.");
         ((InvokePattern)op).Invoke();
     }
@@ -170,17 +200,25 @@ internal static class DesktopQuestions
             Name(b) is "Ngừng" or "Dừng" or "Stop" or "Stop generating");
         return Advanced(true,false,false,false,editor||running);
     }
-    internal static void Respond(ReplyCard expected,JsonElement payload,Func<bool> allowed,Func<Form?> read,Action<string>? progress=null)
+    internal static bool DirectChoice(ReplyCard card,JsonElement payload)
+        =>card is {Source:"desktop",Type:"question",CanAccept:true,Questions:[var choice]}&&
+            !choice.Secret&&choice.Id=="reply"&&payload.Is("accept")&&!payload.Get("custom").Is("reply")&&
+            choice.Options.Count(o=>o==payload.Get("answers").Str("reply",4097))==1;
+    internal static void Respond(ReplyCard expected,JsonElement payload,Func<bool> allowed,Func<Form?> read,Action<string>? progress=null,
+        Func<bool>? confirmedChoice=null)
     {
+        _=QuestionForms.Result(payload,expected,false);
+        // A phone tap can invoke just the exact visible radio and its own
+        // submit button. Editing arbitrary text and Skip still require focus.
+        Func<bool>? buttonOnly=DirectChoice(expected,payload)?confirmedChoice:null;
         Form Same()
         {
             if(!allowed())throw new InvalidOperationException("Quyền trả lời câu hỏi trên PC đã tắt.");
             var f=read();
             if(f==null||f.Next!=expected.Next||f.Ticket!=expected.Ticket||f.Prompt!=expected.Questions[0].Text||!f.Options.SequenceEqual(expected.Questions[0].Options))
                 throw new InvalidOperationException("Câu hỏi trên PC đã thay đổi. Chưa xác nhận được câu trả lời.");
-            RequireVisible(f);return f;
+            RequireVisible(f,buttonOnly);return f;
         }
-        _=QuestionForms.Result(payload,expected,false);
         bool accept=payload.Is("accept");
         var form=Same();
         var answer=accept?NormalizeAnswer(QuestionForms.Answer(payload,expected.Questions[0])):"";
@@ -227,7 +265,7 @@ internal static class DesktopQuestions
                     CommitFreeText(form,answer,allowed);
                     Thread.Sleep(195);
                 }
-            }else if(!HasSelection(form.Radios[selected]))Invoke(form,form.Radios[selected],allowed);
+            }else if(!HasSelection(form.Radios[selected]))Invoke(form,form.Radios[selected],allowed,buttonOnly);
             // Do not trust the first accessibility echo. Wait for the editor
             // and its enabled submit action to settle across consecutive reads.
             int stable=0;
@@ -245,7 +283,7 @@ internal static class DesktopQuestions
             form=Same();
             if(!Matches(form)||!form.Submit.Current.IsEnabled||!allowed())
                 throw new InvalidOperationException("Câu trả lời trên PC vừa thay đổi. Chưa gửi.");
-            Invoke(form,form.Submit,allowed);
+            Invoke(form,form.Submit,allowed,buttonOnly);
         }
         progress?.Invoke("checking");
         int confirmed=0;

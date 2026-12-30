@@ -27,13 +27,15 @@ export async function monitorPreviews(browser,out){
   await page.evaluate(()=>{
     const q=window.qa
     q.message({...q.phone,stats:{rtt:3.74,via:'usb',series:[]}})
-    q.message({kind:'controls',monitor:{scope:'example',metrics:true,audio:true}})
+    q.message({kind:'controls',monitor:{scope:'example',metrics:true,audio:true,screenshot:true}})
     const send=window.UmiAndroid.send
     let i=0
     window.UmiAndroid.send=json=>{
-      send(json);const m=JSON.parse(json);if(m.op!=='monitorRead')return
+      send(json);const m=JSON.parse(json)
+      if(m.op==='monitorDisplay'&&m.full)queueMicrotask(()=>q.message({kind:'phoneBattery',scope:m.scope,level:82,charging:false}))
+      if(m.op!=='monitorRead')return
       i++
-      queueMicrotask(()=>q.message({kind:'monitorSample',host:'fixture',scope:m.scope,rid:m.rid,
+      queueMicrotask(()=>q.message({kind:'monitorSample',host:'fixture',scope:m.scope,rid:m.rid,shotTicket:'demo',
         vitals:{cpu:Math.round(34+11*Math.sin(.42*i)+8*Math.sin(i*1.47)+(i%17===0?17:0)),memory:32768,available:12708+Math.round(622*Math.sin(i*.17)),drive:489000,free:161792,up:612000,down:5800000,battery:null,mains:true,uptime:22800+i},
         audio:{speaker:false,mic:true,volume:65,ticket:'example'}}))
     }
@@ -50,7 +52,7 @@ export async function monitorPreviews(browser,out){
     ['wave','#061D29','#41CFFF','#75EFC8'],['led','#171509','#FFD46B','#DAFF89'],
     ['type','#F1F6FC','#087665','#6944C0'],['clock','#26131F','#FFAE82','#FC88B7']
   ]){
-    await page.evaluate(design=>window.qa.message({kind:'controls',monitor:{scope:'example',metrics:true,audio:true,design}}),{layout,base,primary,secondary})
+    await page.evaluate(design=>window.qa.message({kind:'controls',monitor:{scope:'example',metrics:true,audio:true,screenshot:true,design}}),{layout,base,primary,secondary})
     await page.locator('.face-'+layout).waitFor()
     await snap(page,'android-monitor-'+layout)
   }

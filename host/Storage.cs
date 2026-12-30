@@ -40,7 +40,7 @@ internal static class Json
 }
 
 internal record Folder(string Id, string Name, string Path, bool Write);
-internal record Trust(string Kid, string Name, long Added,bool Internet=false,bool Power=false,string Rendezvous="",string PowerKey="",string InternetKey="",bool Provisioned=false,bool DesktopChat=false,bool Terminal=false,int Held=0,bool Audio=false);
+internal record Trust(string Kid, string Name, long Added,bool Internet=false,bool Power=false,string Rendezvous="",string PowerKey="",string InternetKey="",bool Provisioned=false,bool DesktopChat=false,bool Terminal=false,int Held=0,bool Audio=false,bool Screenshot=false);
 internal record Prefs
 {
     public string Name { get; init; } = Environment.MachineName;

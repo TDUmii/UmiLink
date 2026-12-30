@@ -284,6 +284,7 @@ public sealed class RemotePowerTests
     [InlineData("internet")]
     [InlineData("power")]
     [InlineData("audio")]
+    [InlineData("screenshot")]
     public void AHandsetCanOnlyResumeAnExistingGrantAndCannotUndoWindowsRevocation(string key)
     {
         var phone=new Trust("test","Phone",1);

@@ -15,6 +15,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     private readonly ConcurrentDictionary<string, Pending> pending = new();
     private readonly ConcurrentDictionary<string,string> threadTitles=new();
     private readonly SemaphoreSlim desktopInput=new(1,1);
+    private readonly ChoiceConfirmation choiceConfirmation=new();
     private readonly CancellationTokenSource stopQuestions=new();
     private volatile ReplyCard? desktopCard;
     private int watcherStarted;
@@ -28,7 +29,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     }
     public void RefreshQuestions()
     {
-        if(!CanSeeQuestions)desktopCard=null;
+        if(!CanSeeQuestions){desktopCard=null;choiceConfirmation.Clear();}
         Refresh();
     }
     private async Task WatchQuestions()
@@ -45,13 +46,14 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                         var form=DesktopQuestions.Current(desktopCard);
                         if(form==null)
                         {
-                            if(++misses>=2&&desktopCard!=null){desktopCard=null;Refresh();}
+                            if(++misses>=2&&desktopCard!=null){desktopCard=null;Refresh();QuestionClosed();}
                         }
                         else
                         {
                             misses=0;
                             if(form.Ticket!=desktopCard?.Ticket&&CanSeeQuestions)
                             {
+                                choiceConfirmation.Clear();
                                 var matches=threadTitles.Where(t=>t.Value==form.Document&&scopes.ContainsKey(t.Key)).Take(2).ToArray();
                                 string thread=matches.Length==1?matches[0].Key:"";
                                 var project=scopes.GetValueOrDefault(thread,"");
@@ -62,13 +64,13 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     }
                     finally{desktopInput.Release();}
                 }
-                if(!CanSeeQuestions&&desktopCard!=null){desktopCard=null;Refresh();}
+                if(!CanSeeQuestions&&desktopCard!=null){desktopCard=null;choiceConfirmation.Clear();Refresh();}
             }
-            catch(Exception) { if(++misses>=3&&desktopCard!=null){desktopCard=null;Refresh();} }
+            catch(Exception) { if(++misses>=3&&desktopCard!=null){desktopCard=null;choiceConfirmation.Clear();Refresh();} }
             try{await Task.Delay(desktopCard==null?2100:1200,stopQuestions.Token);}catch(OperationCanceledException){return;}
         }
     }
-    private async Task ReplyDesktop(JsonElement p,string ticket,Func<bool> allowed,Action<object> send)
+    private async Task<bool> ReplyDesktop(JsonElement p,string ticket,Func<bool> allowed,Action<object> send,string actor,bool remote)
     {
         await desktopInput.WaitAsync();
         try
@@ -76,14 +78,25 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             if(desktopCard is not {} c||ticket!=c.Ticket||c.Thread!=p.Str("thread")||c.Project!=p.Str("project")||!CanSeeQuestions||!allowed())
                 throw new InvalidOperationException("Câu hỏi không còn chờ phản hồi.");
             var rid=p.Str("rid",80);
+            bool Access()=>Authorized(actor,remote)&&!storage.Current.Paused&&CanSeeQuestions&&allowed();
+            bool choice=p.Is("confirmVisibleChoice")&&DesktopQuestions.DirectChoice(c,p)&&Access();
+            int index=choice?Array.IndexOf(c.Questions[0].Options,p.Get("answers").Str("reply",4097)):-1;
+            string token=p.Str("choiceToken",64);
+            bool confirmed=token!=""&&choice&&choiceConfirmation.Consume(actor,remote,ticket,index,token,Json.Now);
+            if(token!=""&&!confirmed)throw new InvalidOperationException("Xác nhận đã hết hạn hoặc lựa chọn đã thay đổi. Kiểm tra lại câu trả lời rồi nhấn gửi.");
+            bool Allowed()=>CanSeeQuestions&&allowed()&&(!confirmed||Access());
             try{
-                await Task.Run(()=>DesktopQuestions.Respond(c,p,()=>CanSeeQuestions&&allowed(),()=>DesktopQuestions.Current(c),
-                    phase=>{if(allowed())send(new{kind="decisionProgress",rid,ticket,phase});}));
+                await Task.Run(()=>DesktopQuestions.Respond(c,p,Allowed,()=>DesktopQuestions.Current(c),
+                    phase=>{if(Allowed())send(new{kind="decisionProgress",rid,ticket,phase});},choice?()=>confirmed&&Access():null));
+            }catch(VisibleChoiceRequired e)when(choice&&!confirmed&&Access()){
+                var challenge=choiceConfirmation.Issue(actor,remote,ticket,index,Json.Now);
+                send(new{kind="error",op="decision",rid,ticket,choiceToken=challenge,message=e.Message});
+                return false;
             }catch(Exception e)when(e is System.Windows.Automation.ElementNotAvailableException or
                 System.Runtime.InteropServices.COMException or System.Windows.Automation.ElementNotEnabledException){
                 throw new InvalidOperationException("Bảng câu hỏi trên PC vừa thay đổi. Chưa xác nhận được kết quả.");
             }
-            desktopCard=null;Refresh();
+            desktopCard=null;Refresh();QuestionClosed();return true;
         }
         finally{desktopInput.Release();}
     }
@@ -126,7 +139,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         try
         {
             if (ActiveCount != 0||Delivering) return;
-            historyFeed.Reset();mediaDeltas.Reset();rpc.Dispose(); pending.Clear(); scopes.Clear(); sessionFiles.Clear();activity.Clear();desktopActive=[]; choices.Clear();
+            historyFeed.Reset();mediaDeltas.Reset();rpc.Dispose(); pending.Clear(); scopes.Clear(); sessionFiles.Clear();activity.Clear();desktopActive=[]; choices.Clear();trackedInputs.Clear();
             status="starting"; error=""; Refresh();
             var r = rpc = new CodexRpc();
             r.Event += (method,data,request)=>OnEvent(r,method,data,request);
@@ -171,7 +184,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         await mutations.WaitAsync();
         try
         {
-            update(); RestrictSchedules(); sessionFiles.Clear();activity.Clear();desktopActive=[]; Interlocked.Increment(ref revision);historyFeed.Reset();
+            update(); RestrictSchedules(); sessionFiles.Clear();activity.Clear();desktopActive=[]; Interlocked.Increment(ref revision);trackedInputs.Clear();choiceConfirmation.Clear();historyFeed.Reset();
             if(!storage.Current.Library){listed=[];libraryReady=false;desktopCard=null;threadTitles.Clear();}
             else listed=listed.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal)).ToArray();
             Refresh();
@@ -255,10 +268,11 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             if(op=="unwatch"){historyFeed.Forget(actor,p.Str("watch",40));return;}
             if(op=="threadJobs"){await ThreadJobsCommand(p,actor,remote,rid,allowed,send);return;}
             if(op=="schedule"){await ScheduleCommand(p,actor,remote,rid,allowed,send);return;}
+            if(op=="steerQueued"){await SteerExisting(p,actor,remote,allowed,send);return;}
             if(op=="decision"&&p.Str("ticket",60).StartsWith("desk-",StringComparison.Ordinal))
             {
-                await ReplyDesktop(p,p.Str("ticket",60),allowed,send);
-                if(allowed())send(new {kind="decisionAck",rid,ticket=p.Str("ticket",60),accepted=p.Is("accept")});
+                if(await ReplyDesktop(p,p.Str("ticket",60),allowed,send,actor,remote)&&allowed())
+                    send(new {kind="decisionAck",rid,ticket=p.Str("ticket",60),accepted=p.Is("accept")});
                 return;
             }
             if (status!="ready"&&!(op is "stop" or "decision" or "steer"&&localWriters.ContainsKey(id))) throw new InvalidOperationException("Codex đang khởi động hoặc đã mất kết nối.");
@@ -316,7 +330,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 var known=p.Str("known",64);
                 QueuedView[]? queue=null;
                 if(cursor==""&&Authorized(actor,remote)&&p.Is("desktopQueue")){
-                    try{queue=await QueueState(id);}catch(Exception e) when(e is InvalidOperationException or TimeoutException){ }
+                    try{queue=await QueueState(id,actor);}catch(Exception e) when(e is InvalidOperationException or TimeoutException){ }
                 }
                 var file=cursor==""?sessionFiles.GetValueOrDefault(id):null;
                 var mark=ActivityView.Stamp(file);
@@ -388,7 +402,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 bool permit()=>allowed()&&Authorized(actor,remote)&&Projects().Contains(f);
                 if(permit()&&p.Is("desktop")&&!active.ContainsKey(id))
                 {
-                    if(localWriters.ContainsKey(id))throw new InvalidOperationException("Đang trả hội thoại về Codex PC. Hãy gửi lại sau vài giây.");
+                    if(localWriters.ContainsKey(id)&&!ScheduledWriter(id))throw new InvalidOperationException("Đang trả hội thoại về Codex PC. Hãy gửi lại sau vài giây.");
                     if(op=="steer"&&id=="")throw new InvalidOperationException("Hãy mở hội thoại đang chạy.");
                     if(!Guid.TryParseExact(rid,"D",out _))throw new InvalidOperationException("Mã yêu cầu không hợp lệ.");
                     bool created=id=="";
@@ -404,7 +418,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     if(!permit())throw PermissionRequired();
                     send(new {kind="opening",project,thread=id,rid,fresh=created,desktop=true,title=display});
                     var runningTurn=created?"":DesktopTurn(id);
-                    var steer=runningTurn!=""&&(op=="steer"||p.Is("followUp"));
+                    var steer=runningTurn!=""&&!ScheduledWriter(id)&&(op=="steer"||p.Is("followUp"));
                     bool queueIfBusy=AllowQueue(p);
                     if(op=="steer"&&!steer&&!queueIfBusy)throw new InvalidOperationException("Lượt vừa kết thúc. Kiểm tra tin trước khi gửi lại.");
                     if(!permit())throw PermissionRequired();
@@ -416,23 +430,30 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                         var follow=steeringLane.TryRun(id,async()=>{
                             if(!Accepted())return "notSent";
                             try{await CheckDesktopThread(id,f);}catch(Exception){return "notSent";}
-                            return await AppendDesktop(id,rid,input,text,runningTurn,Accepted,queueIfBusy);
+                            return await AppendDesktop(id,rid,input,text,runningTurn,Accepted,queueIfBusy,
+                                (key,retry)=>{if(Accepted())TrackDirect(id,rid,f,actor,remote,key,runningTurn,input,retry);});
                         })
                             ??throw new InvalidOperationException("Đang xác nhận các tin bổ sung. Hãy thử lại sau vài giây.");
                         if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=false,steering=true});
                         _=FinishSteer(id,rid,project,follow,allowed,send);
                     }else{
-                        await EnqueueDesktop(id,rid,input);
+                        var key=await EnqueueDesktop(id,rid,input);
+                        if(Authorized(actor,remote)&&Projects().Contains(f))TrackDirect(id,rid,f,actor,remote,key,"",input,false);
                         if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=true,steering=false});
                     }
                     Broadcast?.Invoke(new {kind="changed",project,thread=id});
                     return;
                 }
-                if(p.Is("desktop")||id!=""&&!Own(id)&&!(op=="steer"&&ScheduledWriter(id)&&permit()))throw PermissionRequired();
-                if (op=="steer")
+                // State can still show the Desktop badge while this PC just
+                // acquired the original chat for a queued message. A phone
+                // follow-up must target this same turn, never start a fork.
+                bool managed=ScheduledWriter(id)&&permit()&&(op=="steer"||p.Is("desktop")&&p.Is("followUp"));
+                if(!managed&&(p.Is("desktop")||id!=""&&!Own(id)))throw PermissionRequired();
+                if (op=="steer"||managed)
                 {
                     if (!active.TryGetValue(id,out var running) || running.Project!=project) throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
-                    await Writer(id).Request("turn/steer",new {threadId=id,expectedTurnId=running.Turn,input,clientUserMessageId=rid});
+                    var got=await Writer(id).Request("turn/steer",new {threadId=id,expectedTurnId=running.Turn,input,clientUserMessageId=rid});
+                    if(got.Str("turnId")!=running.Turn)throw new InvalidOperationException("Chưa xác nhận được tin bổ sung. Kiểm tra lịch sử trước khi thử lại.");
                     send(new {kind="accepted",thread=id,rid,project,steer=true});
                     return;
                 }

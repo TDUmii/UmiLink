@@ -274,3 +274,49 @@
  .desk-clock time{font-size:46px}
 }
 @media(prefers-reduced-motion:reduce){.reading-line i{transition:none}}
+
+/* Fullscreen hides Android's system bars. Keep the handset charge beside
+   the display controls, away from the optional PC battery in the facts. */
+.desk-phone-battery{display:inline-flex;align-items:center;white-space:nowrap;flex:none;gap:5px;font:550 13px/1 var(--mono);color:var(--ink);margin-left:5px}
+.desk-phone-battery .battery-outline{width:24px;height:14px}
+.desk-phone-battery.charging{color:var(--cpu)}
+.desk-phone-battery.low{color:var(--off)}
+.desk-phone-battery svg.lucide{height:13px;width:13px;margin-right:-3px;fill:currentColor}
+.desk-switches:has(.desk-shot){gap:8px}
+.desk-switches:has(.desk-shot)>button{gap:6px;padding:0 10px}
+.desk-mixer button.desk-shot{position:relative;flex:0 0 auto;justify-content:center;gap:6px;color:var(--cpu);min-width:72px;padding-inline:11px}
+.desk-mixer .desk-shot svg.shot-lock{position:absolute;top:4px;right:5px;width:11px;height:11px;stroke-width:2.1;color:var(--legend)}
+.desk-mixer .desk-shot:has(.shot-lock){color:var(--legend)}
+.desk-mixer .desk-shot.saved{background:var(--cpu);color:var(--face);opacity:1}
+.desk-mixer .desk-shot.error{color:var(--off)}
+.desk-shot-note{position:fixed;z-index:4;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:calc(100% - 24px);padding:10px 15px;min-height:42px;border:1px solid var(--divider);border-radius:14px;background:var(--control);color:var(--ink);font-size:13px;font-weight:500;line-height:1.45;text-align:center;box-shadow:0 3px 16px #0002;pointer-events:none}
+.desk-shot-note.saved svg.lucide{width:17px;height:17px;color:var(--cpu)}
+.desk-shot-note.error{color:var(--off)}
+.desk-locked:has(.desk-shot){flex-wrap:wrap;gap:8px}
+.desk-locked:has(.desk-shot)>span{flex:1}
+@container desk (max-width:450px){
+ .desk-full .desk-head{gap:2px}
+ .desk-full .desk-head>.icon-btn{width:42px}
+ .desk-full .desk-head time{font-size:15px}
+ .desk-phone-battery{margin-left:2px;gap:4px;font-size:12px}
+ .desk-phone-battery .battery-outline{width:21px}
+ .desk-full .desk-head:has(.desk-attention) :is(time,.clock-link){display:none}
+ .desk-locked:has(.desk-shot)>span{flex-basis:100%}
+ .desk-locked:has(.desk-shot)>button:not(.desk-shot){flex:1}
+}
+@container desk (max-width:370px){
+ .desk-full .desk-head :is(time,.clock-link){display:none}
+}
+@container desk (max-width:385px), (orientation:landscape) and (max-width:760px){
+ .desk-switches:has(.desk-shot){gap:6px}
+ .desk-switches:has(.desk-shot)>button{padding:0 8px;gap:5px;font-size:12.5px}
+ .desk-switches:has(.desk-shot) button svg.lucide:not(.shot-lock){width:17px;height:17px}
+ .desk-switches:has(.desk-shot) button.desk-shot{min-width:64px;padding-inline:8px}
+ .desk-switches i{font-size:11px}
+}
+@container desk (orientation:landscape) and (max-width:665px){
+ .desk-switches:has(.desk-shot)>button:not(.desk-shot) span{display:none}
+ .desk-switches:has(.desk-shot)>button:not(.desk-shot){justify-content:center;gap:8px}
+ .desk-switches:has(.desk-shot) i{margin:0}
+ .desk-locked:has(.desk-shot)>span{flex-basis:100%}
+}

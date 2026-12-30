@@ -79,18 +79,18 @@ internal static class DesktopSteering
         var doc=docs[0];
         bool stop=doc.FindAll(TreeScope.Descendants,Stops).Cast<AutomationElement>().Any(Usable);
         if(!stop&&!verifiedActiveTurn)return null;
-        var candidates=doc.FindAll(TreeScope.Descendants,Actions).Cast<AutomationElement>().Where(Usable).ToArray();
-        var direct=candidates.Where(e=>IsSteer(e.Current.Name)).ToArray();
-        var menus=candidates.Where(e=>IsMenu(e.Current.Name)).ToArray();
-        if(direct.Length>1||menus.Length>1||direct.Length+menus.Length==0)return null;
-        // Desktop may render the queue before the composer changes from
-        // Send to Stop. Only the complete active queue row is eligible then.
-        if(!stop&&(direct.Length!=1||menus.Length!=1))return null;
-        var action=direct.FirstOrDefault()??menus.Single();
         var anchors=doc.FindAll(TreeScope.Descendants,ButtonsAndGroups).Cast<AutomationElement>()
             .Where(e=>Preview(e.Current.Name,text)&&Usable(e)).Take(2).ToArray();
         if(anchors.Length!=1||!Usable(doc)||Plain(doc.Current.Name)!=Plain(title))return null;
-        return Match(doc,anchors[0],action,text);
+        // Multiple follow-ups can be visible. Never pair an anchor with a
+        // button from a different row, or choose between identical previews.
+        var matches=doc.FindAll(TreeScope.Descendants,Actions).Cast<AutomationElement>().Where(Usable)
+            .Where(action=>Match(doc,anchors[0],action,text)!=null).Take(3).ToArray();
+        var direct=matches.Where(e=>IsSteer(e.Current.Name)).ToArray();
+        var menus=matches.Where(e=>IsMenu(e.Current.Name)).ToArray();
+        if(direct.Length>1||menus.Length>1||direct.Length+menus.Length==0)return null;
+        if(!stop&&(direct.Length!=1||menus.Length!=1))return null;
+        return direct.FirstOrDefault()??menus.Single();
     }
     private static bool Invoke(AutomationElement control,Func<bool> allowed)
     {
@@ -107,27 +107,63 @@ internal static class DesktopSteering
         return GetLastInputInfo(ref input)?input.Time:null;
     }
     internal static bool EmptyDraft(string value)=>value.Length<64&&value.All(c=>char.IsWhiteSpace(c)||c is '\u200b' or '\ufeff');
-    internal static bool Idle(uint now,uint? last)=>last.HasValue&&unchecked(now-last.Value)>=2400;
-    private static bool BlankEditor(AutomationElement doc)
+    // Chromium can expose its *empty* contenteditable as one object marker
+    // through TextPattern. Real mentions and attachments can use the same
+    // marker. Only accept it with an independent, writable empty value and
+    // a verified ProseMirror editor with no embedded content.
+    internal static bool EmptyPlaceholder(string text,string? value,bool writable,bool hasContent)
+        =>text=="\ufffc"&&writable&&!hasContent&&value!=null&&EmptyDraft(value);
+    private static bool Blank(AutomationElement editor)
     {
-        var editors=doc.FindAll(TreeScope.Descendants,Editable).Cast<AutomationElement>().Where(Usable).Take(2).ToArray();
-        if(editors.Length!=1||!editors[0].TryGetCurrentPattern(TextPattern.Pattern,out var text))return false;
-        return EmptyDraft(((TextPattern)text).DocumentRange.GetText(64));
+        if(editor.Current.IsPassword||!editor.TryGetCurrentPattern(TextPattern.Pattern,out var raw))return false;
+        var range=((TextPattern)raw).DocumentRange;
+        var text=range.GetText(64);
+        if(EmptyDraft(text))return true;
+        if(text!="\ufffc"||editor.Current.ClassName!="ProseMirror"||
+            !editor.TryGetCurrentPattern(ValuePattern.Pattern,out var val))return false;
+        var value=((ValuePattern)val).Current;
+        bool content=TreeWalker.RawViewWalker.GetFirstChild(editor)!=null||
+            range.GetChildren().Any(c=>!Automation.Compare(c,editor));
+        return EmptyPlaceholder(text,value.Value,!value.IsReadOnly,content);
+    }
+    internal static bool Idle(uint now,uint? last)=>last.HasValue&&unchecked(now-last.Value)>=2400;
+    internal static bool InputIdle()=>Idle(unchecked((uint)Environment.TickCount),LastInput());
+    internal static bool BlankEditor(AutomationElement doc)
+    {
+        var editors=doc.FindAll(TreeScope.Descendants,Editable).Cast<AutomationElement>().Where(Usable).Take(3).ToArray();
+        if(editors.Length is 0 or >2)return false;
+        // Pending question + composer. Never confuse a search field, an
+        // open queue editor, or an unsubmitted answer with a blank composer.
+        if(editors.Length==2){
+            var form=DesktopQuestions.Find(doc);
+            if(form==null||!editors.Any(e=>Automation.Compare(e,form.Input))||
+                editors.Any(e=>e.Current.ClassName!="ProseMirror"))return false;
+        }
+        return editors.All(Blank);
     }
     internal static bool CanSteer(AutomationElement root)
     {
-        if(!Idle(unchecked((uint)Environment.TickCount),LastInput()))return false;
         var docs=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))
             .Cast<AutomationElement>().Where(Usable).Take(2).ToArray();
         return docs.Length==1&&BlankEditor(docs[0])&&
             !docs[0].FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Menu))
                 .Cast<AutomationElement>().Any(Usable);
     }
-    internal static bool Apply(string title,string text,Func<bool> allowed)
+    internal static bool Apply(string title,string text,Func<bool> allowed,Func<bool>? reserve,bool confirmed)
     {
         using var window=CodexWindow.Find();
-        if(window==null||!window.Foreground||!allowed())return false;
-        bool Current()=>allowed()&&window.Foreground;
+        return window!=null&&ApplyTo(window,title,text,allowed,reserve,confirmed);
+    }
+    internal static bool ApplyTo(CodexWindow window,string title,string text,Func<bool> allowed,Func<bool>? reserve=null,bool confirmed=false,
+        Func<bool>? idle=null)
+    {
+        // InvokePattern may activate its top-level HWND. Automatic delivery
+        // requires foreground. A user-confirmed tap may use a direct button.
+        bool Accessible()=>window.Foreground||confirmed&&window.Valid&&CodexWindow.CanPress(window.Hwnd);
+        idle??=InputIdle;
+        bool Current()=>allowed()&&Accessible()&&idle();
+        if(!Current())return false;
+        bool Commit()=>Current()&&(reserve==null||reserve());
         AutomationElement root;
         AutomationElement? button;
         try{
@@ -139,14 +175,14 @@ internal static class DesktopSteering
             return false;
         }
         if(button==null||!Current())return false;
-        if(IsSteer(button.Current.Name))return Invoke(button,Current);
-        if(!IsMenu(button.Current.Name)||!Invoke(button,Current))return false;
+        if(IsSteer(button.Current.Name))return Invoke(button,Commit);
+        if(!window.Foreground||!IsMenu(button.Current.Name)||!Invoke(button,()=>window.Foreground&&Commit()))return false;
         for(int i=0;i<8;i++){
             Thread.Sleep(65);
-            if(!Current())return false;
+            if(!window.Foreground||!Current())return false;
             var items=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem))
                 .Cast<AutomationElement>().Where(e=>Usable(e)&&IsSteer(e.Current.Name)).Take(2).ToArray();
-            if(items.Length==1&&Find(root,title,text)!=null)return Invoke(items[0],Current);
+            if(items.Length==1&&Find(root,title,text)!=null)return Invoke(items[0],()=>window.Foreground&&Current());
         }
         return false;
     }
@@ -154,6 +190,9 @@ internal static class DesktopSteering
 
 internal sealed partial class CodexEngine
 {
+    // The optional integration fixture supplies a recorder instead of touching
+    // the operator's real Desktop. The production delegate always verifies it.
+    internal Func<string,string,Func<bool>,Func<bool>?,bool,bool> SteerOnDesktop {get;init;}=DesktopSteering.Apply;
     internal static string ReceiptTurn(JsonElement history,string client)
     {
         if(!Guid.TryParseExact(client,"D",out _))return "";
@@ -175,27 +214,79 @@ internal sealed partial class CodexEngine
         }catch(Exception){/* A disconnected peer can confirm from history on reconnect. */}
     }
     internal static bool AllowQueue(JsonElement p)=>p.Is("queueIfBusy")&&p.Is("followUp")&&p.Is("desktop");
-    // Both manual follow-ups and timers may try the verified native action.
-    // This is only an acceleration for a timer that is already in the queue.
-    private async Task<bool> TrySteerQueued(string id,string client,string text,string title,string queuedId,Func<bool> current)
+    private bool OriginalTurn(QueuedInputs.Entry entry,string title)
     {
-        await desktopInput.WaitAsync(stopQuestions.Token);
-        try{
-            for(int i=0;i<6&&current();i++){
-                var list=await rpc.Request("thread/queue/list",new{threadId=id,limit=2},6);
-                var rows=list.Values("data").ToArray();
-                if(rows.Length!=1||rows[0].Str("id")!=queuedId||rows[0].Str("clientUserMessageId")!=client)break;
-                if(await Task.Run(()=>DesktopSteering.Apply(title,text,current)))return true;
-                await Task.Delay(i<2?150:300,stopQuestions.Token);
-            }
-            return false;
-        }finally{desktopInput.Release();}
+        var row=entry.Row;
+        return title!=""&&row.ExpectedTurn!=""&&Live(entry)&&!localWriters.ContainsKey(row.Thread)&&
+            DesktopTurn(row.Thread)==row.ExpectedTurn&&threadTitles.GetValueOrDefault(row.Thread)==title&&
+            threadTitles.Count(t=>t.Value==title)==1;
     }
-    private async Task<string> AppendDesktop(string id,string client,object[] input,string text,string turn,Func<bool> allowed,bool queueIfBusy=false)
+
+    // Explicit action on a receipt already present on this PC. The phone
+    // cannot supply text, a native ID, an arbitrary button or a window handle.
+    private async Task SteerExisting(JsonElement p,string actor,bool remote,Func<bool> allowed,Action<object> send)
+    {
+        string id=p.Str("thread",110),project=p.Str("project",40),client=p.Str("client",90),rid=p.Str("rid",80);
+        if(!p.Is("confirmed")||!Guid.TryParseExact(rid,"D",out _)||!Guid.TryParseExact(client,"D",out _)||
+            !Authorized(actor,remote)||trackedInputs.Find(client) is not {CanSteer:true} entry||
+            entry.Row.Thread!=id||entry.Row.Project!=project||entry.Row.Owner!=actor||!Live(entry))
+            throw new InvalidOperationException("Tin này đã thay đổi hoặc không còn chờ. Hãy xem lại trong chat.");
+        var title=threadTitles.GetValueOrDefault(id,"");
+        bool Current()=>allowed()&&Authorized(actor,remote)&&OriginalTurn(entry,title);
+        var task=steeringLane.TryRun(id,async()=>{
+            if(!Current()||!entry.CanSteer)return "review";
+            await CheckDesktopThread(id,Project(project));
+            bool invoked=false;
+            var fresh=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},6);
+            if(LiveHead(id,fresh)!=entry.Row)return "review";
+            if(!await desktopInput.WaitAsync(0,stopQuestions.Token))return "queued";
+            try{
+                if(!Current()||!entry.CanSteer)return "review";
+                var text=fresh.Values("data").First().Values("input").First().Str("text",24001);
+                invoked=SteerOnDesktop(title,text,Current,entry.Reserve,true);
+            }finally{desktopInput.Release();}
+            if(!invoked)return entry.CanSteer?"queued":"review";
+            for(int n=0;n<8&&allowed();n++){
+                await Task.Delay(230,stopQuestions.Token);
+                if(!Authorized(actor,remote))return "review";
+                if((await QueueState(id)).Any(q=>q.Client==client))continue;
+                string turn=await Receipt(id,client);
+                if(turn!="")return turn==entry.Row.ExpectedTurn?"steered":"accepted";
+            }
+            return "review";
+        })??throw new InvalidOperationException("Đang kiểm tra tin chờ. Hãy thử lại sau vài giây.");
+        var result=await task;
+        if(allowed()&&Authorized(actor,remote))send(new{kind="queuedSteerResult",thread=id,project,rid,client,result});
+        SignalQueue();
+    }
+    // A question, a busy keyboard or a slow Desktop render can outlast the
+    // first check. Reinspect the original submission, never queue it again.
+    private void TrySteerHead(string id,JsonElement queue)
+    {
+        string client=queue.Values("data").FirstOrDefault().Str("clientUserMessageId",100);
+        if(steeringLane.Busy(id)||trackedInputs.Find(client) is not {CanSteer:true} entry||
+            entry.Row.Thread!=id||localWriters.ContainsKey(id)||!Live(entry))return;
+        string title=threadTitles.GetValueOrDefault(id,"");
+        bool Current()=>OriginalTurn(entry,title);
+        if(!Current()||LiveHead(id,queue)!=entry.Row)return;
+        _=steeringLane.TryRun(id,async()=>{
+            if(!entry.CanSteer||!Current())return "queued";
+            var fresh=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},6);
+            if(LiveHead(id,fresh)!=entry.Row||!await desktopInput.WaitAsync(0,stopQuestions.Token))return "queued";
+            try{
+                var text=fresh.Values("data").First().Values("input").First().Str("text",24001);
+                if(entry.CanSteer&&Current()&&SteerOnDesktop(title,text,Current,entry.Reserve,false))
+                    Broadcast?.Invoke(new{kind="changed",thread=id,project=entry.Row.Project});
+            }finally{desktopInput.Release();}
+            return "queued";
+        });
+    }
+    private async Task<string> AppendDesktop(string id,string client,object[] input,string text,string turn,Func<bool> allowed,bool queueIfBusy,Action<string,bool> observe)
     {
         string title=threadTitles.GetValueOrDefault(id,"");
         bool Valid()=>!stopQuestions.IsCancellationRequested&&allowed()&&!storage.Current.Paused;
-        bool Current()=>Valid()&&DesktopTurn(id)==turn&&turn!="";
+        bool Current()=>Valid()&&DesktopTurn(id)==turn&&turn!=""&&threadTitles.GetValueOrDefault(id)==title&&
+            threadTitles.Count(t=>t.Value==title)==1;
         bool specific=title!=""&&threadTitles.Count(x=>x.Value==title)==1;
         bool eligible=specific&&Current();
         if(!eligible&&!queueIfBusy)return "notSent";
@@ -220,10 +311,26 @@ internal sealed partial class CodexEngine
                 return "review";
             }
         }
-        if(!eligible&&queueIfBusy)return "queued";
-        bool attempted=false;
+        if(!eligible&&queueIfBusy){observe(queuedId,true);return "queued";}
+        bool attempted=false,invoked=false;
+        bool Reserve(){if(invoked)return false;invoked=true;return true;}
         try{
-            attempted=await TrySteerQueued(id,client,text,title,queuedId,Current);
+            // One fast check for current clients. Further checks happen off
+            // this lane, so a pending question never stalls the next send.
+            string digest=QueuedInputs.Fingerprint(JsonSerializer.SerializeToElement(input,Json.Options));
+            for(int i=0;i<(queueIfBusy?1:6)&&!invoked&&Current();i++){
+                var list=await rpc.Request("thread/queue/list",new{threadId=id,limit=2},6);
+                var rows=list.Values("data").ToArray();
+                if(rows.Length!=1||rows[0].Str("id",161)!=queuedId||rows[0].Str("clientUserMessageId",100)!=client||
+                    digest==""||QueuedInputs.Fingerprint(rows[0].Get("input"))!=digest||
+                    list.Get("nextCursor").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))break;
+                if(await desktopInput.WaitAsync(0,stopQuestions.Token)){
+                    try{attempted=SteerOnDesktop(title,text,Current,Reserve,false);}
+                    finally{desktopInput.Release();}
+                }
+                if(attempted||queueIfBusy||invoked)break;
+                await Task.Delay(i<2?150:300,stopQuestions.Token);
+            }
             if(attempted)for(int i=0;i<12;i++){
                 await Task.Delay(200,stopQuestions.Token);
                 if(!(await QueueState(id)).Any(q=>q.Client==client))break;
@@ -234,7 +341,7 @@ internal sealed partial class CodexEngine
             if(left.Values("data").Any(q=>q.Str("id")==queuedId&&q.Str("clientUserMessageId")==client)){
                 // A normal phone follow-up may stay on the original PC chat.
                 // Legacy clients that explicitly require steering still withdraw.
-                if(queueIfBusy)return "queued";
+                if(queueIfBusy){observe(queuedId,!invoked);return "queued";}
                 var removed=await rpc.Request("thread/queue/delete",new{threadId=id,queuedSubmissionId=queuedId},7);
                 if(removed.Is("deleted"))return "withdrawn";
             }

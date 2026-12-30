@@ -1,5 +1,13 @@
 # Lịch sử phiên bản
 
+## 1.10.2 · 30/12/2026
+
+- **Theo dõi PC** cho phép bật hoặc tắt mic bằng một chạm sau khi cấp quyền âm thanh. Ở chế độ toàn màn hình, góc phải hiện pin và trạng thái sạc của chính điện thoại.
+- **Chụp** lưu một ảnh PNG của toàn bộ màn hình Windows vào **Screenshots** trên PC. Cấp quyền **Chụp màn hình PC** cho từng điện thoại một lần. Umi Link chỉ gửi lại kết quả lưu ảnh.
+- Tin gửi tay từ Umi Link cũng đánh thức chat rảnh trên PC. Trong một chat đang chạy, PC kiểm tra lại tin đầu khi Desktop chưa hiện nút **Chuyển hướng**, khi bạn đang gõ hoặc khi câu hỏi vừa đóng. Các chat khác vẫn chạy độc lập.
+- Khi một chat có câu hỏi, điện thoại phân biệt tin đang chờ với câu trả lời. Có thể chọn **Chuyển hướng → Chuyển hướng ngay** cho tin đầu đủ điều kiện. Umi Link dùng đúng tin đã xếp hàng và giữ nguyên câu hỏi.
+- Khi biểu mẫu Codex nằm sau một cửa sổ khác, chọn đáp án có sẵn rồi chạm **Vẫn gửi lựa chọn** nếu đồng ý để Codex hiện lên trước. App không tự chọn, tự bỏ qua hoặc tự chuyển chat. Cập nhật cả Windows và Android để dùng các nút mới.
+
 ## 1.10.1 · 30/12/2026
 
 - Sửa lỗi hẹn nhiều chat cùng giờ nhưng chỉ chat đang mở nhận tin. Windows chuyển tin theo từng chat và tự đánh thức các chat đang rảnh dưới nền. Bạn có thể để Umi Link ở khay hệ thống.

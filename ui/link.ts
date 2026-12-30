@@ -10,15 +10,15 @@ export interface Sample {n:number;avg:number;min:number;max:number;p50:number;p9
 export interface Peer {boundInternet?:boolean;terminal?:boolean;name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
 export type PowerAction='lock'|'sleep'|'restart'|'shutdown'
 export interface Countdown {action:PowerAction;name:string;remain:number;seconds:number;mine?:boolean}
-export type AccessKey='desktopChat'|'terminal'|'power'|'internet'|'audio'
+export type AccessKey='desktopChat'|'terminal'|'power'|'internet'|'audio'|'screenshot'
 export interface AccessView {revision:string;enabled:AccessKey[];held:AccessKey[];internetOn:boolean;waiting:AccessKey|'';expires:number}
 export type DeskLayout='orbit'|'wave'|'led'|'type'|'clock'
 export type DeskDesign={layout:DeskLayout;base:string;primary:string;secondary:string}
-export interface MonitorOptions {design?:DeskDesign;scope:string;metrics:boolean;audio:boolean}
+export interface MonitorOptions {design?:DeskDesign;scope:string;metrics:boolean;audio:boolean;screenshot?:boolean}
 export interface Controls {monitor?:MonitorOptions;access?:AccessView;terminal?:boolean;desktopChat?:boolean;power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
 export interface Tunnel {phase:string;problem:string;directory:string;domain:string;managedPort:number}
 export interface Remote {internet:boolean;fixedHost:string;locate:boolean;tunnel:Tunnel}
-export interface Trusted {audio?:boolean;held?:AccessKey[];terminal?:boolean;desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
+export interface Trusted {audio?:boolean;screenshot?:boolean;held?:AccessKey[];terminal?:boolean;desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
 export interface PC {
   accessRequest?:{ticket:string;key:AccessKey;name:string;via:string;expires:number}
   remote?:Remote;power?:Countdown

@@ -22,6 +22,7 @@ internal sealed record DeskDesign(string Layout,string Base,string Primary,strin
 internal sealed class MonitorSession
 {
     internal readonly string Scope=Json.Id();
+    internal readonly ShotTicket Shot=new();
     private long lastRead=-1000,lastWrite=-1000,validUntil;
     private string ticket="",revision="";
     private AudioSnapshot? observed;
@@ -102,7 +103,8 @@ internal sealed partial class LinkServer
                 }else if(write){Reject("Quyền âm thanh đã thay đổi.");return;}
                 lock(guard){
                     if(!Allowed(w)||revision!=w.AccessRevision)return;
-                    w.Send(new{kind="monitorSample",scope=session.Scope,rid,
+                    var shotTicket=CanCapture(w,revision)?session.Shot.Offer(revision,Environment.TickCount64):null;
+                    w.Send(new{kind="monitorSample",scope=session.Scope,rid,shotTicket,
                         vitals=storage.Current.ShareMonitor?vitals:null,audio=CanAdjust(w,revision)?audio:null,problem});
                 }
             }catch(Exception e)when(e is not OutOfMemoryException){

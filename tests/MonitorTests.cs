@@ -7,6 +7,59 @@ namespace UmiLink.Tests;
 
 public sealed class MonitorTests(ITestOutputHelper log)
 {
+    [Fact] public void CaptureIsNotAnAudioOrDesktopGrantAndEachClickNeedsAnUnusedLiveTicket()
+    {
+        var before=new Trust("device","Phone",0,DesktopChat:true,Audio:true,Terminal:true,Power:true);
+        Assert.False(before.Screenshot);
+        var allowed=DeviceAccess.Set(before,"screenshot",true);
+        Assert.True(allowed.Screenshot);
+        Assert.Equal(before,DeviceAccess.Set(allowed,"screenshot",false));
+        var desk=new MonitorSession();
+        var token=desk.Shot.Offer("rev1",1000);
+        Assert.Equal(24,token.Length);
+        Assert.False(new MonitorSession().Shot.Take(token,"rev1",1050));
+        Assert.False(desk.Shot.Take(token,"rev2",1100));
+        Assert.Null(desk.Take(token,"rev1",1200));
+        Assert.True(desk.Shot.Take(token,"rev1",1200));
+        Assert.False(desk.Shot.Take(token,"rev1",1950));
+        Assert.False(desk.Shot.Take(desk.Shot.Offer("rev1",1201),"rev1",1202));
+        token=desk.Shot.Offer("rev1",3200);
+        Assert.False(desk.Shot.Take(token,"rev1",15200));
+        token=desk.Shot.Offer("rev1",15300);
+        Assert.NotEqual(token,desk.Shot.Offer("rev2",15400));
+        Assert.False(desk.Shot.Take(token,"rev2",15500));
+    }
+    [Fact] public void FullDesktopPngKeepsNegativeOriginAndBothEdgesAndNeverOverwritesAnotherFile()
+    {
+        using var temp=new Scratch();
+        var path=Path.Combine(temp.Path,"Screenshots");
+        var area=new System.Drawing.Rectangle(-176,-90,496,270);
+        int copies=0;
+        void Draw(System.Drawing.Graphics surface,System.Drawing.Rectangle source){
+            Assert.Equal(area,source);
+            copies++;
+            surface.Clear(System.Drawing.Color.DarkCyan);
+            surface.FillRectangle(System.Drawing.Brushes.Crimson,0,0,176,270);
+        }
+        static bool Allow(Action action){action();return true;}
+        Assert.True(Path.IsPathFullyQualified(DesktopScreenshot.Folder()));
+        Assert.False(DesktopScreenshot.Render(new(0,0,65535,65535),path,Draw,Allow));
+        Assert.False(DesktopScreenshot.Render(area,path,Draw,_=>false));
+        Assert.Equal(0,copies);Assert.False(Directory.Exists(path));
+        int gates=0;
+        Assert.False(DesktopScreenshot.Render(area,path,Draw,action=>++gates==1&&Allow(action)));
+        Assert.False(Directory.Exists(path));
+        for(int i=0;i<2;i++)Assert.True(DesktopScreenshot.Render(area,path,Draw,Allow));
+        var files=Directory.GetFiles(path);
+        Assert.Equal(2,files.Length);
+        foreach(var file in files){
+            Assert.Equal(".png",Path.GetExtension(file));
+            using var read=new System.Drawing.Bitmap(file);
+            Assert.Equal(area.Size,read.Size);
+            Assert.Equal(System.Drawing.Color.Crimson.ToArgb(),read.GetPixel(0,0).ToArgb());
+            Assert.Equal(System.Drawing.Color.DarkCyan.ToArgb(),read.GetPixel(495,269).ToArgb());
+        }
+    }
     [Fact] public void ColdCountersAndWakeHaveNoFabricatedReading()
     {
         var a=new SensorReading {Tick=1000,Kernel=500,User=500,Idle=250,Generation=4,Rx=2500,Tx=770,Battery=-1,Mains=-1};

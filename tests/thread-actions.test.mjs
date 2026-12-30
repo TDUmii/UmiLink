@@ -143,6 +143,80 @@ test('Steering a running Desktop thread sends immediately on the same ID and rep
  await button(p,'Gửi tin nhắn').waitFor()
 })
 
+test('One chat waiting on a question keeps messages separate from answers in the phone composer',async t=>{
+ const p=await open(t,340,670)
+ await theRow(p,'Kiểm tra bản cập nhật').click()
+ await p.locator('.message.bot').waitFor()
+ await p.evaluate(()=>{
+  const q=window.qa
+  q.card={thread:'thread-2',project:'tools',source:'desktop',type:'question',ticket:'desk-test-2',canAccept:true,
+    questions:[{id:'reply',text:'Bạn muốn ưu tiên gì?',options:['A','B'],secret:false}]}
+  q.message({...q.state,desktopActive:['thread-2'],pending:[q.card]})
+ })
+ await p.locator('.reply-strip').waitFor()
+ const editor=p.getByRole('textbox',{name:'Tin nhắn cho Codex'})
+ await editor.fill('Yêu cầu bổ sung cho công việc hiện tại')
+ await button(p,'Bổ sung yêu cầu').click()
+ const req=await p.evaluate(()=>window.qa.tasks.find(t=>t.op==='steer'))
+ assert.equal(req.thread,'thread-2');assert.ok(req.followUp&&req.queueIfBusy&&req.desktop)
+ await p.evaluate(r=>window.qa.message({...r,kind:'accepted',steering:true,queued:false}),req)
+ await p.evaluate(r=>window.qa.message({...r,kind:'steerResult',result:'queued'}),req)
+ await p.getByText('Tin nhắn không thay cho câu trả lời.',{exact:true}).waitFor()
+ await p.getByText('1 tin chờ · Còn câu hỏi chưa trả lời',{exact:true}).waitFor()
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(t=>t.op==='decision').length),0)
+ await p.locator('.reply-strip').click()
+ await p.getByRole('dialog',{name:'Trả lời Codex'}).getByText('Bạn muốn ưu tiên gì?',{exact:true}).waitFor()
+ assert.equal(await button(p,'Gửi trả lời').isEnabled(),false)
+})
+test('The phone confirms one existing queue item without sending another copy or answering a question',async t=>{
+ const p=await open(t,320,640)
+ await p.evaluate(()=>{
+  const q=window.qa
+  q.head={client:'12345678-1234-1234-1234-123456789abc',text:'Sửa phần thứ hai trong bản nháp',canSteer:true}
+  q.message({...q.state,desktopActive:['thread-2'],pending:[{thread:'thread-2',project:'tools',source:'desktop',type:'question',
+    ticket:'desk-1',canAccept:true,questions:[{id:'reply',text:'Chọn màu nào?',options:['Xanh','Tím'],secret:false}]}]})
+  const prior=window.UmiAndroid.send
+  window.UmiAndroid.send=raw=>{
+    const req=JSON.parse(raw)
+    if(req.op!=='read')return prior(raw)
+    q.tasks.push(req)
+    q.latest=req
+    queueMicrotask(()=>q.message({kind:'history',thread:req.thread,project:req.project,rid:req.rid,
+      rows:[{id:'one',role:'assistant',text:'Đang làm',time:Date.now()}],queue:[q.head],mark:'qa',cursor:'',append:false}))
+  }
+ })
+ await theRow(p,'Kiểm tra bản cập nhật').click()
+ const actions=()=>p.evaluate(()=>window.qa.tasks.filter(t=>['send','steer','decision','steerQueued'].includes(t.op)))
+ await button(p,'Chuyển hướng').click()
+ const sheet=p.getByRole('dialog',{name:'Chuyển hướng tin đang chờ?'})
+ await sheet.getByText(/Cửa sổ Codex có thể hiện lên/).waitFor()
+ await sheet.getByText(/Câu hỏi vẫn mở/).waitFor()
+ assert.equal((await actions()).length,0)
+ await p.evaluate(()=>{
+   const q=window.qa
+   q.message({kind:'unchanged',thread:q.latest.thread,project:q.latest.project,rid:q.latest.rid,queue:[{...q.head,client:'replaced'}]})
+ })
+ await sheet.getByText(/Tin đầu hàng đợi đã thay đổi/).waitFor()
+ assert.equal(await button(p,'Chuyển hướng ngay').count(),0)
+ await sheet.locator('.sheet-buttons button').first().click()
+ await p.evaluate(()=>{
+   const q=window.qa
+   q.message({kind:'unchanged',thread:q.latest.thread,project:q.latest.project,rid:q.latest.rid,queue:[q.head]})
+ })
+ await button(p,'Chuyển hướng').click()
+ await button(p,'Chuyển hướng ngay').click()
+ const list=await actions();assert.equal(list.length,1)
+ const req=list[0]
+ assert.equal(req.op,'steerQueued');assert.ok(req.confirmed)
+ assert.equal(req.client,'12345678-1234-1234-1234-123456789abc')
+ assert.equal(req.thread,'thread-2');assert.ok(!('text' in req||'answers' in req))
+ await p.evaluate(x=>window.qa.message({...x,kind:'queuedSteerResult',result:'queued'}),req)
+ await p.getByText(/Tin vẫn chờ. Codex cần hiện đúng chat/).waitFor()
+ assert.equal((await actions()).length,1)
+ assert.equal(await p.locator('.reply-strip').count(),1)
+ assert.ok(await p.locator('.desktop-queue').evaluate(node=>node.scrollWidth<=node.clientWidth+1))
+})
+
 test('Basic phone pins persist per PC, retain native Codex pins and contain no titles',async t=>{
  const p=await open(t,320,615)
  await p.evaluate(()=>{window.qa.message({kind:'controls',desktopChat:false});window.qa.live[0].pinned=true})

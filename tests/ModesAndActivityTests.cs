@@ -182,6 +182,12 @@ public sealed class ModesAndActivityTests
         Assert.False(CodexEngine.AllowQueue(El(new{followUp=true,queueIfBusy=true})));
         Assert.True(DesktopSteering.EmptyDraft("\r\n\u200b"));
         Assert.False(DesktopSteering.EmptyDraft("\u200bX"));Assert.False(DesktopSteering.EmptyDraft("\ufffc"));
+        Assert.True(DesktopSteering.EmptyPlaceholder("\ufffc","",true,false));
+        Assert.False(DesktopSteering.EmptyPlaceholder("\ufffc",null,true,false));
+        Assert.False(DesktopSteering.EmptyPlaceholder("\ufffc","",true,true));
+        Assert.False(DesktopSteering.EmptyPlaceholder("\ufffc","",false,false));
+        Assert.False(DesktopSteering.EmptyPlaceholder("\ufffc","nội dung",true,false));
+        Assert.False(DesktopSteering.EmptyPlaceholder("\ufffc\ufffc","",true,false));
         Assert.False(DesktopSteering.EmptyDraft(new string(' ',64)));
         Assert.False(DesktopSteering.Idle(30000,null));Assert.False(DesktopSteering.Idle(30000,29000));
         Assert.True(DesktopSteering.Idle(30000,27000));

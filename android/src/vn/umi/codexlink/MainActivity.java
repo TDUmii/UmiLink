@@ -1,6 +1,9 @@
 package vn.umi.codexlink;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -174,10 +177,11 @@ public final class MainActivity extends Activity {
                             if(dead)return;
                             boolean enable=p.optBoolean("full")&&resumed&&isInteractive()&&link.monitorOwner(p.optString("_pc"),p.optString("scope"));
                             deskDisplay(enable,p.optString("rotation"));
+                            if(enable)watchBattery(p.optString("scope"));
                         });
                         return;
                     }
-                    if(("monitorRead".equals(op)||"audioSet".equals(op))&&!resumed)return;
+                    if(("monitorRead".equals(op)||"audioSet".equals(op)||"monitorShot".equals(op))&&!resumed)return;
                     if("storage".equals(op)){
                         String task=p.optString("action");
                         if("status".equals(task)||"clean".equals(task))ui.post(()->storage.request(task));
@@ -225,10 +229,42 @@ public final class MainActivity extends Activity {
             });
         }
     }
+    // Battery information stays in this Activity. The PC cannot supply a
+    // phoneBattery packet or receive a copy of the Android battery status.
+    private String batteryScope="";
+    private final BroadcastReceiver batteryReceiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            if(!Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())||batteryScope.isEmpty()||
+                    !deskFull||!resumed||!isInteractive())return;
+            int level=intent.getIntExtra(BatteryManager.EXTRA_LEVEL,-1);
+            int scale=intent.getIntExtra(BatteryManager.EXTRA_SCALE,-1);
+            int state=intent.getIntExtra(BatteryManager.EXTRA_STATUS,-1);
+            boolean charging=state==BatteryManager.BATTERY_STATUS_CHARGING||
+                    state==BatteryManager.BATTERY_STATUS_FULL&&intent.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0;
+            int percent=scale>0&&level>=0&&level<=scale?Math.round(100f*level/scale):-1;
+            emit(Link.obj("kind","phoneBattery","scope",batteryScope,"level",percent,"charging",charging).toString());
+        }
+    };
+    private void watchBattery(String scope){
+        if(scope.isEmpty()||scope.equals(batteryScope))return;
+        stopBattery();
+        batteryScope=scope;
+        try{
+            IntentFilter filter=new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(batteryReceiver,filter,Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(batteryReceiver,filter);
+        }catch(RuntimeException e){batteryScope="";}
+    }
+    private void stopBattery(){
+        if(batteryScope.isEmpty())return;
+        batteryScope="";
+        try{unregisterReceiver(batteryReceiver);}catch(IllegalArgumentException ignored){}
+    }
     // This only changes the current Activity. No overlay, projection,
     // accessibility or wake-lock permission is needed to display telemetry.
     @SuppressWarnings("deprecation")
     private void deskDisplay(boolean full,String rotation){
+        if(!full)stopBattery();
         Window window=getWindow();
         View decor=window.getDecorView();
         if(full&&!deskFull){
@@ -293,7 +329,7 @@ public final class MainActivity extends Activity {
         super.onStop();ui.postDelayed(pause,20000);
     }
     @Override public void onDestroy(){
-        dead=true;ui.removeCallbacksAndMessages(null);control.shutdownNow();photos.shutdownNow();
+        dead=true;stopBattery();ui.removeCallbacksAndMessages(null);control.shutdownNow();photos.shutdownNow();
         if(storage!=null)storage.close();
         if(updates!=null)updates.close();
         if(deviceTools!=null)deviceTools.destroy();

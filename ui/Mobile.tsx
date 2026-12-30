@@ -123,7 +123,7 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
   <div className="connected-hero"><Landscape connected small/><div className="connected-host"><h2>{p.alias||p.host}</h2><span>{p.name}<ArrowRight size={13}/>{transport(p.via)}</span></div></div>
   <GroupTitle>Đường truyền</GroupTitle>{modes}
   <div className="panel phone-controls">
-   <Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" end={<span className="remote-link-state">{controls?.access?.waiting?'Chờ duyệt':controls?.access?controls.access.enabled.length+(controls.monitor?'/5':'/4'):null}<ChevronRight/></span>} action={()=>show('access')}/>
+   <Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" end={<span className="remote-link-state">{controls?.access?.waiting?'Chờ duyệt':controls?.access?controls.access.enabled.length+(typeof controls.monitor?.screenshot==='boolean'?'/6':controls.monitor?'/5':'/4'):null}<ChevronRight/></span>} action={()=>show('access')}/>
    <Row title="Nguồn PC" icon={<Power/>} color="violet" action={()=>show('power')}/>
    <Row title="Terminal" icon={<SquareTerminal/>} color="green" action={()=>show('terminal')}/>
    <Row title="Truy cập từ xa" icon={<Globe2/>} color={p.remoteAvailable?'green':''} end={<span className="remote-link-state">{p.remoteAvailable?'Đã bật':p.remoteEnabled?'Đang chờ':'Đã tắt'}<ChevronRight/></span>} action={internet}/>

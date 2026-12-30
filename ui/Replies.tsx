@@ -49,6 +49,7 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
  const body=useRef<HTMLDivElement>(null)
  const [picking,pick]=useState(false)
  const [error,warn]=useState('')
+ const [choiceToken,offer]=useState('')
  const [busy,loading]=useState(false),[skip,confirmSkip]=useState(false)
  const [phase,stage]=useState('')
  const waiting=useRef(''),timer=useRef(0)
@@ -60,14 +61,15 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
  const question=a?.type==='question'
  const ready=a?.canAccept&&(!question||a.questions.length>0&&a.questions.every(q=>!q.secret&&typeof model.values[q.id]==='string'&&!!model.values[q.id].trim()))
  const dismiss=()=>{if(!busy)close()}
- const choose=(s:string)=>{if(busy)return;select(s);warn('');pick(false);confirmSkip(false)}
+ const choose=(s:string)=>{if(busy)return;select(s);warn('');offer('');pick(false);confirmSkip(false)}
  useEffect(()=>{
   window.addEventListener('resize',keepInputVisible)
   window.visualViewport?.addEventListener('resize',keepInputVisible)
   return()=>{window.clearTimeout(timer.current);window.removeEventListener('resize',keepInputVisible);window.visualViewport?.removeEventListener('resize',keepInputVisible)}
  },[])
- useEffect(()=>{if(error||skip)body.current?.querySelector('.error-box,[role="alert"]')?.scrollIntoView({block:'nearest'})},[error,skip])
+ useEffect(()=>{if(error||skip||choiceToken)body.current?.querySelector('.error-box,[role="alert"]')?.scrollIntoView({block:'nearest'})},[error,skip,choiceToken])
  useEffect(()=>{
+  offer('')
   if(!online){waiting.current='';clearTimeout(timer.current);loading(false);warn('Đang kết nối lại. Kiểm tra câu hỏi rồi gửi khi PC trực tuyến.')}
   else warn('')
  },[online])
@@ -75,7 +77,7 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
    if(busy)return
    save({values:{...model.values,[key]:value},custom:{...model.custom,[key]:custom}})
    if(custom)keepInputVisible()
-   warn('');confirmSkip(false)
+   warn('');offer('');confirmSkip(false)
  }
  const finish=()=>{
    clearTimeout(timer.current);waiting.current='';loading(false);confirmSkip(false)
@@ -89,15 +91,20 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
    }else if(p.kind==='decisionAck'&&p.ticket===ticket){
     notify(p.accepted?(a?.next?'Đã chọn. Đang chờ câu tiếp theo.':question?'Đã gửi câu trả lời cho Codex.':'Đã cho phép một lần.'):question?'Đã bỏ qua câu hỏi.':'Đã từ chối.')
     finish()
+   }else if(p.kind==='error'&&p.ticket===ticket&&a?.source==='desktop'&&question&&!model.custom.reply&&
+       typeof p.choiceToken==='string'&&/^[0-9a-f]{24}$/.test(p.choiceToken)){
+    clearTimeout(timer.current);waiting.current='';loading(false);offer(p.choiceToken)
    }else if(p.kind==='error'){
     clearTimeout(timer.current);waiting.current='';loading(false);warn(p.message||'Không gửi được. Hãy kiểm tra trên PC.')
    }
  })
- function submit(accept:boolean){
+ function submit(accept:boolean,visibleToken=''){
    if(!current||!a||!online||busy||waiting.current||accept&&!ready)return
    if(!accept&&question&&!skip){confirmSkip(true);return}
-   const rid=waiting.current=uid();loading(true);warn('');stage('')
+   const rid=waiting.current=uid();loading(true);warn('');stage('');offer('')
    send('decision',{rid,ticket,project:a.project,thread:a.thread,accept,answers:accept&&question?model.values:{},
+     ...(accept&&a.source==='desktop'&&question&&!model.custom.reply&&a.questions[0]?.options.includes(model.values.reply)
+        ?{confirmVisibleChoice:true,...(visibleToken?{choiceToken:visibleToken}:{})}:{}),
      ...(accept&&a.source==='desktop'&&model.custom.reply?{custom:{reply:true}}:{})})
    timer.current=window.setTimeout(()=>{
     if(waiting.current!==rid)return
@@ -136,11 +143,20 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
     }):<div className="reply-permission"><h3>{topic(a)}</h3>{a.reason&&<p>{a.reason}</p>}{a.detail&&<pre className="scroll">{a.detail}</pre>}</div>}
     {!a.canAccept&&<p className="reply-note">{question?'Không thể gửi biểu mẫu này từ điện thoại. Hãy kiểm tra trên PC.':'Quyền hiện tại chưa cho phép thao tác này. Bạn vẫn có thể từ chối.'}</p>}
     {error&&<ErrorBox text={error}/>}
+    {choiceToken&&<div className="reply-visible" role="alert">
+      <b>Codex đang ở nền trên PC</b>
+      <p>Gửi “{model.values.reply}” có thể đưa cửa sổ Codex lên trước.</p>
+      <Button className="primary full" onClick={()=>submit(true,choiceToken)} disabled={!ready||!online||busy}>Vẫn gửi lựa chọn</Button>
+    </div>}
     {busy&&phase&&<p className="reply-note" role="status">{phase}</p>}
     {skip&&<p className="reply-note" role="alert">Bỏ qua sẽ đóng câu hỏi này mà không gửi câu trả lời.</p>}
    </>}
   </div>
-  {!picking&&<div className="reply-actions">
+  {!picking&&choiceToken&&<div className="reply-actions">
+    <Button className="ghost" onClick={dismiss}>Để sau</Button>
+    <Button onClick={()=>offer('')}>Xem lại</Button>
+  </div>}
+  {!picking&&!choiceToken&&<div className="reply-actions">
       <Button className={skip?'danger':'ghost'} disabled={!online||busy} onClick={()=>submit(false)}>{question?(skip?'Xác nhận bỏ qua':'Bỏ qua'):'Từ chối'}</Button>
       {skip?<Button onClick={()=>confirmSkip(false)}>Quay lại</Button>:<Button className="primary" disabled={!ready||!online||busy} onClick={()=>submit(true)}>
        {busy?<LoaderCircle className="spin"/>:question?<SendHorizontal/>:<ShieldCheck/>}{busy?phase?'Chờ xác nhận…':'Đang gửi…':question?(a.next?'Tiếp tục':'Gửi trả lời'):'Cho phép một lần'}

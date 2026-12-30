@@ -372,4 +372,56 @@ public sealed class PairAndRemoteTests
         Assert.False((await wire.Next("controls")).Get("monitor").Is("audio"));
         Assert.True(pc.Current.Paired[0].DesktopChat);Assert.True(pc.Current.Paired[0].Internet);
     }
+    [Theory]
+    [InlineData("usb")]
+    [InlineData("remote")]
+    public async Task AMonitorShotIsSavedOnlyOnceByItsOwnPeerAndReturnsNoImageOrFilesystemPath(string via)
+    {
+        using var a=new Scratch();using var b=new Scratch();using var pc=new Storage(a.Path);using var phone=new Storage(b.Path);
+        var key=InternetProof.NewKey();
+        pc.Change(s=>s with{ShareMonitor=false,Internet=true,Paired=[new Trust(phone.Key,"Phone",1,Internet:true,InternetKey:key,Provisioned:true)]});
+        int captures=0;
+        using var engine=new CodexEngine(pc);
+        using var server=new LinkServer(pc,engine,transport:new Route()){
+            SaveScreenshot=allowed=>allowed(()=>Interlocked.Increment(ref captures))
+        };
+        using var wire=new Connection();await wire.Open(server,phone,pc,via);
+        await wire.Send(new{op="connect",host=server.Id,controls=true,boundInternet=true,monitor=true,screenshot=true});
+        if(via=="remote"){
+            var challenge=await wire.Next("remoteProof");
+            await wire.Send(new{op="remoteProof",proof=Proof(key,pc.Key,phone.Key,challenge.Str("nonce"))});
+        }
+        var initial=(await wire.Next("controls")).Get("monitor");
+        var scope=initial.Str("scope");
+        Assert.Equal(JsonValueKind.False,initial.Get("screenshot").ValueKind);
+        async Task<JsonElement> Snap(string ticket){
+            var rid=Guid.NewGuid();
+            await wire.Send(new{op="monitorShot",scope,rid,ticket});
+            var result=await wire.Next("monitorShotResult");
+            Assert.Equal(rid.ToString(),result.Str("rid"));Assert.Equal(scope,result.Str("scope"));
+            Assert.Equal(new[]{"kind","message","ok","rid","scope"},result.EnumerateObject().Select(e=>e.Name).Order().ToArray());
+            return result;
+        }
+        Assert.False((await Snap(Json.Id())).Is("ok"));
+        Assert.Equal(0,captures);
+        server.DevicePolicy(phone.Key,"screenshot",true);
+        Assert.True((await wire.Next("controls")).Get("monitor").Is("screenshot"));
+        await wire.Send(new{op="monitorRead",scope,rid=Guid.NewGuid()});
+        var sample=await wire.Next("monitorSample");
+        Assert.Equal(JsonValueKind.Null,sample.Get("vitals").ValueKind);
+        Assert.Equal(JsonValueKind.Null,sample.Get("audio").ValueKind);
+        var token=sample.Str("shotTicket");
+        Assert.Equal(24,token.Length);
+        Assert.True((await Snap(token)).Is("ok"));
+        Assert.False((await Snap(token)).Is("ok"));
+        Assert.Equal(1,captures);
+        await Task.Delay(720);
+        await wire.Send(new{op="monitorRead",scope,rid=Guid.NewGuid()});
+        var next=(await wire.Next("monitorSample")).Str("shotTicket");
+        Assert.NotEqual(token,next);
+        server.DevicePolicy(phone.Key,"screenshot",false);
+        Assert.False((await wire.Next("controls")).Get("monitor").Is("screenshot"));
+        Assert.False((await Snap(next)).Is("ok"));
+        Assert.Equal(1,captures);
+    }
 }

@@ -101,6 +101,7 @@ host/DesktopLibrary.cs
 host/DesktopModes.cs
 host/DesktopMedia.cs
 host/DesktopQuestions.cs
+host/DesktopScreenshot.cs
 host/DesktopSteering.cs
 host/DeviceAccess.cs
 host/InternetProof.cs
@@ -121,6 +122,7 @@ host/PhoneMirror.cs
 host/PowerControl.cs
 host/PowerProof.cs
 host/QuestionForms.cs
+host/QueuedInputs.cs
 host/ReleaseManifest.cs
 host/RemoteGateway.cs
 host/RouteDirectory.cs
@@ -158,6 +160,7 @@ scripts/sign-update.ps1
 scripts/windows.iss
 SECURITY.md
 tests/connection.test.mjs
+tests/BackgroundControls.cs
 tests/ConnectionTests.cs
 tests/CoreTests.cs
 tests/DeliveryTests.cs

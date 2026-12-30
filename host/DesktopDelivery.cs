@@ -29,6 +29,8 @@ internal sealed partial class CodexEngine
     }
     public void RevokeScheduled(string actor,bool remoteOnly=false)
     {
+        choiceConfirmation.Revoke(actor);
+        trackedInputs.Revoke(actor,remoteOnly);
         threadJobs?.Revoke(actor,remoteOnly);
         schedule?.Revoke(actor,remoteOnly);
         ScheduleChanged();
@@ -88,6 +90,13 @@ internal sealed partial class CodexEngine
     }
     private readonly ScheduleLanes timedInputs=new(8),receiptChecks=new(8),wakeups=new(MessageSchedule.Limit);
     private readonly SemaphoreSlim checkQueue=new(0,1);
+    private int recheckAfterReply;
+    private void QuestionClosed()
+    {
+        choiceConfirmation.Clear();
+        Interlocked.Exchange(ref recheckAfterReply,1);
+        SignalQueue();
+    }
     private bool CanDeliver(MessageSchedule.Job job)=>status=="ready"&&!stopQuestions.IsCancellationRequested&&
         !storage.Current.Paused&&Authorized(job.Owner,job.Remote)&&MatchesProject(storage.Current,job)&&
         !changingThreads.ContainsKey(job.Thread);
@@ -142,10 +151,9 @@ internal sealed partial class CodexEngine
                 submitted=true;
                 var queuedId=await EnqueueTimer(job,inputs);
                 Book.Finish(job,"queued",queuedId,turn);
-                try{checkQueue.Release();}catch(SemaphoreFullException){/* Another timer already signaled the verifier. */}
-                // Never withdraw a timer because Desktop is showing another
-                // chat. Its owner can consume it after the current turn.
-                if(turn!="")TryTimedSteer(job,turn,queuedId);
+                if(Book.View(WindowsOwner).FirstOrDefault(j=>j.Id==job.Id&&j.QueueId==queuedId&&j.State=="queued") is {} row)
+                    trackedInputs.Track(row,inputs,true,Volatile.Read(ref revision),turn!="");
+                SignalQueue();
             }
             Broadcast?.Invoke(new {kind="changed",project=job.Project,thread=job.Thread});
         }catch(Exception){Book.Finish(job,submitted?"review":"blocked");}
@@ -174,19 +182,6 @@ internal sealed partial class CodexEngine
         return key.Length<=160&&inputs.Length==1&&inputs[0].Str("type")=="text"&&
             inputs[0].Str("text",MessageSchedule.TextLimit+1)==job.Text?key:"";
     }
-    private void TryTimedSteer(MessageSchedule.Job job,string turn,string queuedId)
-    {
-        var id=job.Thread;
-        var title=threadTitles.GetValueOrDefault(id,"");
-        if(title==""||localWriters.ContainsKey(id))return;
-        bool Current()=>CanDeliver(job)&&Json.Now-job.Due<=MessageSchedule.Grace&&
-            Book.Queued(job.Id,queuedId)&&DesktopTurn(id)==turn&&threadTitles.GetValueOrDefault(id)==title&&
-            threadTitles.Count(t=>t.Value==title)==1;
-        _=steeringLane.TryRun(id,async()=>{
-            if(Current())await TrySteerQueued(id,job.Id,job.Text,title,queuedId,Current);
-            return "queued";
-        });
-    }
     // A chat read can confirm a pending delivery before the background poll.
     // Only a user item in that exact thread with the original client ID counts.
     private void ConfirmFromHistory(string thread,JsonElement history)
@@ -203,14 +198,18 @@ internal sealed partial class CodexEngine
     }
     private async Task VerifySchedules()
     {
-        if(schedule==null)return;
         var stop=stopQuestions.Token;
         var last=new Dictionary<string,long>();
         while(!stop.IsCancellationRequested){
             var delay=1500;
             try{
                 if(status=="ready"&&!storage.Current.Paused){
-                    var open=Book.View(WindowsOwner).Where(j=>j.State=="queued"||j.State=="review"&&Json.Now-j.Changed<3600000).ToArray();
+                    var open=QueuedWork();
+                    if(Interlocked.Exchange(ref recheckAfterReply,0)!=0)
+                        foreach(var key in open.Select(j=>j.Thread).Distinct()){
+                            last.Remove(key);
+                            if(DesktopTurn(key)=="")nextWake.TryRemove(key,out _);
+                        }
                     foreach(var stale in last.Keys.Except(open.Select(j=>j.Thread)).ToArray()){
                         last.Remove(stale);nextWake.TryRemove(stale,out _);
                     }
@@ -234,15 +233,24 @@ internal sealed partial class CodexEngine
         var queue=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},8);
         if(queue.Get("data").ValueKind!=JsonValueKind.Array)return;
         var left=queue.Values("data").Select(q=>q.Str("clientUserMessageId")).ToHashSet();
-        var absent=jobs.Where(j=>!left.Contains(j.Id)).ToArray();
-        if(absent.Length!=0){
+        var complete=queue.Get("nextCursor").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined;
+        var absent=new List<MessageSchedule.Job>();
+        foreach(var job in jobs.Where(j=>!left.Contains(j.Id))){
+            if(trackedInputs.Find(job.Id) is {Timer:false} manual&&manual.Row==job){
+                if(complete){trackedInputs.Forget(manual);Broadcast?.Invoke(new{kind="changed",thread=id,project=job.Project});}
+            }else if(schedule?.HasUnconfirmed(id)==true)absent.Add(job);
+        }
+        if(absent.Count!=0){
             var history=await rpc.Request("thread/turns/list",new{threadId=id,limit=Math.Max(4,jobs.Length),itemsView="full",sortDirection="desc"},12);
             ConfirmFromHistory(id,history);
             if(queue.Get("nextCursor").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
                 foreach(var job in absent)
                     if(job.State=="queued"&&Json.Now-job.Changed>30000&&CanDeliver(job)&&Book.CheckReceipt(job,"review"))ScheduleChanged();
         }
-        if(left.Count!=0)TryWakeScheduled(id,queue);
+        if(left.Count!=0&&complete){
+            TrySteerHead(id,queue);
+            TryWakeScheduled(id,queue);
+        }
     }
     internal static bool DesktopTarget(JsonElement thread,string id,Folder f,string home)
     {
@@ -286,14 +294,18 @@ internal sealed partial class CodexEngine
         {throw new InvalidOperationException("Hãy cập nhật Codex trên PC để dùng chung cuộc trò chuyện.");}
     }
     internal static bool ValidReceipt(JsonElement reply,string rid)=>rid!=""&&reply.Get("queuedSubmission").Str("clientUserMessageId",100)==rid&&reply.Get("queuedSubmission").Str("id")!="";
-    internal sealed record QueuedView(string Client,string Text);
+    internal sealed record QueuedView(string Client,string Text,bool CanSteer=false);
     internal static QueuedView[] QueuePreview(JsonElement response)=>response.Values("data").Take(24)
         .Select(q=>new QueuedView(q.Str("clientUserMessageId",90),Json.Limit(string.Join(" ",q.Values("input")
             .Where(t=>t.Str("type")=="text").Take(4).Select(t=>t.Str("text",320))),320)))
         .Where(q=>q.Client!="").ToArray();
-    private async Task<QueuedView[]> QueueState(string id)
+    private async Task<QueuedView[]> QueueState(string id,string actor="")
     {
         var response=await rpc.Request("thread/queue/list",new {threadId=id,limit=24},8);
-        return QueuePreview(response);
+        var rows=QueuePreview(response);
+        if(actor!=""&&rows.Length!=0&&trackedInputs.Find(rows[0].Client) is {CanSteer:true} entry&&
+            entry.Row.Owner==actor&&entry.Row.Thread==id&&OriginalTurn(entry,threadTitles.GetValueOrDefault(id,""))&&
+            LiveHead(id,response)==entry.Row)rows[0]=rows[0] with {CanSteer=true};
+        return rows;
     }
 }

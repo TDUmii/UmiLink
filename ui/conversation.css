@@ -85,6 +85,8 @@
 .desktop-queue span,.desktop-queue small,.schedule-target span,.schedule-visit span{display:block;text-align:left;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .desktop-queue span{flex:1}
 .desktop-queue b{font-size:12px;color:var(--muted);font-weight:500}
+.desktop-queue .queue-action{min-height:40px;border-radius:12px;flex:none;background:var(--tint);color:var(--primary);font-weight:600;font-size:12px;padding:6px 10px}
+.desktop-queue:has(.queue-action) b{display:block;white-space:normal;line-height:1.5}
 .schedule-receipt{color:var(--mint);padding:4px 6px}
 .schedule-receipt svg{color:inherit}
 .schedule-target{min-height:36px;margin:0 0 10px;font-size:13.5px;color:var(--muted);font-weight:500}

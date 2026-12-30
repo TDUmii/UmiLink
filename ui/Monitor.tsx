@@ -1,6 +1,6 @@
-import {createContext,memo,useMemo,useContext,useEffect,useRef,useState,type CSSProperties} from 'react'
-import {ArrowDown,ArrowUp,BatteryCharging,BatteryMedium,ChevronRight,HardDrive,Maximize,MessageCircleQuestion,Mic,MicOff,Minimize,MonitorDot,RefreshCw,RotateCw,ShieldCheck,Signal,Volume2,VolumeX,Zap} from 'lucide-react'
-import {Button,IconButton,Sheet} from './Shared'
+import {createContext,memo,useMemo,useContext,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react'
+import {ArrowDown,ArrowUp,BatteryCharging,BatteryMedium,Camera,Check,ChevronRight,HardDrive,LoaderCircle,LockKeyhole,Maximize,MessageCircleQuestion,Mic,MicOff,Minimize,MonitorDot,RefreshCw,RotateCw,ShieldCheck,Signal,Volume2,VolumeX,Zap} from 'lucide-react'
+import {Button,IconButton} from './Shared'
 import {DataAllowance} from './DataUsage'
 import {QuotaBar} from './Quota'
 import {deskColors,safeDesign} from './deskTheme'
@@ -11,7 +11,8 @@ export const MonitorMenu=createContext<(()=>void)|undefined>(undefined)
 type Maybe=number|null
 type Vitals={cpu:Maybe;memory:Maybe;available:Maybe;drive:Maybe;free:Maybe;down:Maybe;up:Maybe;battery:Maybe;mains:boolean|null;uptime:number}
 type Audio={volume:Maybe;speaker:boolean|null;mic:boolean|null;ticket:string}
-type Sample={vitals?:Vitals;audio?:Audio}
+type Sample={vitals?:Vitals;audio?:Audio;shotTicket?:string}
+type BatteryState={level:number;charging:boolean}
 type Point={time:number;cpu:Maybe;ram:Maybe}
 type Command={target:'volume'|'speaker'|'mic';value:number|boolean;ticket:string}
 type Props={phone:Phone;quota?:Quota;shareQuota:boolean;options?:MonitorOptions;full:boolean;expand:(v:boolean)=>void;access:()=>void;pending:number;chats:()=>void}
@@ -126,15 +127,70 @@ function Limits({quota:q,enabled}:{quota?:Quota;enabled:boolean}){
     <span className="desk-limit-line" key={label}><span>{label}</span><i aria-hidden><i style={{width:(n==null?0:Math.max(0,Math.min(100,n*100/cap)))+'%'}}/></i><b>{n==null?'—':n+'%'}</b></span>)}
   </button>}/>
 }
-function Mixer({access,granted,audio:a,busy,change,stale}:{access:()=>void;granted:boolean;audio?:Audio;busy:boolean;change:(c:Command)=>void;stale:boolean}){
+function PhoneBattery({value}:{value?:BatteryState}){
+ const pct=value?.level
+ const charging=!!value?.charging
+ const text=pct==null?'—':pct+'%'
+ const label='Pin điện thoại '+text+(charging?' · đang sạc':'')
+ return <span className={'desk-phone-battery'+(charging?' charging':pct!=null&&pct<=20?' low':'')} role="img" aria-label={label} title={label}>
+  {charging&&<Zap/>}
+  <svg viewBox="0 0 28 15" aria-hidden="true" className="battery-outline">
+   <rect x=".8" y="1" width="23" height="13" rx="3.3" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+   <rect x="25.4" y="5" width="2" height="5" rx="1" fill="currentColor"/>
+   {pct!=null&&<rect x="3" y="3.2" width={18.6*pct/100} height="8.6" rx="1.3" fill="currentColor"/>}
+  </svg>{text}
+ </span>
+}
+function CaptureButton({permission,access,scope,host,ticket,paidRevision,ready}:{
+ permission:boolean;access:()=>void;scope:string;host?:string;ticket?:string;paidRevision:number;ready:()=>boolean
+}){
+ const id=useRef(''),used=useRef(''),timer=useRef(0)
+ const [status,mark]=useState<'idle'|'saving'|'saved'|'error'>('idle')
+ const [note,notify]=useState('')
+ const sender=senderForPc(host)
+ const finish=(ok:boolean,message:string)=>{
+   id.current='';window.clearTimeout(timer.current)
+   mark(ok?'saved':'error');notify(message)
+   timer.current=window.setTimeout(()=>{mark('idle');notify('')},ok?2800:5000)
+ }
+ useEffect(()=>()=>{id.current='';window.clearTimeout(timer.current)},[])
+ usePackets(p=>{
+   if(!id.current||p.rid!==id.current||p.scope!==scope||p.host!==host||document.hidden)return
+   if(p.kind==='monitorShotResult'||p.kind==='monitorError'){
+      const ok=p.kind==='monitorShotResult'&&p.ok===true
+      finish(ok,ok?'Đã lưu vào Screenshots trên PC':p.message||'PC chưa lưu được ảnh.')
+   }
+ })
+ function capture(){
+   if(!permission){access();return}
+   if(!ticket||used.current===ticket||id.current||!ready())return
+   window.clearTimeout(timer.current)
+   const rid=id.current=uid()
+   used.current=ticket;mark('saving');notify('')
+   sender('monitorShot',{scope,rid,ticket,paidRevision})
+   timer.current=window.setTimeout(()=>{
+     if(id.current===rid)finish(false,'Chưa có xác nhận. Kiểm tra Screenshots trên PC.')
+   },12000)
+ }
+ const busy=status==='saving'
+ const Icon=busy?LoaderCircle:status==='saved'?Check:Camera
+ return <>
+  <button type="button" className={'desk-shot '+status} aria-busy={busy}
+   aria-label={permission?'Chụp toàn màn hình PC':'Quản lý quyền chụp màn hình PC'} title={permission?'Lưu vào Screenshots trên PC':'Quản lý quyền chụp màn hình PC'}
+   onClick={capture} disabled={permission&&(busy||!ticket||used.current===ticket)}>
+   <Icon className={busy?'spin':''}/><span>Chụp</span>{!permission&&<LockKeyhole className="shot-lock"/>}
+  </button>
+  {note&&<div className={'desk-shot-note '+status} role="status">{status==='saved'&&<Check/>}{note}</div>}
+ </>
+}
+function Mixer({access,granted,audio:a,busy,change,stale,capture}:{access:()=>void;granted:boolean;audio?:Audio;busy:boolean;change:(c:Command)=>void;stale:boolean;capture?:ReactNode}){
  const [drag,stage]=useState<number>()
- const [ask,confirm]=useState('')
  const last=useRef<{value:number;ticket:string}|undefined>(undefined)
  const editing=useRef(false)
  const disabled=busy||stale||!a
  const volume=drag??a?.volume
  const clear=()=>{last.current=undefined;stage(undefined);editing.current=false}
- useEffect(()=>{if(stale||!granted||!a){clear();confirm('')}},[stale,granted,!!a])
+ useEffect(()=>{if(stale||!granted||!a)clear()},[stale,granted,!!a])
  const commit=()=>{
   const p=last.current
   clear()
@@ -143,6 +199,7 @@ function Mixer({access,granted,audio:a,busy,change,stale}:{access:()=>void;grant
  if(!granted)return <section className="desk-mixer desk-locked">
   <span><Volume2/><b>Âm thanh PC</b></span>
   <button type="button" onClick={access}><ShieldCheck/>Quản lý quyền<ChevronRight/></button>
+  {capture}
  </section>
  return <section className="desk-mixer" aria-label="Âm thanh mặc định của Windows" aria-busy={busy}>
     <div className="desk-switches">
@@ -152,9 +209,10 @@ function Mixer({access,granted,audio:a,busy,change,stale}:{access:()=>void;grant
        const name=isMic?'Mic':'Loa'
        return <button type="button" key={key} disabled={disabled||muted==null} className={muted?'quiet':''}
          aria-pressed={muted===false} aria-label={muted==null?name+' chưa sẵn sàng':(muted?'Bật ':'Tắt ')+name.toLowerCase()+' PC'}
-         onClick={()=>{if(a&&muted!=null){if(isMic&&muted)confirm(a.ticket);else change({target:key,value:!muted,ticket:a.ticket})}}}>
+         onClick={()=>{if(a&&muted!=null)change({target:key,value:!muted,ticket:a.ticket})}}>
           <Icon/><span>{name}</span><i>{muted==null?'—':muted?'Tắt':'Bật'}</i></button>
      })}
+     {capture}
     </div>
     <label className="desk-volume">
       <Volume2/>
@@ -166,11 +224,6 @@ function Mixer({access,granted,audio:a,busy,change,stale}:{access:()=>void;grant
       <b>{volume==null?'—':volume+'%'}</b>
     </label>
     {a&&(a.mic==null||a.speaker==null)&&<p className="desk-missing">{a.mic==null&&a.speaker==null?'Chưa có loa hoặc mic.':a.mic==null?'Không tìm thấy mic.':'Không tìm thấy loa.'}</p>}
-    {ask&&<Sheet title="Bật mic trên PC?" close={()=>confirm('')} icon={<Mic/>}>
-     <p>Ứng dụng đang dùng mic mặc định trên Windows có thể nghe thấy âm thanh.</p>
-     <div className="sheet-buttons"><Button onClick={()=>confirm('')}>Hủy</Button><Button className="primary" disabled={disabled||a?.mic!==true||ask!==a?.ticket}
-      onClick={()=>{change({target:'mic',value:false,ticket:ask});confirm('')}}>Bật mic</Button></div>
-    </Sheet>}
  </section>
 }
 
@@ -182,6 +235,7 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
  const [now,tick]=useState(Date.now)
  const [sample,show]=useState<Sample>()
  const [points,plot]=useState<Point[]>([])
+ const [battery,setBattery]=useState<BatteryState>()
  const [busy,block]=useState(false)
  const [problem,warn]=useState('')
  const [late,delay]=useState(false)
@@ -192,7 +246,7 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
  const metered=phone.via!=='usb'&&usage?.metered!==false
  const approved=!metered||paid!==-1&&usage?.networkRevision===paid&&!usage?.paused
  const interval=metered?5000:phone.via==='remote'?2200:1000
- const active=!!scope&&visible&&approved&&!!(options?.metrics||options?.audio)
+ const active=!!scope&&visible&&approved&&!!(options?.metrics||options?.audio||options?.screenshot)
  const sender=senderForPc(phone.selected)
  const reset=()=>{
    readId.current='';writeId.current='';last.current=0;asked.current=0
@@ -208,7 +262,7 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
    return()=>document.removeEventListener('visibilitychange',visibility)
  },[])
  useEffect(()=>{
-   if(!full){rotate('auto');return}
+   if(!full){rotate('auto');setBattery(undefined);return}
    sender('monitorDisplay',{scope,full:true,rotation})
  },[full,scope,rotation])
  useEffect(()=>{
@@ -239,7 +293,7 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
       refresh.current()
    },interval)
    return()=>window.clearInterval(timer)
- },[scope,active,interval,options?.metrics,options?.audio,paid])
+ },[scope,active,interval,options?.metrics,options?.audio,options?.screenshot,paid])
  useEffect(()=>{
    if(!visible)return
    tick(Date.now())
@@ -256,6 +310,11 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
  }
  usePackets(p=>{
    if(p.kind==='monitorVisibility'){nativeVisible.current=!!p.visible;visibility();return}
+   if(p.kind==='phoneBattery'){
+     if(full&&visible&&nativeVisible.current&&!document.hidden&&p.scope===scope&&p.host==null)
+       setBattery(Number.isInteger(p.level)&&p.level>=0&&p.level<=100?{level:p.level,charging:p.charging===true}:undefined)
+     return
+   }
    if(!active||!nativeVisible.current||document.hidden||p.host!==phone.selected||p.scope!==scope||
     !p.rid||p.rid!==readId.current&&p.rid!==writeId.current)return
    const write=p.rid===writeId.current
@@ -270,7 +329,7 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
    const v:Vitals|undefined=options?.metrics?p.vitals:undefined
    const at=last.current=performance.now()
    delay(false)
-   show({vitals:v,audio:options?.audio?p.audio:undefined})
+   show({vitals:v,audio:options?.audio?p.audio:undefined,shotTicket:options?.screenshot?p.shotTicket:undefined})
    if(v)plot(prev=>{
      if(prev.length&&at-prev[prev.length-1].time<600)return prev
      return [...prev.filter(pt=>at-pt.time<60000).slice(-59),{time:at,cpu:v.cpu,ram:ram(v)}]
@@ -281,6 +340,10 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
  const rtt=phone.stats?.rtt
  const title=phone.alias||phone.host||'Máy tính'
  const canExpand=!!scope&&approved&&visible
+ const capture=canExpand&&typeof options?.screenshot==='boolean'?<CaptureButton
+   key={String(options.screenshot)+':'+paid+':'+interval} permission={options.screenshot} access={access} scope={scope} host={phone.selected}
+   ticket={live?sample?.shotTicket:undefined} paidRevision={metered?paid:-1}
+   ready={()=>active&&!late&&!document.hidden&&nativeVisible.current&&performance.now()-last.current<11000}/>:null
  const flip=()=>rotate(window.innerWidth>window.innerHeight?'portrait':'landscape')
  return <div className={'desk-scroll scroll face-'+design.layout+(full?' desk-full':'')} style={colors.style}>
   <main className="desk-page" aria-label="Theo dõi PC">
@@ -291,6 +354,7 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
     {pending>0&&<IconButton label="Codex cần phản hồi" className="desk-attention" onClick={chats}><MessageCircleQuestion/></IconButton>}
     {full&&<IconButton label="Xoay màn hình" onClick={flip}><RotateCw/></IconButton>}
     {canExpand&&<IconButton label={full?'Thoát toàn màn hình':'Toàn màn hình'} onClick={()=>expand(!full)}>{full?<Minimize/>:<Maximize/>}</IconButton>}
+    {full&&<PhoneBattery value={battery}/>}
    </header>
    {!options?<div className="desk-hint"><MonitorDot/><strong>Chưa có thông số PC</strong><p>Cập nhật Umi Link trên máy tính lên 1.10.0 trở lên rồi kết nối lại.</p></div>:
     !approved?<div className="desk-hint"><Signal/><strong>{!usage?'Đang kiểm tra mạng…':usage.paused?'Đã đạt giới hạn dữ liệu':'Bạn đang dùng mạng tính phí'}</strong>
@@ -301,7 +365,7 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
      <VitalsPanel layout={design.layout} now={now} off={!options.metrics} v={sample?.vitals} points={points}/>
      <div className="desk-right">
       <Limits quota={quota} enabled={shareQuota}/>
-      <Mixer access={access} granted={options.audio} audio={sample?.audio} change={change} busy={busy} stale={!live}/>
+      <Mixer access={access} granted={options.audio} audio={sample?.audio} change={change} busy={busy} stale={!live} capture={capture}/>
      </div>
     </div>
     {(problem||late)&&<button className="desk-problem" onClick={retry} role="alert"><RefreshCw/>{problem||'Đang chờ thông số mới. Chạm để thử lại.'}</button>}
@@ -325,11 +389,12 @@ export function MonitorPreview({design,portrait}:{design:DeskDesign;portrait:boo
     <div className="desk-page">
      <div className="desk-head"><div className="desk-host"><strong><i className="live"/>Studio</strong><span>Wi-Fi · 3,2 ms</span></div>
      {design.layout!=='clock'?<time>{time(at)}</time>:<span className="clock-link">Umi Link</span>}
-     <span className="icon-btn"><RotateCw/></span><span className="icon-btn"><Minimize/></span></div>
+     <span className="icon-btn"><RotateCw/></span><span className="icon-btn"><Minimize/></span><PhoneBattery value={{level:82,charging:false}}/></div>
      <div className="desk-body">
       <VitalsPanel layout={design.layout} now={at} off={false} v={example} points={series}/>
       <div className="desk-right"><Limits quota={exampleQuota} enabled/>
-       <Mixer access={()=>{}} granted audio={{speaker:false,mic:true,volume:65,ticket:''}} change={()=>{}} busy={false} stale={false}/>
+       <Mixer access={()=>{}} granted audio={{speaker:false,mic:true,volume:65,ticket:''}} change={()=>{}} busy={false} stale={false}
+        capture={<button type="button" className="desk-shot"><Camera/><span>Chụp</span></button>}/>
       </div>
      </div>
     </div>

@@ -133,6 +133,41 @@ public class QuestionsTests
         Assert.Equal(answer,DesktopQuestions.NormalizeAnswer(" "+answer.Replace("\n","\r")+"\u200b\n"));
     }
     [Fact]
+    public void BackgroundAnswersAreLimitedToOneExplicitDesktopChoice()
+    {
+        var q=new QuestionField("reply","","Chọn phương án nào?",false,["Chọn A","Chọn B"],[]);
+        var card=new ReplyCard("desk-demo","thread","project","question","","",[q],true,"desktop",1);
+        JsonElement Payload(string text,bool custom=false,bool accept=true)=>Element(new{accept,custom=new{reply=custom},answers=new{reply=text}});
+        var choice=Payload("Chọn B");
+        Assert.True(DesktopQuestions.DirectChoice(card,choice));
+        Assert.False(DesktopQuestions.DirectChoice(card,Payload("Chọn B",true)));
+        Assert.False(DesktopQuestions.DirectChoice(card,Payload("Chọn B",false,false)));
+        Assert.False(DesktopQuestions.DirectChoice(card,Payload("Lựa chọn khác")));
+        Assert.False(DesktopQuestions.DirectChoice(card with{Source="link"},choice));
+        Assert.False(DesktopQuestions.DirectChoice(card with{Type="command"},choice));
+        Assert.False(DesktopQuestions.DirectChoice(card with{Questions=[q with{Secret=true}]},choice));
+        Assert.False(DesktopQuestions.DirectChoice(card with{Questions=[q with{Options=["Chọn B","Chọn B"]}]},choice));
+        Assert.False(DesktopQuestions.DirectChoice(card with{Questions=[q,q]},choice));
+    }
+    [Fact]
+    public void OneForegroundChoiceBindsDeviceRouteFormAndSelectionForOneMinute()
+    {
+        var offers=new ChoiceConfirmation();
+        string Issue()=>offers.Issue("phone",true,"ticket-1",1,10000);
+        bool Use(string token)=>offers.Consume("phone",true,"ticket-1",1,token,15000);
+        var first=Issue();
+        Assert.False(offers.Consume("other",true,"ticket-1",1,first,15000));
+        Assert.True(Use(first));Assert.False(Use(first));
+        Assert.False(offers.Consume("phone",false,"ticket-1",1,Issue(),15000));
+        Assert.False(offers.Consume("phone",true,"ticket-2",1,Issue(),15000));
+        Assert.False(offers.Consume("phone",true,"ticket-1",0,Issue(),15000));
+        Assert.False(offers.Consume("phone",true,"ticket-1",1,Issue(),70001));
+        Assert.False(offers.Consume("phone",true,"ticket-1",1,Issue(),9999));
+        var stale=Issue();Issue();Assert.False(Use(stale));
+        var revoked=Issue();offers.Revoke("phone");Assert.False(Use(revoked));
+        var closed=Issue();offers.Clear();Assert.False(Use(closed));
+    }
+    [Fact]
     public void AHiddenOrUnchangedQuestionIsNotASuccessfulAnswer()
     {
         Assert.False(DesktopQuestions.Advanced(false,false,false,false,true));
