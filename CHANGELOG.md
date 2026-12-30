@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.11.1 · 30/12/2026
+
+- **Thiết bị** trên Windows căn thẳng biểu tượng, tên quyền và công tắc của từng điện thoại. Bảng có bốn cột ở cửa sổ rộng, hai cột khi thu hẹp. Trạng thái đăng ký xác thực nguồn nằm cạnh tên máy.
+- **Chạy trên Android** có vị trí riêng cạnh **Terminal** và được làm mờ khi chưa thể dùng. Giữ nguyên các quyền đã cấp.
+- **Màn hình PC** trên Android đọc lại pin sau khi chuyển hướng màn hình. Mức pin hợp lệ gần nhất được giữ nếu một sự kiện tạm thời thiếu số liệu.
+
 ## 1.11.0 · 30/12/2026
 
 - Thêm **Màn hình PC** trong **Kết nối** và **Theo dõi PC** trên Android. Dùng Wi-Fi nội bộ hoặc USB để xem, nhấp chuột, cuộn, kéo thả và nhập chữ. Có hai mức Nhẹ và Nét, thu phóng hai ngón, xoay ngang và đổi màn hình.

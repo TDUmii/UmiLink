@@ -11,7 +11,7 @@ import {MonitorDesigner} from './MonitorDesigner'
 import {faces,safeDesign} from './deskTheme'
 import {MonitorDot} from 'lucide-react'
 import {RemoteGuide} from './RemoteGuide'
-import {InternetRow,InternetSheet,DeviceRights,PowerBanner} from './Computer'
+import {InternetRow,InternetSheet,DeviceName,DeviceRights,PowerBanner} from './Computer'
 import {AndroidDownload,PairComputer} from './Pairing'
 import {Landscape} from './Artwork'
 import {UpdateNotice,UpdateButton,UpdateRow,UpdateSheet,useUpdates} from './Updates'
@@ -171,7 +171,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    {!paired.length&&<p className="empty-text">Nhấn Ghép thiết bị để nhập mã hoặc quét QR từ điện thoại.</p>}
    {paired.map(d=>{
     const l=network.links.find(x=>x.kid===d.kid)
-    return <div key={d.kid} className="trusted-device"><Row title={d.name} icon={<Smartphone/>} color={l?'green':''} sub={l?(l.ip||transport(l.via))+' · '+ms(l.rtt)+' ms':'Đã ghép ngày '+date(d.added)} end={<>
+    return <div key={d.kid} className="trusted-device"><Row title={<DeviceName device={d}/>} icon={<Smartphone/>} color={l?'green':''} sub={l?(l.ip||transport(l.via))+' · '+ms(l.rtt)+' ms':'Đã ghép ngày '+date(d.added)} end={<>
      {l&&network.links.length>1&&<Button className="thin" onClick={()=>setIndex(network.links.indexOf(l))}><Activity/>{transport(l.via)}</Button>}
      <Button className="thin red" onClick={()=>forget(d.kid)}><Unlink/>Hủy ghép</Button></>}/>
      {pc.remote&&<DeviceRights device={d} terminalOnline={!!l?.terminal}/>}

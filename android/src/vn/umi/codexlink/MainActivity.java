@@ -246,15 +246,30 @@ public final class MainActivity extends Activity {
             emit(Link.obj("kind","phoneBattery","scope",batteryScope,"level",percent,"charging",charging).toString());
         }
     };
+    private void publishBattery(String scope){
+        if(scope.isEmpty()||!scope.equals(batteryScope)||!deskFull||!resumed||!isInteractive())return;
+        try{
+            BatteryManager battery=getSystemService(BatteryManager.class);
+            int percent=battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            if(percent>=0&&percent<=100)emit(Link.obj("kind","phoneBattery","scope",scope,"level",percent,
+                "charging",battery.isCharging()).toString());
+        }catch(RuntimeException ignored){}
+    }
     private void watchBattery(String scope){
-        if(scope.isEmpty()||scope.equals(batteryScope))return;
+        if(scope.isEmpty())return;
+        if(scope.equals(batteryScope)){publishBattery(scope);return;}
         stopBattery();
         batteryScope=scope;
         try{
             IntentFilter filter=new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
-            if(Build.VERSION.SDK_INT>=33)registerReceiver(batteryReceiver,filter,Context.RECEIVER_NOT_EXPORTED);
-            else registerReceiver(batteryReceiver,filter);
-        }catch(RuntimeException e){batteryScope="";}
+            Intent initial=Build.VERSION.SDK_INT>=33?registerReceiver(batteryReceiver,filter,Context.RECEIVER_NOT_EXPORTED):
+                registerReceiver(batteryReceiver,filter);
+            if(initial!=null)batteryReceiver.onReceive(this,initial);
+        }catch(RuntimeException ignored){}
+        // The first sticky event may be lost while WebView changes orientation.
+        // Refresh once after layout, without polling or waking a hidden activity.
+        publishBattery(scope);
+        ui.postDelayed(()->publishBattery(scope),650);
     }
     private void stopBattery(){
         if(batteryScope.isEmpty())return;

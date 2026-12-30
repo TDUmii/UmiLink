@@ -173,6 +173,7 @@ tests/DeliveryTests.cs
 tests/live.test.mjs
 tests/LiveHistoryTests.cs
 tests/ManagementTests.cs
+tests/device-layout.test.mjs
 tests/media-native.test.mjs
 tests/media.test.mjs
 tests/MediaDataTest.java

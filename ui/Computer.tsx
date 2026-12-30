@@ -1,4 +1,4 @@
-import {Camera,MonitorPlay,SquareTerminal,Volume2} from 'lucide-react'
+import {Camera,CirclePlay,MonitorPlay,SquareTerminal,Volume2} from 'lucide-react'
 import {TerminalSheet} from './Terminal'
 import {createContext,useContext,useEffect,useRef,useState} from 'react'
 import {AlarmClock,Ban,Check,ChevronRight,Cloud,Ellipsis,Fingerprint,Globe2,KeyRound,LoaderCircle,LockKeyhole,Moon,PlugZap,Power,RefreshCw,RotateCw,ShieldCheck,Smartphone,Timer,Wifi} from 'lucide-react'
@@ -64,36 +64,56 @@ export function PowerPanel({phone,controls,close,busy}:{phone:Phone;controls?:Co
    </>}
  </Sheet>
 }
+const rights=[
+ ['internet','Internet',Globe2],['audio','Âm thanh PC',Volume2],['screenshot','Chụp màn hình PC',Camera],['screen','Màn hình PC',MonitorPlay],
+ ['power','Nguồn PC',Power],['desktopChat','Toàn quyền Codex',ShieldCheck],['terminal','Terminal',SquareTerminal]
+] as const
+export function DeviceName({device:d}:{device:Trusted}){
+ return <span className="trusted-name"><span title={d.name}>{d.name}</span>
+   {d.power&&<span className={'power-ready '+(d.registered?'ok':'')} title={d.registered?'Đã đăng ký xác thực nguồn PC':'Kết nối USB hoặc Wi-Fi để đăng ký xác thực nguồn PC'}>
+     {d.registered?<><Fingerprint/>Đã đăng ký</>:<><Wifi/>Cần USB hoặc Wi-Fi</>}
+   </span>}
+ </span>
+}
 export function DeviceRights({device:d,terminalOnline}:{device:Trusted;terminalOnline?:boolean}){
  const [shell,showTerminal]=useState(false)
  const [confirmChat,askChat]=useState(false)
  const [confirmScreen,askScreen]=useState(false)
  const permit=(key:string,value:boolean)=>send('devicePolicy',{kid:d.kid,key,value})
- const paused=(key:NonNullable<Trusted['held']>[number])=>d.held?.includes(key)
- const held=(key:NonNullable<Trusted['held']>[number])=>paused(key)?<small className="right-held">Tạm tắt ở điện thoại</small>:null
- return <div className="device-rights">
-  <div><Globe2/><span>Internet{held('internet')}</span><Switch label={'Internet · '+d.name} value={!!d.internet||!!paused('internet')} set={v=>permit('internet',v)}/></div>
-  <div><Volume2/><span>Âm thanh PC{held('audio')}</span><Switch label={'Âm thanh PC · '+d.name} value={!!d.audio||!!paused('audio')} set={v=>permit('audio',v)}/></div>
-  <div><Camera/><span>Chụp màn hình PC{held('screenshot')}</span><Switch label={'Chụp màn hình PC · '+d.name} value={!!d.screenshot||!!paused('screenshot')} set={v=>permit('screenshot',v)}/></div>
-  <div><MonitorPlay/><span>Màn hình PC{held('screen')}</span><Switch label={'Màn hình PC · '+d.name} value={!!d.screen||!!paused('screen')} set={v=>v?askScreen(true):permit('screen',false)}/></div>
+ const terminalHint=!d.terminal?'Cần quyền Terminal':!terminalOnline?'Kết nối điện thoại để dùng Terminal':'Chạy lệnh trên '+d.name
+ return <>
+  <div className="rights-layout">
+   <div className="device-rights" role="group" aria-label={'Quyền của '+d.name}>
+    {rights.map(([key,label,Icon])=>{
+      const paused=d.held?.includes(key),enabled=!!d[key]||!!paused
+      const note=paused?'Tạm tắt ở điện thoại':key==='internet'&&d.internet&&d.provisioned===false?'Cần USB hoặc Wi-Fi':''
+      const change=(value:boolean)=>{
+        if(value&&key==='screen')askScreen(true)
+        else if(value&&key==='desktopChat')askChat(true)
+        else permit(key,value)
+      }
+      return <div className="device-right" key={key}>
+       <Icon/><span>{label}{note&&<small className="right-held">{note}</small>}</span>
+       <Switch label={label+' · '+d.name} value={enabled} set={change}/>
+      </div>
+    })}
+    <button type="button" className="terminal-request" disabled={!d.terminal||!terminalOnline} title={terminalHint} onClick={()=>showTerminal(true)}>
+      <CirclePlay/><span>Chạy trên Android</span><ChevronRight/>
+    </button>
+   </div>
+  </div>
   {confirmScreen&&<Sheet title="Cho phép điều khiển màn hình?" icon={<MonitorPlay/>} close={()=>askScreen(false)}>
    <p><b>{d.name}</b> có thể xem nội dung riêng tư, nhấp chuột và nhập chữ vào ứng dụng trên PC qua mạng nội bộ hoặc USB. Quyền này có hiệu lực đến khi bạn tắt.</p>
    <p>PC luôn hiện tên thiết bị và nút Dừng trong phiên. Chỉ cấp quyền cho điện thoại bạn tin cậy.</p>
    <div className="sheet-buttons"><Button onClick={()=>askScreen(false)}>Hủy</Button><Button className="primary" onClick={()=>{permit('screen',true);askScreen(false)}}>Cho phép thiết bị này</Button></div>
   </Sheet>}
-  <div><Power/><span>Nguồn PC{held('power')}</span><Switch label={'Nguồn PC · '+d.name} value={!!d.power||!!paused('power')} set={v=>permit('power',v)}/></div>
-  <div><ShieldCheck/><span>Toàn quyền Codex{held('desktopChat')}</span><Switch label={'Toàn quyền Codex · '+d.name} value={!!d.desktopChat||!!paused('desktopChat')} set={v=>v?askChat(true):permit('desktopChat',false)}/></div>
-  <div><SquareTerminal/><span>Terminal{held('terminal')}</span><Switch label={'Terminal · '+d.name} value={!!d.terminal||!!paused('terminal')} set={v=>permit('terminal',v)}/></div>
-  {d.terminal&&terminalOnline&&<button className="terminal-request" onClick={()=>showTerminal(true)}><SquareTerminal/>Chạy trên Android<ChevronRight/></button>}
   {shell&&terminalOnline&&d.terminal&&<TerminalSheet name={d.name} kid={d.kid} enabled close={()=>showTerminal(false)}/>}
   {confirmChat&&<Sheet title="Cho phép dùng Codex trên PC?" icon={<ShieldCheck/>} close={()=>askChat(false)}>
    <p><b>{d.name}</b> có thể gửi ngay, hẹn giờ, lưu trữ, khôi phục và xóa các cuộc trò chuyện đã chia sẻ, kể cả qua Internet khi được cấp quyền.</p>
    <p>Codex Desktop dùng quyền của phiên trên PC. Thiết bị này có thể yêu cầu chạy lệnh và sửa tệp ngoài thư mục dự án khi PC đang ở chế độ toàn quyền.</p>
    <div className="sheet-buttons"><Button onClick={()=>askChat(false)}>Hủy</Button><Button className="primary" onClick={()=>{permit('desktopChat',true);askChat(false)}}>Cho phép thiết bị này</Button></div>
   </Sheet>}
-  {d.internet&&d.provisioned===false&&<span className="power-ready"><Wifi/>Đăng ký qua USB hoặc Wi-Fi</span>}
-  {d.power&&<span className={'power-ready '+(d.registered?'ok':'')}>{d.registered?<><Fingerprint/>Đã đăng ký</>:<><Wifi/>Cần USB hoặc Wi-Fi</>}</span>}
- </div>
+ </>
 }
 const phases:Record<string,string>={off:'Đã tắt',starting:'Đang mở',download:'Đang tải đường hầm',checking:'Đang kiểm tra',ready:'Sẵn sàng',retry:'Đang thử lại'}
 function remoteState(pc:PC){

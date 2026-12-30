@@ -150,7 +150,8 @@ export function ScreenPage({phone,options,access,close,modal}:Props){
      return
    }
    if(p.kind==='phoneBattery'&&s&&!p.host&&p.scope===scope){
-     charge(Number.isInteger(p.level)&&p.level>=0&&p.level<=100?{level:p.level,charging:!!p.charging}:undefined);return
+     if(Number.isInteger(p.level)&&p.level>=0&&p.level<=100)charge({level:p.level,charging:!!p.charging})
+     return
    }
    if(!s||p.host!==phone.selected||p.scope!==scope||p.rid!==s.rid||document.hidden||!visible.current)return
    if(p.kind==='screenEnded'){stop(p.message||'PC đã dừng chia sẻ.');return}

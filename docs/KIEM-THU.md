@@ -1,4 +1,9 @@
-# Kiểm thử Umi Link 1.11.0
+# Kiểm thử Umi Link 1.11.1
+
+## Phiên bản 1.11.1
+
+- Dùng hai điện thoại mẫu, một máy có tên dài và quyền tạm tắt. Đo tâm công tắc, mép phải và chiều rộng ô ở các độ rộng cửa sổ Windows 850, 1024, 1190, 1280 và 1440 px trên nền sáng và tối. Sai lệch cho phép giữa các ô cùng cột là dưới 1 px. Kiểm tra cả trường hợp chưa cấp quyền Terminal.
+- Trên 1.11.0, thử kết nối Wi-Fi trực tiếp tới điện thoại Android, PC 1920 × 1080 và khung ảnh Nhẹ 960 × 540. Chạm giữa ảnh trong tư thế ngang, cửa sổ thử riêng nhận đúng một lần ở 49,9% chiều rộng và 49,8% chiều cao. Phát hiện một máy hiển thị dấu gạch thay vì mức pin sau khi xoay. Bản 1.11.1 đọc thêm mức pin sau khi bố cục ổn định.
 
 ## Phiên bản 1.11.0
 
