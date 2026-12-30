@@ -1,6 +1,8 @@
-import {useEffect,useState,type ReactNode} from 'react'
+import {useEffect,useMemo,useState,type ReactNode} from 'react'
 import {HostPicker,PcPicker,changePc} from './HostPicker'
 import {MonitorMenu,MonitorPage} from './Monitor'
+import {MonitorSettings} from './MusicCard'
+import {readBoard,saveBoard,type Board} from './deskGrid'
 import {ArrowLeftRight,MonitorDot,MonitorPlay} from 'lucide-react'
 import {ScreenPage} from './Screen'
 import './host-picker.css'
@@ -28,6 +30,14 @@ const tabs=[['chats','Hội thoại',MessagesSquare],['monitor','Theo dõi',Moni
 export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,theme,children,inChat,back,alerts}:Props){
  const [sheet,show]=useState('')
  const [immersive,expand]=useState(false)
+ const [editing,arrange]=useState(false)
+ const [boardVersion,reloadBoard]=useState(0)
+ const board=useMemo(()=>readBoard(p.selected||''),[p.selected,boardVersion])
+ const save=(b:Board)=>{
+   if(!p.selected||!saveBoard(p.selected,b))return false
+   reloadBoard(n=>n+1);return true
+ }
+ useEffect(()=>{if(page!=='monitor'||p.status!=='online')arrange(false)},[page,p.status,p.selected])
  const [origin,returnTo]=useState<Page>('home')
  const openScreen=()=>{returnTo(page);go('screen')}
  useEffect(()=>{if(page!=='monitor'||p.status!=='online')expand(false)},[page,p.status,p.selected])
@@ -56,7 +66,10 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
   <ArrowLeftRight/>{scan?'Chọn máy tính':'Đổi PC'}</button>
  usePackets(m=>{
   if(m.kind==='dataUsage')setUsage(m as unknown as Usage)
-  if(m.kind==='mobile'&&(m.status!=='online'||m.selected!==p.selected)&&['power','terminal','access'].includes(sheet))close()
+  if(m.kind==='mobile'&&(m.status!=='online'||m.selected!==p.selected)){
+   arrange(false)
+   if(['power','terminal','access','desk'].includes(sheet))close()
+  }
   if(m.kind==='controls'&&m.pending&&sheet==='power')close()
   if(m.kind!=='back')return
   if(document.querySelector('.scrim')){
@@ -64,6 +77,7 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
    if(scrim?.querySelector('.compact-control'))scrim.click()
    else scrim?.querySelector<HTMLButtonElement>('.sheet-head button')?.click()
   }else if(page==='screen'&&active)return
+  else if(editing&&page==='monitor')arrange(false)
   else if(immersive&&page==='monitor')expand(false)
   else if(document.querySelector('.end-selection'))document.querySelector<HTMLButtonElement>('.end-selection')?.click()
   else if(verify||p.manual)skip()
@@ -145,6 +159,7 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
     {alerts.background&&alerts.granted&&active&&!alerts.running&&<Row title="Kết nối nền chưa sẵn sàng" sub="Chạm để thử lại khi ứng dụng đang mở" icon={<RefreshCw/>} action={()=>send('background',{value:true})}/>}
     <Row title="Quyền và kết nối nền" icon={<ShieldCheck/>} color="green" action={()=>show('device')}/>
     {active&&<Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" action={()=>show('access')}/>}
+    {active&&<Row title="Theo dõi PC" icon={<MonitorDot/>} color="green" sub="Tiết kiệm pin, nhạc và bố cục tiện ích" action={()=>show('desk')}/>}
     <Row title="Dữ liệu di động" icon={<Signal/>} color="green" sub={usageText(usage)} action={()=>show('usage')}/>
     <Row title="Ảnh và video" icon={<Images/>} color="blue" action={()=>show('media')}/>
     <Row title="Bộ nhớ tạm" icon={<HardDrive/>} color="violet" action={()=>show('storage')}/>
@@ -161,7 +176,8 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
  return <DataAllowance.Provider value={usage}><div className="phone-shell">
   {usage&&<UsageBanner u={usage} usb={active&&p.via==='usb'} open={()=>show('usage')}/>}
   {active&&controls?.pending&&<PowerBanner pending={controls.pending}/>}
-  {view==='monitor'&&<MonitorPage key={p.selected+':'+(controls?.monitor?.scope||'')} phone={p} options={controls?.monitor} quota={quota} shareQuota={shareQuota} full={immersive} expand={expand} access={()=>show('access')} pending={state.pending.length} chats={()=>go('chats')} screen={openScreen}/>}
+  {view==='monitor'&&<MonitorPage key={p.selected+':'+(controls?.monitor?.scope||'')} phone={p} options={controls?.monitor} quota={quota} shareQuota={shareQuota} full={immersive} expand={expand} access={()=>show('access')} pending={state.pending.length} chats={()=>go('chats')} screen={openScreen}
+   board={board} save={save} editing={editing} cancel={()=>arrange(false)} settings={()=>show('desk')}/>}
   {view==='screen'&&<ScreenPage key={p.selected+':'+(controls?.monitor?.scope||'')} phone={p} options={controls?.monitor} access={()=>show('access')} close={()=>go(origin)} modal={!!sheet}/>}
   <div className="mobile-scroll scroll" hidden={view==='chats'||view==='monitor'||view==='screen'} key={view+(verify?'pair':active?'online':'scan')}>
    <div className={'mobile-page '+(view==='home'?(active?'connected-page':'scanning'):'')}>
@@ -169,10 +185,11 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
    </div>
   </div>
   <MonitorMenu.Provider value={()=>{back();go('monitor')}}><PcPicker.Provider value={switcher}><PowerMenu.Provider value={()=>{back();show('power')}}>{children}</PowerMenu.Provider></PcPicker.Provider></MonitorMenu.Provider>
-  {!verify&&view!=='chats'&&view!=='screen'&&!(view==='monitor'&&immersive)&&<nav className="mobile-nav">
+  {!verify&&view!=='chats'&&view!=='screen'&&!(view==='monitor'&&(immersive||editing))&&<nav className="mobile-nav">
    {tabs.filter(([tab])=>active||tab!=='monitor').map(([tab,name,Icon])=><button type="button" className={view===tab?'selected':''} disabled={!active&&tab==='chats'} key={tab} onClick={()=>go(tab)}><div><Icon/>{tab==='chats'&&state.pending.length>0&&<Dot/>}</div>{name}</button>)}
   </nav>}
   {sheet==='access'&&active&&<PcAccess key={p.selected} phone={p} controls={controls} close={close}/>}
+  {sheet==='desk'&&active&&<MonitorSettings board={board} save={save} close={close} edit={()=>{close();arrange(true);go('monitor')}}/>}
   {sheet==='usage'?<DataUsageSheet close={close}/>:sheet==='pcs'?<HostPicker phone={p} blocked={!!controls?.pending} close={close} add={addPc}/>:sheet==='terminal'&&active?<TerminalSheet name={p.host} enabled={!!controls?.terminal} close={close}/>:sheet==='media'?<MediaSettings close={close}/>:sheet==='storage'?<StoragePanel close={close}/>:sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
    sheet==='internet'?<Sheet title="Truy cập từ xa" icon={<Globe2/>} close={close}>
     {p.remoteEnabled?<><Row icon={<ShieldCheck/>} title={p.host||'Máy tính'} sub={p.remoteAvailable?'Đã đăng ký Internet':'Đang chờ địa chỉ'} color="green"/>

@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.12.0 · 30/12/2026
+
+- Trên điện thoại, **Theo dõi PC** mặc định tiết kiệm pin. Cập nhật sau mỗi 4 giây, giảm chuyển động và cho phép Android tắt màn hình theo hẹn giờ. Có thể giữ sáng riêng khi toàn màn hình.
+- Kéo thả, đổi cỡ, thêm hoặc ẩn từng ô. Lưu lưới dọc và ngang riêng cho từng PC, hoàn tác hoặc khôi phục mặc định.
+- Xem tên bài, nghệ sĩ và tiến độ từ Windows qua Wi-Fi nội bộ hoặc USB. Chạm vào bài hát để xem tên đầy đủ, chọn Đĩa than, Băng cassette, Cột nhịp hoặc Chữ lớn. Tắt chia sẻ tên bài trong **Cài đặt** trên PC.
+- Loa, mic và chụp màn hình dùng biểu tượng. Có thể tách thành ba ô để di chuyển và đổi cỡ độc lập. Đã bỏ chữ trạng thái và thanh kéo âm lượng khỏi trang Theo dõi. Các quyền vẫn được kiểm tra riêng.
+
 ## 1.11.1 · 30/12/2026
 
 - **Thiết bị** trên Windows căn thẳng biểu tượng, tên quyền và công tắc của từng điện thoại. Bảng có bốn cột ở cửa sổ rộng, hai cột khi thu hẹp. Trạng thái đăng ký xác thực nguồn nằm cạnh tên máy.

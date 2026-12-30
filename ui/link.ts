@@ -14,7 +14,7 @@ export type AccessKey='desktopChat'|'terminal'|'power'|'internet'|'audio'|'scree
 export interface AccessView {revision:string;enabled:AccessKey[];held:AccessKey[];internetOn:boolean;waiting:AccessKey|'';expires:number}
 export type DeskLayout='orbit'|'wave'|'led'|'type'|'clock'
 export type DeskDesign={layout:DeskLayout;base:string;primary:string;secondary:string}
-export interface MonitorOptions {design?:DeskDesign;scope:string;metrics:boolean;audio:boolean;screenshot?:boolean;screen?:boolean;screenLocal?:boolean}
+export interface MonitorOptions {design?:DeskDesign;scope:string;metrics:boolean;audio:boolean;music?:boolean;musicLocal?:boolean;screenshot?:boolean;screen?:boolean;screenLocal?:boolean}
 export interface Controls {monitor?:MonitorOptions;access?:AccessView;terminal?:boolean;desktopChat?:boolean;power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
 export interface Tunnel {phase:string;problem:string;directory:string;domain:string;managedPort:number}
 export interface Remote {internet:boolean;fixedHost:string;locate:boolean;tunnel:Tunnel}
@@ -23,7 +23,7 @@ export interface PC {
   accessRequest?:{ticket:string;key:AccessKey;name:string;via:string;expires:number}
   remote?:Remote;power?:Countdown
   cast:{state:string;name?:string;via?:string;control:boolean;width:number;height:number;message:string}
-  mirror:Mirror;desktopQuestions:boolean;monitorDesign?:DeskDesign;shareMonitor?:boolean;shareQuota:boolean;library:boolean
+  mirror:Mirror;desktopQuestions:boolean;monitorDesign?:DeskDesign;shareMonitor?:boolean;shareNowPlaying?:boolean;shareQuota:boolean;library:boolean
   name:string;version:string;lan:boolean;usb:boolean;paused:boolean;minimize:boolean;folders:Project[];recent:string[]
   paired:Trusted[]
   network:{host:string;until:number;addresses:{ip:string;name:string}[];links:Peer[];lanError:string;usbError:string

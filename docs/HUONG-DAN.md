@@ -60,7 +60,7 @@ Khi đã kết nối, vào **Cài đặt → Quyền trên PC** trên Android ho
 | Quyền | Ảnh hưởng khi tạm tắt |
 | --- | --- |
 | Toàn quyền Codex | Quay về chế độ chat cơ bản. Lịch hẹn và tác vụ quản lý chat có thể dừng. |
-| Âm thanh PC | Dừng gửi lệnh loa, mic và âm lượng. Giữ nguyên trạng thái Windows. |
+| Âm thanh PC | Dừng gửi lệnh loa, mic và nhận tên bài đang phát. Giữ nguyên trạng thái Windows. |
 | Chụp màn hình PC | Ngừng yêu cầu chụp từ điện thoại này. Ảnh đã lưu trên Windows được giữ nguyên. |
 | Màn hình PC | Dừng phiên xem hoặc điều khiển đang mở. Chỉ bật lại qua mạng nội bộ hoặc USB. |
 | Terminal | Hủy lệnh đang chờ hoặc đang chạy của điện thoại. |
@@ -279,14 +279,26 @@ Sau khi kết nối, mở thanh bên Codex và chạm biểu tượng **Theo dõ
 
 ![Trang Theo dõi](preview/android-monitor.png)
 
-- Chạm biểu tượng bốn góc để vào toàn màn hình. Đặt ngang hoặc dùng nút xoay. Nhấn Quay lại lần đầu để thoát toàn màn hình. Chế độ này giữ màn hình sáng khi đang xem. Đưa ứng dụng xuống nền, khóa hoặc ngắt kết nối sẽ dừng việc giữ sáng.
+- Chạm biểu tượng bốn góc để vào toàn màn hình. Đặt ngang hoặc dùng nút xoay. Nhấn Quay lại để thoát toàn màn hình. Từ 1.12.0, **Tiết kiệm pin** mặc định bật. Lá xanh cạnh tên kết nối cho biết chế độ này đang hoạt động. Màn hình sẽ ngủ theo hẹn giờ Android, trừ khi bạn chọn **Giữ sáng khi toàn màn hình**.
 - Theo dõi tải CPU, RAM đã dùng và tổng RAM, thời gian chạy, tốc độ tải xuống và tải lên toàn PC, chỗ trống trên ổ Windows và pin nếu có. Tốc độ mạng là lưu lượng quan sát, không phải phép đo băng thông tối đa. Dấu gạch ngang xuất hiện khi chưa đủ hai mẫu hoặc thiết bị không có số liệu.
 - Chạm **Codex** để mở hạn mức và giờ hồi từng tài khoản. Tổng có thể vượt 100%. Nếu tắt **Chia sẻ hạn mức** hoặc **Chia sẻ thông số máy** trên PC, phần tương ứng sẽ ẩn.
-- Mở **Thiết bị** trên PC và cấp **Âm thanh PC** cho đúng điện thoại, hoặc yêu cầu từ **Quản lý quyền** rồi duyệt trên Windows. Kéo để chỉnh âm lượng và thả tay để gửi. Chạm **Loa** hoặc **Mic** một lần để đổi trạng thái ngay, kể cả khi bật mic. Nếu đổi tai nghe hoặc Windows chưa xác nhận, hãy kiểm tra trạng thái mới. Ứng dụng họp có thể dùng thiết bị riêng hoặc có nút tắt tiếng độc lập.
+- Mở **Thiết bị** trên PC và cấp **Âm thanh PC** cho đúng điện thoại, hoặc yêu cầu từ **Quản lý quyền** rồi duyệt trên Windows. Chạm biểu tượng loa hoặc mic một lần để đổi trạng thái ngay. Dấu gạch chéo cho biết đang tắt tiếng. Nếu đổi tai nghe hoặc Windows chưa xác nhận, hãy kiểm tra trạng thái mới. Ứng dụng họp có thể dùng thiết bị riêng hoặc có nút tắt tiếng độc lập.
 - **Chụp màn hình PC** cần bản 1.10.2 trở lên ở cả hai máy. Khi nút **Chụp** có khóa, chạm để mở **Quyền trên PC**, yêu cầu quyền rồi duyệt trên PC. Cũng có thể bật trực tiếp ở mục **Thiết bị** của Windows. Quyền này tách riêng với âm thanh và chỉ cần cấp một lần.
 - Chạm **Chụp** để lưu ngay một ảnh PNG vào **Ảnh → Screenshots** trên PC đang chọn. Nếu đã đổi vị trí thư mục Screenshots trong Windows, ảnh sẽ ở vị trí đó. Nhiều màn hình ghép chung trong một ảnh. Hãy để PC mở khóa. Một số cửa sổ được bảo vệ có thể không hiện trong ảnh. Nếu kết nối ngắt trước khi báo đã lưu, hãy kiểm tra thư mục trước khi chụp lại. Điện thoại chỉ nhận kết quả lưu ảnh.
 - Trong **Toàn màn hình**, góc trên bên phải hiện phần trăm pin điện thoại. Tia sét cho biết đang sạc, màu cảnh báo cho biết còn tối đa 20% và chưa sạc. Mức pin điện thoại được đọc cục bộ. Ô **Pin PC** bên dưới biểu đồ là pin của máy tính.
-- Biểu đồ chỉ giữ tối đa 60 mẫu trong bộ nhớ khi xem. Nhịp hỏi khoảng 1 giây qua USB hoặc Wi-Fi, 2,2 giây qua Internet, 5 giây trên mạng tính phí sau khi chọn **Cho phép lần này**. Đổi mạng, rời trang hoặc đưa ứng dụng xuống nền sẽ kết thúc lần cho phép đó. Ngân sách dữ liệu chung vẫn có hiệu lực.
+- Biểu đồ chỉ giữ tối đa 60 mẫu trong bộ nhớ khi xem. Tiết kiệm pin giảm nhịp cập nhật xuống mỗi 4 giây, dừng hiệu ứng chuyển động và tạm nhả khóa Wi-Fi độ trễ thấp. Khi tắt tiết kiệm pin, trang chuyển về khoảng 1 giây qua USB hoặc Wi-Fi, 2,2 giây qua Internet và giữ sáng khi toàn màn hình. Trên mạng tính phí, nhịp vẫn là 5 giây sau khi chọn **Cho phép lần này**. Đổi mạng, rời trang hoặc đưa ứng dụng xuống nền sẽ kết thúc lần cho phép đó.
+
+### Xếp lưới và hiển thị nhạc
+
+| Cài đặt trên điện thoại | Lưới dọc |
+| --- | --- |
+| ![Tiết kiệm pin và kiểu nhạc](preview/android-monitor-settings.png) | ![Tay nắm di chuyển và đổi cỡ](preview/android-monitor-grid.png) |
+
+1. Mở biểu tượng lưới ở đầu **Theo dõi PC** hoặc vào **Cài đặt → Theo dõi PC**. Chọn **Sắp xếp tiện ích**. Khi đang sửa, các nút loa, mic và chụp ảnh không phát lệnh.
+2. Kéo cụm chấm ở góc trên trái để di chuyển. Kéo mũi tên chéo ở góc dưới phải để đổi kích thước. Chạm vào tên ô để chỉnh từng nấc, di chuyển bằng nút mũi tên hoặc ẩn ô. Chọn **Điều khiển nhanh → Tách loa, mic và chụp ảnh** để xếp từng nút riêng. Chạm tên một nút để gộp lại.
+3. Nút **+** cho phép thêm lại tiện ích, xếp gọn khoảng trống và khôi phục lưới mặc định. Mũi tên cong lùi một bước. Chọn **Lưu** để giữ thay đổi hoặc **×** để hủy. Lưới dọc có 4 cột và lưới ngang có 8 cột. Mỗi điện thoại lưu riêng hai lưới cho từng PC. Mở toàn màn hình trước khi sửa để chuyển hướng ngay trong trình chỉnh.
+4. Để hiện tên bài, cập nhật Umi Link trên cả PC và Android lên 1.12.0 trở lên, kết nối cùng mạng nội bộ hoặc USB, cấp **Âm thanh PC** rồi bật **Thông số máy trên điện thoại** và **Bài đang phát** trong Cài đặt Windows của Umi Link. Mở nhạc trong ứng dụng hỗ trợ phiên phát hệ thống. Một số ứng dụng không cung cấp nghệ sĩ hoặc thời lượng. Tiêu đề có thể là tên video đang phát trong trình duyệt.
+5. Chạm vào bài hát để đọc trọn tên và chọn **Đĩa than**, **Băng cassette**, **Cột nhịp** hoặc **Chữ lớn**. Bạn cũng có thể chọn kiểu khi chưa có bài trong **Cài đặt → Theo dõi PC**. Các hình minh họa không phân tích âm thanh. Ẩn ô nhạc để ngừng yêu cầu thông tin bài đang phát.
 
 ### Tùy chỉnh trên Windows
 

@@ -22,6 +22,7 @@ internal sealed record DeskDesign(string Layout,string Base,string Primary,strin
 internal sealed class MonitorSession
 {
     internal readonly string Scope=Json.Id();
+    internal volatile string MusicRequest="";
     internal readonly ShotTicket Shot=new();
     private long lastRead=-1000,lastWrite=-1000,validUntil;
     private string ticket="",revision="";
@@ -74,10 +75,13 @@ internal sealed partial class LinkServer
             string revision=w.AccessRevision;
             if(write&&!CanAdjust(w,revision)){Reject("Cần cấp quyền Âm thanh PC cho điện thoại này.");return;}
             try{
-                var vitals=storage.Current.ShareMonitor?sensors.Read():null;
+                // A hidden tile need not wake its provider. Older readers
+                // omit the three filters and retain their existing behaviour.
+                bool Requested(string field)=>p.Get(field).ValueKind!=JsonValueKind.False;
+                var vitals=storage.Current.ShareMonitor&&Requested("metrics")?sensors.Read():null;
                 object? audio=null;
                 string problem="";
-                if(CanAdjust(w,revision)){
+                if((write||Requested("audio"))&&CanAdjust(w,revision)){
                     lock(audioGate){
                         if(write){
                             var command=AudioChange.Parse(p);
@@ -103,9 +107,15 @@ internal sealed partial class LinkServer
                 }else if(write){Reject("Quyền âm thanh đã thay đổi.");return;}
                 lock(guard){
                     if(!Allowed(w)||revision!=w.AccessRevision)return;
-                    var shotTicket=CanCapture(w,revision)?session.Shot.Offer(revision,Environment.TickCount64):null;
-                    w.Send(new{kind="monitorSample",scope=session.Scope,rid,shotTicket,
-                        vitals=storage.Current.ShareMonitor?vitals:null,audio=CanAdjust(w,revision)?audio:null,problem});
+                    var shotTicket=Requested("screenshot")&&CanCapture(w,revision)?session.Shot.Offer(revision,Environment.TickCount64):null;
+                    var share=storage.Current.ShareMonitor&&vitals!=null;
+                    w.Enqueue(Json.Bytes(new{kind="monitorSample",scope=session.Scope,rid,shotTicket,
+                        vitals=share?vitals:null,audio=CanAdjust(w,revision)?audio:null,problem}),
+                        ()=>Allowed(w)&&revision==w.AccessRevision&&(!share||storage.Current.ShareMonitor));
+                    if(!write){
+                        session.MusicRequest=p.Is("music")&&CanShareMusic(w,revision)?rid:"";
+                        if(session.MusicRequest!="")_=SendMusic(w,revision,rid);
+                    }
                 }
             }catch(Exception e)when(e is not OutOfMemoryException){
                 Reject("Chưa đọc được thông số Windows. Hãy kiểm tra lại.");

@@ -7,7 +7,7 @@ const definitions={
  desktopChat:{icon:ShieldCheck,name:'Toàn quyền Codex',note:'Dùng phiên Codex đang mở trên PC, kể cả sửa tệp, hẹn gửi và xóa hội thoại. Lệnh có thể vượt phạm vi thư mục khi phiên PC có toàn quyền.'},
  terminal:{icon:SquareTerminal,name:'Terminal',note:'Yêu cầu chạy lệnh trên thiết bị kia. Mỗi lệnh vẫn cần được chấp thuận trên máy nhận.'},
  power:{icon:Power,name:'Nguồn PC',note:'Cho phép yêu cầu khóa, ngủ, khởi động lại hoặc tắt PC. Vẫn cần xác thực trên điện thoại.'},
- audio:{icon:Volume2,name:'Âm thanh PC',note:'Chỉnh âm lượng và bật, tắt loa hoặc mic mặc định của Windows bằng một chạm. Không truyền âm thanh về điện thoại.'},
+ audio:{icon:Volume2,name:'Âm thanh PC',note:'Chạm để bật, tắt loa hoặc mic của Windows. Xem bài đang phát qua Wi-Fi nội bộ hoặc USB khi PC cho phép. Không truyền âm thanh về điện thoại.'},
  screenshot:{icon:Camera,name:'Chụp màn hình PC',note:'Chạm để lưu ảnh toàn bộ các màn hình đang mở vào thư mục Screenshots trên PC. Ảnh có thể chứa nội dung riêng tư và không được gửi về điện thoại.'},
  screen:{icon:MonitorPlay,name:'Màn hình PC',note:'Cho phép xem cả nội dung riêng tư, nhấp chuột và nhập chữ vào ứng dụng trên PC qua mạng nội bộ hoặc USB. Quyền này có hiệu lực đến khi bạn tắt. PC hiện tên điện thoại và nút Dừng trong mỗi phiên.'},
  internet:{icon:Globe2,name:'Internet',note:'Kết nối từ xa với máy đã ghép. Đăng ký đường truyền qua USB hoặc Wi-Fi.'}

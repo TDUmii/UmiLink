@@ -175,9 +175,12 @@ public final class MainActivity extends Activity {
                     if("monitorDisplay".equals(op)){
                         ui.post(()->{
                             if(dead)return;
-                            boolean enable=p.optBoolean("full")&&resumed&&isInteractive()&&link.monitorOwner(p.optString("_pc"),p.optString("scope"));
-                            deviceTools.privateScreen(enable&&p.optBoolean("screen"));
-                            deskDisplay(enable,p.optString("rotation"));
+                            boolean owner=resumed&&isInteractive()&&link.monitorOwner(p.optString("_pc"),p.optString("scope"));
+                            boolean enable=owner&&p.optBoolean("full"),screen=p.optBoolean("screen");
+                            boolean saving=owner&&!screen&&p.optBoolean("saving");
+                            link.monitorSaving(saving?p.optString("scope"):"");
+                            deviceTools.privateScreen(enable&&screen);
+                            deskDisplay(enable,p.optString("rotation"),!saving||p.optBoolean("keepAwake"));
                             if(enable)watchBattery(p.optString("scope"));
                         });
                         return;
@@ -279,13 +282,14 @@ public final class MainActivity extends Activity {
     // This only changes the current Activity. No overlay, projection,
     // accessibility or wake-lock permission is needed to display telemetry.
     @SuppressWarnings("deprecation")
-    private void deskDisplay(boolean full,String rotation){
+    private void deskDisplay(boolean full,String rotation,boolean keepAwake){
         if(!full)stopBattery();
         Window window=getWindow();
         View decor=window.getDecorView();
+        if(full&&keepAwake)window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else if(deskFull||full)window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(full&&!deskFull){
             savedDecor=decor.getSystemUiVisibility();
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             if(Build.VERSION.SDK_INT>=30){
                 WindowInsetsController bars=window.getInsetsController();
                 if(bars!=null){
@@ -296,7 +300,6 @@ public final class MainActivity extends Activity {
             }else decor.setSystemUiVisibility(savedDecor|View.SYSTEM_UI_FLAG_FULLSCREEN|
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }else if(!full&&deskFull){
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             if(Build.VERSION.SDK_INT>=30){
                 WindowInsetsController bars=window.getInsetsController();
                 if(bars!=null){bars.setSystemBarsBehavior(savedBars);bars.show(WindowInsets.Type.systemBars());}
@@ -319,7 +322,7 @@ public final class MainActivity extends Activity {
         if(deviceTools==null||dead)return;
         boolean interactive=visible&&!deviceTools.locked();
         if(!interactive&&terminal!=null)terminal.cancel();
-        if(!interactive){deskDisplay(false,"");if(link!=null)link.stopScreen();}
+        if(!interactive){deskDisplay(false,"",false);if(link!=null){link.monitorSaving("");link.stopScreen();}}
         if(link!=null)link.monitorForeground=interactive&&resumed;
         if(ready)emit(Link.obj("kind","monitorVisibility","visible",interactive&&resumed).toString());
         if(link!=null)link.visible(interactive);
@@ -335,7 +338,8 @@ public final class MainActivity extends Activity {
     }
     @Override public void onPause(){
         resumed=false;if(link!=null){link.monitorForeground=false;link.stopScreen();}
-        deskDisplay(false,"");
+        if(link!=null)link.monitorSaving("");
+        deskDisplay(false,"",false);
         if(ready)emit(Link.obj("kind","monitorVisibility","visible",false).toString());
         if(view!=null)view.onPause();super.onPause();
     }

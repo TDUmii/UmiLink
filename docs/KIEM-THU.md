@@ -1,4 +1,11 @@
-# Kiểm thử Umi Link 1.11.1
+# Kiểm thử Umi Link 1.12.0
+
+## Phiên bản 1.12.0
+
+- Trên Android 15 giả lập, chạy APK đã ký với WebView 124, 720 × 1440 px ở mật độ 2×. Ghép phiên USB mô phỏng qua TLS với hồ sơ PC thử. Kiểm tra bảng dọc có thanh điều hướng và toàn màn hình, pin điện thoại, xoay ngang, chạm mic, chọn băng cassette, kéo đổi chỗ CPU và RAM rồi đổi cỡ ô nhạc. Sau khi cài đè APK thử, kiểu nhạc và lưới ngang vẫn còn, lưới dọc giữ vị trí riêng.
+- Đo thời điểm máy chủ nhận các yêu cầu đọc nhạc. Ở trạng thái ổn định, khoảng cách xấp xỉ 4 giây khi tiết kiệm pin và 1 giây khi tắt trên đường USB. Đưa ứng dụng xuống nền thì ngừng hỏi. Kiểm tra cờ giữ sáng của cửa sổ Android trước, trong và sau khi bật **Giữ sáng khi toàn màn hình**. Đây là phép đo hành vi, chưa đo thời lượng pin trên máy thật.
+- Phiên thử Android dùng tên bài và thiết bị âm thanh giả lập. Bài kiểm tra Windows riêng đã đọc được trạng thái đang phát, tên bài, nghệ sĩ và tiến độ qua phiên phát hệ thống, không ghi nội dung bài hát vào nhật ký. Để chạy phép thử chỉ đọc, đặt `UMI_TEST_MEDIA_READ=1` và chạy `dotnet test tests/UmiLink.Tests.csproj -c Release --filter FullyQualifiedName~ReadOnlyWindowsMediaProbe`. Các bài thử TLS dùng dữ liệu mẫu để kiểm tra chặn Internet, tắt chia sẻ, thiếu quyền, thu hồi quyền lúc đang chờ, chỉ đọc ô nhạc và nguồn phát không phản hồi.
+- Kiểm tra giao diện bằng `node --test tests/desk-grid.test.mjs tests/monitor.test.mjs tests/screen.test.mjs`. Bao gồm 10.000 lần thay đổi lưới, lưu và hủy, tách hoặc gộp ba nút, đổi PC, dữ liệu lưu bị hỏng, ẩn ô nhạc, chỉ giữ đồng hồ, cả bốn kiểu nhạc và màn hình nhỏ có thanh điều hướng. Ảnh minh họa tạo bằng `node scripts/preview-monitor.mjs` với dữ liệu mẫu.
 
 ## Phiên bản 1.11.1
 

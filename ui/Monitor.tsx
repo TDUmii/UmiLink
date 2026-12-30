@@ -1,7 +1,10 @@
-import {createContext,memo,useMemo,useContext,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react'
+import {createContext,memo,useMemo,useContext,useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react'
 import {ArrowDown,ArrowUp,BatteryCharging,BatteryMedium,Camera,Check,ChevronRight,HardDrive,LoaderCircle,LockKeyhole,Maximize,MessageCircleQuestion,Mic,MicOff,Minimize,MonitorDot,RefreshCw,RotateCw,ShieldCheck,Signal,Volume2,VolumeX,Zap} from 'lucide-react'
 import {Button,IconButton} from './Shared'
-import {MonitorPlay} from 'lucide-react'
+import {Clock3,LayoutGrid,Leaf,MonitorPlay} from 'lucide-react'
+import {cleanTrack,MusicCard,type Track} from './MusicCard'
+import {GridEditor,MonitorGrid} from './MonitorGrid'
+import {defaultTiles,type Orientation,type Board,type Widget} from './deskGrid'
 import {DataAllowance} from './DataUsage'
 import {QuotaBar} from './Quota'
 import {deskColors,safeDesign} from './deskTheme'
@@ -15,8 +18,8 @@ type Audio={volume:Maybe;speaker:boolean|null;mic:boolean|null;ticket:string}
 type Sample={vitals?:Vitals;audio?:Audio;shotTicket?:string}
 type BatteryState={level:number;charging:boolean}
 type Point={time:number;cpu:Maybe;ram:Maybe}
-type Command={target:'volume'|'speaker'|'mic';value:number|boolean;ticket:string}
-type Props={phone:Phone;quota?:Quota;shareQuota:boolean;options?:MonitorOptions;full:boolean;expand:(v:boolean)=>void;access:()=>void;pending:number;chats:()=>void;screen?:()=>void}
+type Command={target:'speaker'|'mic';value:boolean;ticket:string}
+type Props={phone:Phone;quota?:Quota;shareQuota:boolean;options?:MonitorOptions;full:boolean;expand:(v:boolean)=>void;access:()=>void;pending:number;chats:()=>void;screen?:()=>void;board:Board;save:(b:Board)=>boolean;editing:boolean;cancel:()=>void;settings:()=>void}
 const pct=(n?:Maybe)=>n==null?'—':Math.max(0,Math.round(n))
 const decimal=(n:number)=>n.toLocaleString('vi-VN',{maximumFractionDigits:n<10?1:0})
 const ram=(v?:Vitals)=>v?.memory&&v.available!=null?Math.round(100*(1-v.available/v.memory)):null
@@ -41,6 +44,7 @@ const Gauge=memo(function Gauge({name,value,detail}:{name:'CPU'|'RAM';value:Mayb
     <text x="80" y="86" className="dial-number">{pct(value)}{value!=null&&<tspan className="dial-unit">%</tspan>}</text>
     <text x="80" y="105" className="dial-detail">{detail}</text>
    </svg>
+   <span className="dial-compact" aria-hidden><b>{name}</b><span>{pct(value)}{value!=null?'%':''}</span><i><i style={{width:filled+'%'}}/></i></span>
  </div>
 })
 // Plot only measurements received during the last minute. A stalled link or a
@@ -86,35 +90,33 @@ function SignalMeter({layout,id,value,detail,points}:{layout:DeskLayout;id:'cpu'
     </div>:<div className="reading-line"><i style={{transform:'scaleX('+filled/100+')'}}/></div>}
  </div>
 }
-function VitalsPanel({v,points,off,layout,now}:{v?:Vitals;points:Point[];off:boolean;layout:DeskLayout;now:number}){
+function metricWidgets(v:Vitals|undefined,points:Point[],off:boolean,layout:DeskLayout,now:number,saving:boolean){
  const used=v?.memory&&v.available!=null?v.memory-v.available:null
  const Battery=v?.mains?BatteryCharging:BatteryMedium
- const cpuNote=v?.cpu==null?'Đang lấy mẫu':'Bật '+uptime(v.uptime)
+ const history=points.flatMap(p=>p.cpu==null?[]:[p.cpu])
+ const cpuNote=v?.cpu==null?'Đang lấy mẫu':v.battery!=null?uptime(v.uptime):
+   history.length<2?'Hiện tại':'Trung bình '+pct(history.reduce((sum,n)=>sum+n,0)/history.length)+'%'
  const ramNote=used==null||!v?.memory?'Đang lấy mẫu':decimal(used/1024)+' / '+decimal(v.memory/1024)+' GiB'
- return <section className="desk-vitals" aria-label="Hiệu năng PC">
-  {off?<div className="desk-hint"><MonitorDot/><strong>Đã ẩn thông số</strong><p>Trên PC, vào Cài đặt và bật Chia sẻ thông số máy.</p></div>:<>
-   {layout==='orbit'?<>
-    <div className="desk-dials">
-     <Gauge name="CPU" value={v?.cpu??null} detail={cpuNote}/>
-     <Gauge name="RAM" value={ram(v)} detail={ramNote}/>
-    </div>
-    <Trace points={points}/>
-   </>:<>
-    {layout==='clock'&&<div className="desk-clock"><time>{time(now).slice(0,5)}<i>{time(now).slice(-2)}</i></time>
-      <span>{new Date(now).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span></div>}
-    <div className="desk-readings">
-     <SignalMeter id="cpu" value={v?.cpu??null} layout={layout} points={points} detail={cpuNote}/>
-     <SignalMeter id="ram" value={ram(v)} layout={layout} points={points} detail={ramNote}/>
-    </div>
-   </>}
-   <div className="desk-facts">
+ function meter(id:'cpu'|'ram',value:Maybe,detail:string){
+  if(off)return <div className="metric-off"><MonitorDot/><strong>{id.toUpperCase()}</strong><span>PC đã ẩn thông số</span></div>
+  return layout==='orbit'?<Gauge name={id==='cpu'?'CPU':'RAM'} value={value} detail={detail}/>:
+   <SignalMeter id={id} value={value} layout={layout} points={points} detail={detail}/>
+ }
+ return {
+  cpu:meter('cpu',v?.cpu??null,cpuNote),ram:meter('ram',ram(v),ramNote),
+  history:<Trace points={points}/>,
+  network:<div className="desk-facts">
     <div><span><ArrowDown/>Tải xuống</span><b>{rate(v?.down)}</b></div>
     <div><span><ArrowUp/>Tải lên</span><b>{rate(v?.up)}</b></div>
+  </div>,
+  storage:<div className="desk-facts">
     <div title={'Ổ hệ thống · '+size(v?.drive)}><span><HardDrive/>Còn trống</span><b>{size(v?.free)}</b></div>
-    {v?.battery!=null&&<div><span><Battery/>Pin PC</span><b>{v.battery}%</b></div>}
-   </div>
-  </>}
- </section>
+    {v?.battery!=null?<div><span><Battery/>Pin PC</span><b>{v.battery}%</b></div>:
+     <div><span><Clock3/>Đã chạy</span><b>{uptime(v?.uptime)}</b></div>}
+  </div>,
+  clock:<div className="desk-clock"><time>{time(now).slice(0,5)}{!saving&&<i>{time(now).slice(-2)}</i>}</time>
+   <span>{new Date(now).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span></div>
+ }
 }
 function Limits({quota:q,enabled}:{quota?:Quota;enabled:boolean}){
  if(!enabled||!q?.available)return <section className="desk-limits muted-limit"><strong>Hạn mức Codex</strong><p>{!enabled?'PC đang tắt chia sẻ hạn mức.':q?.message||'Chưa có số liệu từ Codex.'}</p></section>
@@ -179,56 +181,44 @@ function CaptureButton({permission,access,scope,host,ticket,paidRevision,ready}:
   <button type="button" className={'desk-shot '+status} aria-busy={busy}
    aria-label={permission?'Chụp toàn màn hình PC':'Quản lý quyền chụp màn hình PC'} title={permission?'Lưu vào Screenshots trên PC':'Quản lý quyền chụp màn hình PC'}
    onClick={capture} disabled={permission&&(busy||!ticket||used.current===ticket)}>
-   <Icon className={busy?'spin':''}/><span>Chụp</span>{!permission&&<LockKeyhole className="shot-lock"/>}
+   <Icon className={busy?'spin':''}/>{!permission&&<LockKeyhole className="shot-lock"/>}
   </button>
   {note&&<div className={'desk-shot-note '+status} role="status">{status==='saved'&&<Check/>}{note}</div>}
  </>
 }
-function Mixer({access,granted,audio:a,busy,change,stale,capture}:{access:()=>void;granted:boolean;audio?:Audio;busy:boolean;change:(c:Command)=>void;stale:boolean;capture?:ReactNode}){
- const [drag,stage]=useState<number>()
- const last=useRef<{value:number;ticket:string}|undefined>(undefined)
- const editing=useRef(false)
- const disabled=busy||stale||!a
- const volume=drag??a?.volume
- const clear=()=>{last.current=undefined;stage(undefined);editing.current=false}
- useEffect(()=>{if(stale||!granted||!a)clear()},[stale,granted,!!a])
- const commit=()=>{
-  const p=last.current
-  clear()
-  if(p&&!disabled&&p.value!==a?.volume)change({target:'volume',value:p.value,ticket:p.ticket})
- }
- if(!granted)return <section className="desk-mixer desk-locked">
-  <span><Volume2/><b>Âm thanh PC</b></span>
-  <button type="button" onClick={access}><ShieldCheck/>Quản lý quyền<ChevronRight/></button>
-  {capture}
- </section>
+type QuickProps={access:()=>void;granted:boolean;audio?:Audio;busy:boolean;change:(c:Command)=>void;stale:boolean;capture?:ReactNode}
+function quickWidgets(props:QuickProps){
+ return {tools:<Mixer {...props}/>,speaker:<Mixer {...props} only="speaker"/>,mic:<Mixer {...props} only="mic"/>,capture:<Mixer {...props} only="capture"/>}
+}
+function Mixer({access,granted,audio:a,busy,change,stale,capture,only}:QuickProps&{only?:'speaker'|'mic'|'capture'}){
  return <section className="desk-mixer" aria-label="Âm thanh mặc định của Windows" aria-busy={busy}>
-    <div className="desk-switches">
-     {(['speaker','mic'] as const).map(key=>{
+   <div className="desk-switches">
+     {only!=='capture'&&(!granted?<button type="button" onClick={access} title="Quản lý quyền Âm thanh PC" aria-label={only?'Quản lý quyền '+(only==='mic'?'mic':'loa'):'Quản lý quyền'}>
+        {only==='mic'?<Mic/>:only==='speaker'?<Volume2/>:<ShieldCheck/>}{only&&<LockKeyhole className="shot-lock"/>}</button>:
+      (['speaker','mic'] as const).filter(key=>!only||only===key).map(key=>{
        const muted=a?.[key],isMic=key==='mic'
        const Icon=isMic?muted?MicOff:Mic:muted?VolumeX:Volume2
        const name=isMic?'Mic':'Loa'
-       return <button type="button" key={key} disabled={disabled||muted==null} className={muted?'quiet':''}
-         aria-pressed={muted===false} aria-label={muted==null?name+' chưa sẵn sàng':(muted?'Bật ':'Tắt ')+name.toLowerCase()+' PC'}
-         onClick={()=>{if(a&&muted!=null)change({target:key,value:!muted,ticket:a.ticket})}}>
-          <Icon/><span>{name}</span><i>{muted==null?'—':muted?'Tắt':'Bật'}</i></button>
-     })}
-     {capture}
-    </div>
-    <label className="desk-volume">
-      <Volume2/>
-      <input type="range" min={0} max={100} step={1} aria-label="Âm lượng PC" aria-valuetext={(volume??0)+'%'}
-       style={{'--volume':(volume??0)+'%'} as CSSProperties} disabled={disabled||volume==null} value={volume??0}
-       onPointerDown={e=>{editing.current=true;if(a)last.current={value:a.volume??0,ticket:a.ticket};e.currentTarget.setPointerCapture(e.pointerId)}}
-       onChange={e=>{if(!a)return;const value=e.currentTarget.valueAsNumber;last.current={value,ticket:last.current?.ticket||a.ticket};stage(value);if(!editing.current)commit()}}
-       onPointerUp={commit} onPointerCancel={clear} onLostPointerCapture={()=>{if(editing.current)clear()}} onBlur={clear}/>
-      <b>{volume==null?'—':volume+'%'}</b>
-    </label>
-    {a&&(a.mic==null||a.speaker==null)&&<p className="desk-missing">{a.mic==null&&a.speaker==null?'Chưa có loa hoặc mic.':a.mic==null?'Không tìm thấy mic.':'Không tìm thấy loa.'}</p>}
+       const label=muted==null?name+' chưa sẵn sàng':(muted?'Bật ':'Tắt ')+name.toLowerCase()+' PC'
+       return <button type="button" key={key} disabled={busy||stale||muted==null} className={muted?'quiet':''}
+         aria-pressed={muted===false} aria-label={label} title={label}
+         onClick={()=>{if(a&&muted!=null)change({target:key,value:!muted,ticket:a.ticket})}}><Icon/></button>
+      }))}
+     {(!only||only==='capture')&&(capture||(only&&<button type="button" disabled aria-label="Cần cập nhật PC để chụp ảnh"><Camera/></button>))}
+   </div>
  </section>
 }
 
-export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,pending,chats,screen}:Props){
+const viewQuery=window.matchMedia('(min-width: 515px) and (orientation: landscape)')
+function watchOrientation(change:()=>void){
+ viewQuery.addEventListener('change',change)
+ return()=>viewQuery.removeEventListener('change',change)
+}
+function useOrientation():Orientation{
+ return useSyncExternalStore(watchOrientation,()=>viewQuery.matches?'landscape':'portrait')
+}
+
+export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,pending,chats,screen,board,save,editing,cancel,settings}:Props){
  const usage=useContext(DataAllowance)
  const [paid,accept]=useState(-1)
  const [visible,setVisible]=useState(!document.hidden)
@@ -243,15 +233,24 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
  const last=useRef(0),asked=useRef(0),readId=useRef(''),writeId=useRef(''),nativeVisible=useRef(true)
  const scope=options?.scope||''
  const design=safeDesign(options?.design)
+ const orientation=useOrientation()
+ const tiles=board[orientation]||defaultTiles(orientation,design.layout==='clock')
+ const [track,setTrack]=useState<Track>()
+ const musicId=useRef('')
  const colors=useMemo(()=>deskColors(design),[design.base,design.primary,design.secondary])
  const metered=phone.via!=='usb'&&usage?.metered!==false
  const approved=!metered||paid!==-1&&usage?.networkRevision===paid&&!usage?.paused
- const interval=metered?5000:phone.via==='remote'?2200:1000
- const active=!!scope&&visible&&approved&&!!(options?.metrics||options?.audio||options?.screenshot)
+ const interval=metered?5000:board.saving?4000:phone.via==='remote'?2200:1000
+ const has=(...ids:Widget[])=>tiles.some(t=>ids.includes(t.id))
+ const metrics=!!options?.metrics&&has('cpu','ram','history','network','storage')
+ const audio=!!options?.audio&&has('tools','speaker','mic')
+ const screenshot=!!options?.screenshot&&has('tools','capture')
+ const wantMusic=!!(visible&&approved&&options?.music&&options.metrics&&options.audio&&has('music'))
+ const active=!!scope&&visible&&approved&&(metrics||audio||screenshot||wantMusic)
  const sender=senderForPc(phone.selected)
  const reset=()=>{
    readId.current='';writeId.current='';last.current=0;asked.current=0
-   block(false);show(undefined);plot([]);delay(false)
+   block(false);show(undefined);plot([]);delay(false);musicId.current='';setTrack(undefined)
  }
  function visibility(){
    const value=!document.hidden&&nativeVisible.current
@@ -263,13 +262,12 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
    return()=>document.removeEventListener('visibilitychange',visibility)
  },[])
  useEffect(()=>{
-   if(!full){rotate('auto');setBattery(undefined);return}
-   sender('monitorDisplay',{scope,full:true,rotation})
- },[full,scope,rotation])
- useEffect(()=>{
-   if(!full)return
-   return()=>send('monitorDisplay',{full:false})
- },[full])
+   if(!full){rotate('auto');setBattery(undefined)}
+   if(!scope||!visible||!approved){send('monitorDisplay',{full:false});return}
+   sender('monitorDisplay',{scope,full,rotation,saving:board.saving,keepAwake:board.keepAwake})
+ },[full,scope,rotation,visible,approved,board.saving,board.keepAwake])
+ useEffect(()=>()=>send('monitorDisplay',{full:false}),[])
+ useEffect(()=>{if(!wantMusic){musicId.current='';setTrack(undefined)}},[wantMusic])
  useEffect(()=>{
    if(!approved||!options)expand(false)
  },[approved,!!options])
@@ -281,7 +279,8 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
    if(readId.current&&elapsed<Math.min(5000,interval*3))return
    const rid=readId.current=uid()
    asked.current=performance.now()
-   sender('monitorRead',{scope,rid,paidRevision:metered?paid:-1})
+   musicId.current=wantMusic?rid:''
+   sender('monitorRead',{scope,rid,metrics,audio,screenshot,music:wantMusic,paidRevision:metered?paid:-1})
  }
  const refresh=useRef(pull);refresh.current=pull
  useEffect(()=>{
@@ -294,20 +293,20 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
       refresh.current()
    },interval)
    return()=>window.clearInterval(timer)
- },[scope,active,interval,options?.metrics,options?.audio,options?.screenshot,paid])
+ },[scope,active,interval,metrics,audio,screenshot,paid])
  useEffect(()=>{
    if(!visible)return
    tick(Date.now())
-   const timer=window.setInterval(()=>tick(Date.now()),1000)
+   const timer=window.setInterval(()=>tick(Date.now()),board.saving?interval:1000)
    return()=>window.clearInterval(timer)
- },[visible])
+ },[visible,interval,board.saving])
  function change(c:Command){
    if(!active||!options?.audio||late||writeId.current||document.hidden||!nativeVisible.current||
      !c.ticket||sample?.audio?.ticket!==c.ticket||performance.now()-last.current>11000){warn('Âm thanh đã đổi. Hãy kiểm tra lại.');return}
    block(true);warn('');readId.current=''
    const rid=writeId.current=uid()
    asked.current=performance.now()
-   sender('audioSet',{scope,rid,...c,paidRevision:metered?paid:-1})
+   sender('audioSet',{scope,rid,...c,metrics,screenshot,paidRevision:metered?paid:-1})
  }
  usePackets(p=>{
    if(p.kind==='monitorVisibility'){nativeVisible.current=!!p.visible;visibility();return}
@@ -316,8 +315,12 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
        setBattery(Number.isInteger(p.level)&&p.level>=0&&p.level<=100?{level:p.level,charging:p.charging===true}:undefined)
      return
    }
-   if(!active||!nativeVisible.current||document.hidden||p.host!==phone.selected||p.scope!==scope||
-    !p.rid||p.rid!==readId.current&&p.rid!==writeId.current)return
+   if(!active||!nativeVisible.current||document.hidden||p.host!==phone.selected||p.scope!==scope||!p.rid)return
+   if(p.kind==='monitorMusic'){
+     if(wantMusic&&p.rid===musicId.current){musicId.current='';setTrack(cleanTrack(p.music))}
+     return
+   }
+   if(p.rid!==readId.current&&p.rid!==writeId.current)return
    const write=p.rid===writeId.current
    if(p.kind!=='monitorError'&&p.kind!=='monitorSample')return
    if(write){writeId.current='';block(false)}else readId.current=''
@@ -327,10 +330,10 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
      return
    }
    if(write||p.problem||late)warn(p.problem||'')
-   const v:Vitals|undefined=options?.metrics?p.vitals:undefined
+   const v:Vitals|undefined=metrics?p.vitals:undefined
    const at=last.current=performance.now()
    delay(false)
-   show({vitals:v,audio:options?.audio?p.audio:undefined,shotTicket:options?.screenshot?p.shotTicket:undefined})
+   show({vitals:v,audio:audio?p.audio:undefined,shotTicket:screenshot?p.shotTicket:undefined})
    if(v)plot(prev=>{
      if(prev.length&&at-prev[prev.length-1].time<600)return prev
      return [...prev.filter(pt=>at-pt.time<60000).slice(-59),{time:at,cpu:v.cpu,ram:ram(v)}]
@@ -346,14 +349,23 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
    ticket={live?sample?.shotTicket:undefined} paidRevision={metered?paid:-1}
    ready={()=>active&&!late&&!document.hidden&&nativeVisible.current&&performance.now()-last.current<11000}/>:null
  const flip=()=>rotate(window.innerWidth>window.innerHeight?'portrait':'landscape')
- return <div className={'desk-scroll scroll face-'+design.layout+(full?' desk-full':'')} style={colors.style}>
+ const contents={
+   ...metricWidgets(options?.metrics?sample?.vitals:undefined,points,!options?.metrics,design.layout,now,board.saving),
+   quota:<Limits quota={quota} enabled={shareQuota}/>,
+   music:<MusicCard style={board.style} song={wantMusic?track:undefined} now={now} options={options} late={late} open={settings} choose={style=>save({...board,style})}/>,
+   ...quickWidgets({access,granted:!!options?.audio,audio:sample?.audio,change,busy,stale:!live,capture})
+ }
+ return <div className={'desk-scroll scroll face-'+design.layout+(full?' desk-full':'')+(board.saving?' saving':'')+(editing?' editing':'')} style={colors.style}>
   <main className="desk-page" aria-label="Theo dõi PC">
+   {editing&&canExpand?<GridEditor initial={board} orientation={orientation} clock={design.layout==='clock'} save={save} cancel={cancel}
+      flip={full?flip:undefined} contents={contents} preview={style=><MusicCard style={style} song={wantMusic?track:undefined} now={now} options={options} late={late}/>}/>:<>
    <header className="desk-head">
     <div className="desk-host"><strong><i className={live?'live':''}/>{title}</strong>
-     <span>{late?'Chậm cập nhật':transport(phone.via)+(rtt!=null?' · '+ms(rtt)+' ms':'')}{metered&&approved?' · 5 s':''}</span></div>
-    {design.layout!=='clock'||!options?.metrics||!approved?<time>{time(now)}</time>:<span className="clock-link">Umi Link</span>}
+     <span>{board.saving&&<Leaf aria-label="Tiết kiệm pin"/>}{late?'Chậm cập nhật':transport(phone.via)+(rtt!=null?' · '+ms(rtt)+' ms':'')}{metered&&approved?' · 5 s':''}</span></div>
+    {!tiles.some(t=>t.id==='clock')&&<time>{board.saving?time(now).slice(0,5):time(now)}</time>}
     {pending>0&&<IconButton label="Codex cần phản hồi" className="desk-attention" onClick={chats}><MessageCircleQuestion/></IconButton>}
     {screen&&typeof options?.screen==='boolean'&&<IconButton label="Màn hình PC" className="desk-screen" onClick={screen}><MonitorPlay/></IconButton>}
+    <IconButton label="Cài đặt Theo dõi PC" onClick={settings}><LayoutGrid/></IconButton>
     {full&&<IconButton label="Xoay màn hình" onClick={flip}><RotateCw/></IconButton>}
     {canExpand&&<IconButton label={full?'Thoát toàn màn hình':'Toàn màn hình'} onClick={()=>expand(!full)}>{full?<Minimize/>:<Maximize/>}</IconButton>}
     {full&&<PhoneBattery value={battery}/>}
@@ -363,15 +375,10 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
      {usage&&<p>{usage.paused?'Dùng USB hoặc Wi-Fi không tính phí để tiếp tục.':'Chỉ cập nhật 5 giây một lần trong lần xem này. Bạn có thể đặt hạn mức trong Cài đặt → Dữ liệu di động.'}</p>}
      {usage&&!usage.paused&&usage.networkRevision!=null&&<Button className="primary" onClick={()=>accept(usage.networkRevision!)}>Cho phép lần này</Button>}
     </div>:<>
-    <div className="desk-body">
-     <VitalsPanel layout={design.layout} now={now} off={!options.metrics} v={sample?.vitals} points={points}/>
-     <div className="desk-right">
-      <Limits quota={quota} enabled={shareQuota}/>
-      <Mixer access={access} granted={options.audio} audio={sample?.audio} change={change} busy={busy} stale={!live} capture={capture}/>
-     </div>
-    </div>
+    <MonitorGrid tiles={tiles} orientation={orientation} contents={contents}/>
     {(problem||late)&&<button className="desk-problem" onClick={retry} role="alert"><RefreshCw/>{problem||'Đang chờ thông số mới. Chạm để thử lại.'}</button>}
     </>}
+   </>}
   </main>
  </div>
 }
@@ -386,19 +393,20 @@ const exampleQuota:Quota={source:'pool',available:true,members:8,loaded:8,five:6
 export function MonitorPreview({design,portrait}:{design:DeskDesign;portrait:boolean}){
  const colors=deskColors(design)
  const at=new Date(2026,0,1,10,24,36).getTime()
+ const orientation=portrait?'portrait':'landscape'
  return <div className={'desk-preview-box'+(portrait?' portrait':'')}>
-   <div className={'desk-preview desk-scroll desk-full face-'+design.layout} style={colors.style} inert aria-hidden>
+   <div className={'desk-preview desk-scroll desk-full saving face-'+design.layout} style={colors.style} inert aria-hidden>
     <div className="desk-page">
      <div className="desk-head"><div className="desk-host"><strong><i className="live"/>Studio</strong><span>Wi-Fi · 3,2 ms</span></div>
-     {design.layout!=='clock'?<time>{time(at)}</time>:<span className="clock-link">Umi Link</span>}
-     <span className="icon-btn"><RotateCw/></span><span className="icon-btn"><Minimize/></span><PhoneBattery value={{level:82,charging:false}}/></div>
-     <div className="desk-body">
-      <VitalsPanel layout={design.layout} now={at} off={false} v={example} points={series}/>
-      <div className="desk-right"><Limits quota={exampleQuota} enabled/>
-       <Mixer access={()=>{}} granted audio={{speaker:false,mic:true,volume:65,ticket:''}} change={()=>{}} busy={false} stale={false}
-        capture={<button type="button" className="desk-shot"><Camera/><span>Chụp</span></button>}/>
-      </div>
-     </div>
+     {design.layout!=='clock'&&<time>{time(at).slice(0,5)}</time>}
+     <span className="icon-btn"><LayoutGrid/></span><span className="icon-btn"><RotateCw/></span><span className="icon-btn"><Minimize/></span><PhoneBattery value={{level:82,charging:false}}/></div>
+     <MonitorGrid tiles={defaultTiles(orientation,design.layout==='clock')} orientation={orientation} contents={{
+       ...metricWidgets(example,series,false,design.layout,at,true),
+       quota:<Limits quota={exampleQuota} enabled/>,
+       music:<MusicCard style="vinyl" now={at} song={{state:'playing',title:'Phía bên kia đồi',artist:'Umi Studio',at,position:82,duration:207}}/>,
+       ...quickWidgets({access:()=>{},granted:true,audio:{speaker:false,mic:true,volume:65,ticket:''},change:()=>{},busy:false,stale:false,
+         capture:<button type="button" className="desk-shot"><Camera/></button>})
+     }}/>
     </div>
    </div>
  </div>

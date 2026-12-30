@@ -28,6 +28,6 @@ export function forgetPhoneData(id:string){
  for(const k of phoneDrafts.keys())if(k.startsWith('draft:'+id+':'))phoneDrafts.delete(k)
  const mode='codex-mode:1:'+id
  for(const k of Object.keys(localStorage)){
-  if(k===pinKey(id)||k==='umi:last-scheduled:1:'+id||k==='project:'+id||k===mode||k.startsWith(mode+':'))localStorage.removeItem(k)
+  if(k===pinKey(id)||k==='umi:desk:1:'+id||k==='umi:last-scheduled:1:'+id||k==='project:'+id||k===mode||k.startsWith(mode+':'))localStorage.removeItem(k)
  }
 }

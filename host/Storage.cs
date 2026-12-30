@@ -58,6 +58,7 @@ internal record Prefs
     public bool ShareQuota { get; init; } = true;
     public DeskDesign MonitorDesign { get; init; } = DeskDesign.Default;
     public bool ShareMonitor { get; init; } = true;
+    public bool ShareNowPlaying { get; init; } = true;
     public bool Library { get; init; }
     public Folder[] Folders { get; init; } = [];
     public Trust[] Paired { get; init; } = [];

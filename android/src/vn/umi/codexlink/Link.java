@@ -51,6 +51,11 @@ final class Link {
     private volatile ServerSocket listener;
     private volatile WifiManager.MulticastLock multicast;
     private WifiManager.WifiLock latencyLock;
+    private String savingScope="";
+    synchronized void monitorSaving(String scope){
+        savingScope=scope;
+        updatePowerMode();
+    }
     private volatile JSONObject stats;
     private volatile String castToken="";
     private volatile Session castPeer;
@@ -350,7 +355,8 @@ final class Link {
     private boolean idleConnection(){return !uiVisible&&live!=null&&!manual&&!working;}
     private synchronized void updatePowerMode(){
         boolean interactiveWifi=live!=null&&("wifi".equals(live.via)||"remote".equals(live.via)&&!ip.isEmpty());
-        boolean enabled=foreground&&uiVisible&&!closed&&interactiveWifi&&prefs.getBoolean("fast",true);
+        boolean saving=live!=null&&!savingScope.isEmpty()&&savingScope.equals(live.monitorScope);
+        boolean enabled=foreground&&uiVisible&&!closed&&interactiveWifi&&!saving&&prefs.getBoolean("fast",true);
         try {
             if(enabled&&latencyLock==null){
                 WifiManager manager=(WifiManager)app.getSystemService(Context.WIFI_SERVICE);
@@ -805,7 +811,7 @@ final class Link {
                             }
                             continue;
                         }
-                        if("monitorSample".equals(kind)||"monitorError".equals(kind)||"monitorShotResult".equals(kind)){
+                        if("monitorSample".equals(kind)||"monitorMusic".equals(kind)||"monitorError".equals(kind)||"monitorShotResult".equals(kind)){
                             if(monitorForeground&&uiVisible&&s.monitorScope.equals(msg.optString("scope"))){
                                 msg.put("host",s.id);emit.accept(msg.toString());
                             }

@@ -74,7 +74,10 @@ Sau khi kết nối, vuốt mở thanh bên Codex rồi chạm **Theo dõi PC**,
 ![Màn hình theo dõi khi đặt ngang](docs/preview/android-monitor-wide.png)
 
 - **Trên PC**, chọn **Tổng quan → Giao diện Theo dõi**. Xem trước ngang hoặc dọc, chọn một trong năm kiểu và sáu bảng màu hoặc tự chỉnh RGB, HEX. Bấm **Áp dụng** để cập nhật điện thoại đang kết nối. Mỗi PC lưu lựa chọn riêng.
-- **Âm thanh** mặc định tắt quyền điều khiển. Vào **Thiết bị → Âm thanh PC** cho đúng điện thoại. Thả thanh kéo để đặt âm lượng. Chạm **Loa** hoặc **Mic** để bật hay tắt ngay thiết bị mặc định trên Windows.
+- **Trên điện thoại**, chạm biểu tượng lưới ở đầu trang hoặc mở **Cài đặt → Theo dõi PC**. Chọn **Sắp xếp tiện ích**, kéo tay nắm để đổi vị trí, kéo góc để đổi cỡ rồi chọn **Lưu**. Bố cục dọc và ngang được lưu riêng cho từng PC.
+- **Tiết kiệm pin** bật sẵn. Cập nhật mỗi 4 giây và để Android tự tắt màn hình. Có thể bật riêng **Giữ sáng khi toàn màn hình**.
+- **Âm thanh** mặc định tắt quyền điều khiển. Vào **Thiết bị → Âm thanh PC** cho đúng điện thoại. Chạm biểu tượng loa hoặc mic để đổi trạng thái thiết bị mặc định trên Windows. Biểu tượng gạch chéo cho biết thiết bị đang tắt tiếng.
+- **Bài đang phát** hiện tên, nghệ sĩ và tiến độ khi ứng dụng phát nhạc cung cấp thông tin cho Windows. Cần quyền **Âm thanh PC** và chia sẻ thông số qua Wi-Fi nội bộ hoặc USB. Chạm vào bài để xem tên đầy đủ và chọn một trong bốn kiểu. PC có thể tắt riêng **Cài đặt → Bài đang phát**.
 - **Chụp** lưu một ảnh PNG gồm tất cả màn hình vào **Ảnh → Screenshots** trên Windows. Cấp **Chụp màn hình PC** một lần cho đúng điện thoại trong **Thiết bị**. Umi Link chỉ báo kết quả trên điện thoại.
 - **Pin điện thoại** nằm ở góc phải khi xem toàn màn hình, kèm biểu tượng tia sét khi sạc. Ô **Pin PC** hiển thị riêng nếu máy tính có pin.
 - **Dữ liệu** chỉ cập nhật khi mở trang. Trên mạng tính phí, ứng dụng xin phép riêng cho lần xem. Có thể tắt chia sẻ thông số máy và hạn mức độc lập trên PC.

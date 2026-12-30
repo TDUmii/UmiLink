@@ -2,7 +2,7 @@ import {useEffect, useState, type ReactNode} from 'react'
 import {
   Activity, ArrowRight, Cable, Check, ChevronRight, CircleHelp, CirclePause, CirclePlay,
   Download, Ellipsis, FolderClosed, FolderOpen, FolderPlus, FolderKanban, Info, Laptop,
-  LayoutDashboard, LoaderCircle, LockKeyhole, MessagesSquare, Monitor, Moon, Network,
+  LayoutDashboard, LoaderCircle, LockKeyhole, MessagesSquare, Monitor, Moon, Music2, Network,
   PenLine, Plus, Power, QrCode, Radio, RefreshCw, Settings2, ShieldCheck, Smartphone,
   SquareTerminal, Sun, Trash2, Unlink, Usb, Wifi
 } from 'lucide-react'
@@ -193,6 +193,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
     <Row icon={<CirclePause/>} title="Tạm dừng kết nối" end={<Switch label="Tạm dừng kết nối" value={pc.paused} set={v=>setting('paused',v)}/>}/>
     {monitorDesign}
     <Row icon={<Monitor/>} title="Thông số máy trên điện thoại" end={<Switch label="Chia sẻ thông số máy" value={pc.shareMonitor!==false} set={v=>setting('shareMonitor',v)}/>}/>
+    <Row icon={<Music2/>} title="Bài đang phát" sub="Tên bài, nghệ sĩ và tiến độ · cần quyền Âm thanh PC và thông số máy qua Wi-Fi nội bộ hoặc USB" end={<Switch label="Chia sẻ bài đang phát" value={pc.shareNowPlaying!==false} set={v=>setting('shareNowPlaying',v)}/>}/>
     <Row icon={<Activity/>} title="Hạn mức Codex trên điện thoại" end={<Switch label="Chia sẻ hạn mức" value={pc.shareQuota} set={v=>setting('shareQuota',v)}/>}/>
     <Row icon={<Laptop/>} title="Thu nhỏ xuống khay hệ thống" end={<Switch label="Thu nhỏ xuống khay hệ thống" value={pc.minimize} set={v=>setting('minimize',v)}/>}/>
     <Row icon={light?<Sun/>:<Moon/>} title="Giao diện sáng" end={<Switch label="Giao diện sáng" value={light} set={theme}/>}/>

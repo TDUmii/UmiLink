@@ -55,7 +55,9 @@ docs/preview/android-manage.png
 docs/preview/android-media.png
 docs/preview/android-modes.png
 docs/preview/android-monitor-clock.png
+docs/preview/android-monitor-grid.png
 docs/preview/android-monitor-led.png
+docs/preview/android-monitor-settings.png
 docs/preview/android-monitor-type.png
 docs/preview/android-monitor-wave.png
 docs/preview/android-monitor-wide.png
@@ -114,6 +116,7 @@ host/MediaDeltas.cs
 host/MediaTransfer.cs
 host/MessageSchedule.cs
 host/ModelOptions.cs
+host/NowPlaying.cs
 host/packages.lock.json
 host/PairInvites.cs
 host/PcMonitor.cs
@@ -170,6 +173,7 @@ tests/BackgroundControls.cs
 tests/ConnectionTests.cs
 tests/CoreTests.cs
 tests/DeliveryTests.cs
+tests/desk-grid.test.mjs
 tests/live.test.mjs
 tests/LiveHistoryTests.cs
 tests/ManagementTests.cs
@@ -182,6 +186,7 @@ tests/modes.test.mjs
 tests/ModesAndActivityTests.cs
 tests/monitor.test.mjs
 tests/MonitorTests.cs
+tests/NowPlayingTests.cs
 tests/MonthlyUsageTest.java
 tests/onboarding.test.mjs
 tests/packages.lock.json
@@ -218,6 +223,7 @@ ui/Computer.tsx
 ui/conversation.css
 ui/data-usage.css
 ui/DataUsage.tsx
+ui/deskGrid.ts
 ui/deskTheme.ts
 ui/Desktop.tsx
 ui/DeviceAccess.tsx
@@ -237,6 +243,8 @@ ui/monitor-designer.css
 ui/monitor.css
 ui/Monitor.tsx
 ui/MonitorDesigner.tsx
+ui/MonitorGrid.tsx
+ui/MusicCard.tsx
 ui/onboarding.css
 ui/Pairing.tsx
 ui/PcAccess.tsx

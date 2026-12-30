@@ -48,7 +48,9 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var d=prefs.Paired.FirstOrDefault(a=>a.Kid==wire.Kid);
         if(d==null||!Allowed(wire))return;
         var granted=d.Internet&&prefs.Internet;
+        if(!CanShareMusic(wire,wire.AccessRevision))wire.Monitor.MusicRequest="";
         wire.Send(new {kind="controls",monitor=wire.SupportsMonitor?new{scope=wire.Monitor.Scope,design=DeskDesign.Safe(prefs.MonitorDesign),metrics=prefs.ShareMonitor,audio=d.Audio,
+            music=CanShareMusic(wire,wire.AccessRevision),musicLocal=ScreenLocal(wire),
             screen=wire.SupportsScreen?(bool?)d.Screen:null,screenLocal=wire.SupportsScreen&&ScreenLocal(wire),
             screenshot=wire.SupportsScreenshot?(bool?)d.Screenshot:null}:null,terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted,access=AccessView(wire)});
         // Never provision or rotate a discovery key through a public route.

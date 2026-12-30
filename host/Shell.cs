@@ -72,7 +72,8 @@ internal sealed class Shell : IDisposable
             folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,d.Audio,d.Screenshot,d.Screen,held=DeviceAccess.Held(d),registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
             accessRequest=server.AccessRequest,
             remote=new{s.Internet,s.FixedHost,s.Locate,tunnel=server.Tunnel},power=server.Power.View(),device=usb.Info,log=entries,
-            mirror=mirror.View(),cast=server.Cast.View(),desktopQuestions=s.DesktopQuestions,shareQuota=s.ShareQuota,shareMonitor=s.ShareMonitor,monitorDesign=DeskDesign.Safe(s.MonitorDesign)});
+            mirror=mirror.View(),cast=server.Cast.View(),desktopQuestions=s.DesktopQuestions,shareQuota=s.ShareQuota,shareMonitor=s.ShareMonitor,
+            shareNowPlaying=s.ShareNowPlaying,monitorDesign=DeskDesign.Safe(s.MonitorDesign)});
     }
     private void Toast(string message) => ui(new {kind="toast",message});
     public async Task Handle(JsonElement p)
@@ -123,6 +124,7 @@ internal sealed class Shell : IDisposable
                         "desktopQuestions"=>s with {DesktopQuestions=val},
                         "shareQuota"=>s with {ShareQuota=val},
                         "shareMonitor"=>s with {ShareMonitor=val},
+                        "shareNowPlaying"=>s with {ShareNowPlaying=val},
                         _=>s
                     });
                     if(key=="desktopQuestions")codex.RefreshQuestions();

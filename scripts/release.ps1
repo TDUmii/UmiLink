@@ -53,6 +53,7 @@ Copy-Item -LiteralPath docs\preview\android-connect.png,docs\preview\android-pai
 Copy-Item -LiteralPath docs\preview\android-computers.png,docs\preview\android-pins.png,docs\preview\android-budget.png,docs\preview\android-media.png,docs\preview\android-manage.png,docs\preview\windows-available.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath docs\preview\windows-monitor.png,docs\preview\windows-remote-guide.png,docs\preview\android-monitor.png,docs\preview\android-monitor-wide.png,docs\preview\android-monitor-wave.png,docs\preview\android-monitor-type.png,docs\preview\android-monitor-clock.png,docs\preview\android-monitor-led.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath docs\preview\android-screen.png,docs\preview\android-screen-live.png -Destination "$pkg\docs\preview"
+Copy-Item -LiteralPath docs\preview\android-monitor-settings.png,docs\preview\android-monitor-grid.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath www\notices.txt -Destination "$legal\interface.txt"
 New-Item -ItemType Directory -Path "$pkg\android" -Force | Out-Null
 Copy-Item -LiteralPath android\NOTICES.txt -Destination "$pkg\android\NOTICES.txt"
