@@ -55,7 +55,8 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
  const waiting=network.request
  usePackets(m=>{if(m.kind==='showUpdates'&&!waiting&&!overlay)openUpdates()})
  const isUSBon=pc.usb&&!pc.paused,usbReady=device.status==='ready'
- const usbStatus=!isUSBon?'Đang tắt':usbReady?device.name+(device.installed?' · Đã cài app':' · Chưa cài app'):
+ const yogaUSB=usbReady&&/^Lenovo YB1[-_]X90F$/i.test(device.name)
+ const usbStatus=!isUSBon?'Đang tắt':yogaUSB?'Yoga Book · '+device.name:usbReady?device.name+(device.installed?' · Đã cài app':' · Chưa cài app'):
   ({absent:'Chưa cắm điện thoại',unauthorized:'Chờ cho phép gỡ lỗi trên điện thoại',multiple:'Hãy cắm một điện thoại duy nhất',missing:'Cần Android Platform Tools',off:'Đang tắt',error:device.error} as Record<string,string>)[device.status]||'Đang kiểm tra…'
  const lanStatus=!pc.lan||pc.paused?'Đang tắt':network.lanError||network.addresses.map(a=>a.name+' · '+a.ip).join(', ')||'Chưa có mạng nội bộ'
  useEffect(()=>{if(!opened)return;const t=setInterval(()=>setAt(Date.now()),1000);return()=>clearInterval(t)},[opened])
@@ -226,12 +227,17 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    overlay==='remoteGuide'&&pc.remote?<RemoteGuide pc={pc} initial={guidePhone} pair={guidePair} close={close} advanced={()=>modal('internet')}/>:
    overlay==='updates'?<UpdateSheet update={update} close={close} waitingFor={updateWait}/>:(overlay==='internet'||overlay==='enableInternet')&&pc.remote?<InternetSheet pc={pc} enableOnOpen={overlay==='enableInternet'} close={close} devices={()=>{close();go('devices')}}/>:overlay==='pair'?<PairComputer pc={pc} close={close} usb={showUSB} ip={()=>modal('wifi')}/>:overlay==='usb'?<Sheet title="Kết nối USB" close={close} icon={<Usb/>}>
     <Row icon={<Cable/>} title="Dùng cáp trực tiếp" sub={usbStatus} end={<Switch label="Dùng USB" value={pc.usb} set={v=>setting('usb',v)}/>}/>
-    <ol><li>Cắm cáp dữ liệu và mở khóa điện thoại.</li><li>Bật gỡ lỗi USB trong Tùy chọn nhà phát triển. Chọn Cho phép khi Android hỏi.</li><li>Mở Umi Link trên điện thoại rồi chọn PC này.</li></ol>
+    {(pc.yogaBound||yogaUSB)&&<Row icon={<Moon/>} title="Cho Yoga Book ngủ từ xa" color="violet"
+     sub={pc.yogaBound?'Chỉ máy đã liên kết qua USB. Điện thoại cần quyền Nguồn PC và xác thực mỗi lần.':'Liên kết Lenovo YB1-X90F đang cắm. Không cần cài ứng dụng trên máy tính bảng.'}
+     end={<Switch label="Cho Yoga Book ngủ từ xa" disabled={usbBusy} value={!!pc.yogaBound} set={v=>usbAction(v?'bindYoga':'forgetYoga')}/>}/>}
+    {yogaUSB?<p>Giữ Yoga Book cắm USB và để PC hoạt động. Trên điện thoại đã ghép, vào <b>Kết nối → Yoga Book → Cho ngủ</b>. Để dùng khi ra ngoài, bật <b>Internet</b> cho điện thoại. Yoga Book không cần cài Umi Link.</p>:
+     <ol><li>Cắm cáp dữ liệu và mở khóa điện thoại.</li><li>Bật gỡ lỗi USB trong Tùy chọn nhà phát triển. Chọn Cho phép khi Android hỏi.</li><li>Mở Umi Link trên điện thoại rồi chọn PC này.</li></ol>}
     {network.usbError&&<ErrorBox text={network.usbError}/>}
     {device.status==='missing'&&<p>Cần tải Android Platform Tools từ Google. Vui lòng xem <button className="text-link" onClick={()=>send('sdkLicense')}>điều khoản Android SDK</button> trước khi đồng ý tải.</p>}
+    {yogaUSB?<div className="sheet-buttons"><Button onClick={()=>{close();go('devices')}}><ShieldCheck/>Quyền điện thoại</Button><Button className="primary" onClick={close}>Xong</Button></div>:
     <div className="sheet-buttons">{device.status==='missing'?<Button className="primary" disabled={usbBusy} onClick={()=>usbAction('tools')}><Download/>Đồng ý và tải</Button>:
      <>{usbReady&&<Button disabled={usbBusy} onClick={()=>usbAction('install')}><Download/>{device.installed?'Cài lại':'Cài ứng dụng'}</Button>}
-     <Button className="primary" disabled={usbBusy||!usbReady||!device.installed} onClick={()=>usbAction('open')}>{usbBusy?<LoaderCircle className="spin"/>:<Smartphone/>}Mở trên điện thoại</Button></>}</div>
+     <Button className="primary" disabled={usbBusy||!usbReady||!device.installed} onClick={()=>usbAction('open')}>{usbBusy?<LoaderCircle className="spin"/>:<Smartphone/>}Mở trên điện thoại</Button></>}</div>}
   </Sheet>:overlay==='wifi'?<Sheet title="Kết nối Wi-Fi / LAN" close={close} icon={<Wifi/>}>
     <Row icon={<Radio/>} title="Cho điện thoại tìm PC" sub={lanStatus} end={<Switch label="Dùng mạng LAN" value={pc.lan} set={v=>setting('lan',v)}/>}/>
     <p>PC có thể cắm Ethernet. Điện thoại cần ở cùng mạng nội bộ và các thiết bị phải liên lạc được với nhau.</p>

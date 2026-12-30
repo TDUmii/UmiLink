@@ -52,7 +52,9 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         wire.Send(new {kind="controls",monitor=wire.SupportsMonitor?new{scope=wire.Monitor.Scope,design=DeskDesign.Safe(prefs.MonitorDesign),metrics=prefs.ShareMonitor,audio=d.Audio,
             music=CanShareMusic(wire,wire.AccessRevision),musicLocal=ScreenLocal(wire),
             screen=wire.SupportsScreen?(bool?)d.Screen:null,screenLocal=wire.SupportsScreen&&ScreenLocal(wire),
-            screenshot=wire.SupportsScreenshot?(bool?)d.Screenshot:null}:null,terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted,access=AccessView(wire)});
+            screenshot=wire.SupportsScreenshot?(bool?)d.Screenshot:null}:null,terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",
+            yogaBook=d.Power&&d.PowerKey!=""&&Yoga?.Bound!=null?(bool?)Usb:null,
+            pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted,access=AccessView(wire)});
         // Never provision or rotate a discovery key through a public route.
         if(wire.Via!="remote"&&wire.SupportsBoundInternet)wire.Send(new {kind="routeConfig",enabled=granted,
             internetKey=granted?d.InternetKey:"",receipt=granted&&!d.Provisioned,
@@ -183,6 +185,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         {
             if(storage.Current.Paused) window=0;
             if(!Lan)StopFindingLocked();
+            if(!Usb||Yoga?.Bound==null)foreach(var w in peers.Values)w.YogaPending=null;
             if(request!=null && !Enabled(request.Via))request.Deny();
             foreach(var w in peers.Values) if(!Enabled(w.Via)) w.Dispose();
             if(accessAsk is {} a&&!Allowed(a.Wire))CancelDeviceAccessLocked(a.Wire.Kid);
@@ -543,6 +546,8 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                     if(changed){gateway?.Apply();Changed?.Invoke();}
                     return Task.CompletedTask;
                 }
+                if(p.Str("op")=="yogaStatus"||((p.Str("op") is "powerPrepare" or "powerConfirm")&&p.Str("action")==YogaBook.SleepAction))
+                    return YogaMessage(wire,p);
                 if(p.Str("op") is "powerPrepare" or "powerConfirm" or "powerCancel" or "powerKey"){
                     PowerMessage(wire,p);return Task.CompletedTask;
                 }

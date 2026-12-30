@@ -1,4 +1,10 @@
-# Kiểm thử Umi Link 1.12.0
+# Kiểm thử Umi Link 1.13.0
+
+## Phiên bản 1.13.0
+
+- Một Lenovo Yoga Book YB1-X90F thật chạy Android 7.1.1 được nhận diện qua USB. Thử đọc trực tiếp và qua phiên TLS cục bộ dùng cùng quy trình xác thực của đường Internet. Cả hai đều trả về trạng thái ngủ, màn hình tắt. Máy đã ngủ khi thử nên không đánh thức máy.
+- Chạy `dotnet test tests/UmiLink.Tests.csproj -c Release --filter FullyQualifiedName~Yoga`. Thiết bị mô phỏng ghi nhận chính xác mã ngủ, kiểm tra lại sau khi gửi, không phát lệnh lần hai và không gọi nguồn Windows. Bao gồm thay máy, nhiều cáp, rút cáp, tắt USB, thay đổi quyền, xác thực sai và dùng lại xác nhận.
+- Chạy `node --test tests/yoga.test.mjs` sau khi dựng giao diện. Kiểm tra hai vị trí điều khiển, giao diện Windows và các chiều rộng từ 320 đến 844 px. Ảnh hướng dẫn dùng dữ liệu mẫu. Các bài thử này không xác minh hộp thoại sinh trắc trên điện thoại vật lý hay kết nối từ mạng di động bên ngoài.
 
 ## Phiên bản 1.12.0
 

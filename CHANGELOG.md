@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.13.0 · 30/12/2026
+
+- Trên điện thoại, mở **Kết nối** hoặc **Nguồn PC** để kiểm tra Yoga Book đang thức hay đã ngủ. Bấm **Cho ngủ** và xác thực trên Android. PC tiếp tục chạy, kể cả khi đang có tác vụ Codex.
+- Liên kết Lenovo Yoga Book YB1-X90F một lần trong **Tổng quan → Cáp USB → Tùy chọn USB** trên Windows. Máy tính bảng không cần cài ứng dụng. Điện thoại có thể dùng Internet nếu đã đăng ký từ trước.
+- Chỉ gửi lệnh ngủ cho đúng máy đã chọn. Đọc lại trạng thái sau khi gửi. Không đánh thức máy đang ngủ, không gửi bù sau khi mất kết nối và không chuyển lệnh sang thiết bị USB khác.
+
 ## 1.12.0 · 30/12/2026
 
 - Trên điện thoại, **Theo dõi PC** mặc định tiết kiệm pin. Cập nhật sau mỗi 4 giây, giảm chuyển động và cho phép Android tắt màn hình theo hẹn giờ. Có thể giữ sáng riêng khi toàn màn hình.

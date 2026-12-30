@@ -35,6 +35,29 @@
 .power-explain p{margin-bottom:13px}
 .power-explain div{font-size:12px;color:var(--muted)}
 .power-explain svg{flex:none;color:var(--primary)}
+.yoga-card{background:var(--surface2);border:1px solid var(--line);border-radius:17px;margin:5px 0 14px;padding:12px 13px}
+.connected-page .yoga-card{margin:16px 0 0}
+.yoga-row{display:flex;align-items:center;gap:9px;min-height:43px}
+.yoga-glyph{display:grid;place-items:center;flex:none;width:39px;height:43px;border-radius:13px;background:var(--tint);color:var(--primary)}
+.yoga-glyph svg{width:22px;height:22px}
+.yoga-device{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;line-height:1.4}
+.yoga-device strong{font-size:15px;font-weight:650}
+.yoga-device>span{display:flex;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.yoga-device small{color:var(--muted);white-space:pre;font-size:inherit}
+.yoga-device svg{width:14px;height:14px;margin-right:3px}
+.yoga-card.sleeping .yoga-glyph{background:var(--green-bg);color:var(--mint)}
+.yoga-card.sleeping .yoga-device>span{color:var(--mint)}
+.yoga-card .icon-btn{width:40px;height:42px;flex:none;color:var(--muted)}
+.yoga-card .icon-btn svg{width:17px;height:17px}
+.yoga-card .btn.yoga-sleep{flex:none;min-height:42px;padding:9px 13px;gap:6px;background:var(--solid);color:var(--btn-text);font-size:13px;font-weight:600;border:0;border-radius:12px}
+.yoga-card .btn.yoga-sleep svg{width:16px;height:16px}
+.yoga-card .yoga-note{padding-top:9px;margin-top:10px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.5;color:var(--muted)}
+@media(max-width:375px){
+ .yoga-card{padding:11px 9px}.yoga-row{gap:5px}.yoga-glyph{width:33px;height:39px}
+ .yoga-card .btn.yoga-sleep{padding:9px;font-size:12.5px}.yoga-device strong{font-size:14px}
+ .yoga-device>span{font-size:11px}.yoga-card .icon-btn{width:36px}
+}
+@media(max-width:340px){.yoga-card .btn.yoga-sleep svg,.yoga-device small{display:none}}
 .power-choice .btn{min-height:49px}
 .power-banner{padding:11px 21px;display:flex;align-items:center;gap:10px;flex:none;position:relative;z-index:5;background:var(--gold-bg);color:var(--gold)}
 .power-banner svg{flex:none;width:19px}

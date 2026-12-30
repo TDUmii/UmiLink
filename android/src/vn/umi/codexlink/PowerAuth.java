@@ -48,6 +48,7 @@ final class PowerAuth {
         switch(action){
             case "lock":return "Khóa máy";
             case "sleep":return "Ngủ";
+            case "yogaSleep":return "Cho Yoga Book ngủ";
             case "shutdown":return "Tắt máy";
             case "restart":return "Khởi động lại";
             default:return "";
@@ -66,6 +67,8 @@ final class PowerAuth {
     }
     void request(Link l,Link.Session s,JSONObject p){
         String action=title(p.optString("action"));
+        String detail="yogaSleep".equals(p.optString("action"))?
+            "Lenovo YB1-X90F qua USB. PC vẫn hoạt động.":"Xác nhận điều khiển Windows";
         KeyguardManager km=activity.getSystemService(KeyguardManager.class);
         if(queued!=null||activity.isFinishing()||!activity.hasWindowFocus()||action.isEmpty()||!l.same(s)||
             !p.optString("token").matches("[a-f0-9]{24}")||km==null||!km.isDeviceSecure()||km.isDeviceLocked()){
@@ -77,7 +80,7 @@ final class PowerAuth {
                 signer=newSigner();
                 final CancellationSignal signal=prompt=new CancellationSignal();
                 BiometricPrompt dialog=new BiometricPrompt.Builder(activity).setTitle(action+" · "+l.hostName())
-                    .setSubtitle("Xác nhận điều khiển Windows")
+                    .setSubtitle(detail)
                     .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG|
                         android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
                     .setConfirmationRequired(true).build();
@@ -89,7 +92,7 @@ final class PowerAuth {
                     @Override public void onAuthenticationError(int code,CharSequence message){if(prompt==signal)finish(false);}
                 });
             }else{
-                Intent verify=km.createConfirmDeviceCredentialIntent(action+" · "+l.hostName(),"Xác nhận điều khiển Windows");
+                Intent verify=km.createConfirmDeviceCredentialIntent(action+" · "+l.hostName(),detail);
                 if(verify==null){finish(false);return;}
                 activity.startActivityForResult(verify,REQUEST);
             }

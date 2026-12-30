@@ -58,7 +58,8 @@ function App(){
   else if(p.kind==='accessResult'&&p.host===known.current&&['granted','declined','expired'].includes(p.status)){
     notify(p.status==='granted'?'PC đã cấp quyền.':p.status==='expired'?'Yêu cầu cấp quyền đã hết hạn.':'PC đã từ chối yêu cầu.',p.status!=='granted')
   }
-  else if(p.kind==='powerError'&&p.rid!=='enroll'&&!document.querySelector('.power-target'))notify(p.message,true)
+  else if(p.kind==='powerError'&&p.rid!=='enroll'&&!document.querySelector('.power-target')&&
+    document.querySelector<HTMLElement>('.yoga-card')?.dataset.rid!==p.rid)notify(p.message,true)
   else if(p.kind==='powerAck'&&p.cancelled)notify('Đã hủy thao tác nguồn.')
   else if(p.kind==='alertSettings')setAlerts(p as unknown as Alerts)
   else if(p.kind==='focusJobs'&&p.host===known.current){go('chats');setDetail(true)}

@@ -29,7 +29,7 @@ internal sealed class Shell : IDisposable
     public Shell(Storage storage,Action<object> post,Action<string> action)
     {
         data=storage;ui=post;window=action;
-        codex=new(data);server=new(data,codex);usb=new(data);mirror=new(data,usb);
+        codex=new(data);usb=new(data);server=new(data,codex){Yoga=usb.Yoga};mirror=new(data,usb);
         server.Terminal.Local+=ui;
         server.Terminal.Prompt+=()=>window("terminal");
         server.AccessPrompt+=()=>window("access");
@@ -71,7 +71,7 @@ internal sealed class Shell : IDisposable
         ui(new {kind="local",name=s.Name,version=ReleaseManifest.Current,lan=s.Lan,usb=s.Usb,paused=s.Paused,minimize=s.Minimize,
             folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,d.Audio,d.Screenshot,d.Screen,held=DeviceAccess.Held(d),registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
             accessRequest=server.AccessRequest,
-            remote=new{s.Internet,s.FixedHost,s.Locate,tunnel=server.Tunnel},power=server.Power.View(),device=usb.Info,log=entries,
+            remote=new{s.Internet,s.FixedHost,s.Locate,tunnel=server.Tunnel},power=server.Power.View(),device=usb.Info,yogaBound=usb.Yoga.Bound!=null,log=entries,
             mirror=mirror.View(),cast=server.Cast.View(),desktopQuestions=s.DesktopQuestions,shareQuota=s.ShareQuota,shareMonitor=s.ShareMonitor,
             shareNowPlaying=s.ShareNowPlaying,monitorDesign=DeskDesign.Safe(s.MonitorDesign)});
     }
@@ -157,7 +157,14 @@ internal sealed class Shell : IDisposable
                 case "pairCancel":server.CancelFind();break;
                 case "usbAction":
                     ui(new {kind="usbBusy",value=true});
-                    try {await Task.Run(()=>usb.Setup(p.Str("action",16)));Toast("Đã thực hiện xong.");}
+                    try {
+                        var cmd=p.Str("action",16);
+                        if(cmd is "bindYoga" or "forgetYoga"){
+                            await Task.Run(()=>usb.Yoga.Configure(cmd=="bindYoga"));
+                            server.SettingsChanged();Local();
+                            Toast(cmd=="bindYoga"?"Đã liên kết Yoga Book qua USB.":"Đã tắt điều khiển Yoga Book.");
+                        }else{await Task.Run(()=>usb.Setup(cmd));Toast("Đã thực hiện xong.");}
+                    }
                     finally {ui(new {kind="usbBusy",value=false});}
                     break;
                 case "sdkLicense": Process.Start(new ProcessStartInfo("https://developer.android.com/studio/terms"){UseShellExecute=true});break;

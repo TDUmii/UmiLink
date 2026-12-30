@@ -75,6 +75,8 @@ docs/preview/android-security.png
 docs/preview/android-storage.png
 docs/preview/android-terminal.png
 docs/preview/android-updates.png
+docs/preview/android-yoga.png
+docs/preview/android-yoga-sleep.png
 docs/preview/android.png
 docs/preview/windows-android.png
 docs/preview/windows-available.png
@@ -149,6 +151,8 @@ host/UsbTools.cs
 host/WindowsAudio.cs
 host/WindowsSurface.cs
 host/Wire.cs
+host/YogaBook.cs
+host/YogaCommands.cs
 native/Cargo.lock
 native/Cargo.toml
 native/src/lib.rs
@@ -211,6 +215,8 @@ tests/touch.test.mjs
 tests/ui.test.mjs
 tests/UmiLink.Tests.csproj
 tests/UpdateSecurityTests.cs
+tests/yoga.test.mjs
+tests/YogaBookTests.cs
 THIRD-PARTY.md
 tsconfig.json
 ui/activity.css
@@ -270,3 +276,4 @@ ui/ThreadActions.tsx
 ui/ThreadJobs.tsx
 ui/TurnOptions.tsx
 ui/Updates.tsx
+ui/YogaBook.tsx

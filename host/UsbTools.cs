@@ -15,6 +15,15 @@ internal sealed class UsbTools(Storage storage) : IDisposable
     private const string Route="tcp:42761";
     private const string Package="vn.umi.codexlink";
     private bool routed;
+    private YogaBook? yoga;
+    internal YogaBook Yoga {
+        get{
+            lock(exclusive)return yoga??=new YogaBook(storage,(args,ct)=>{
+                stop.Token.ThrowIfCancellationRequested();
+                return RunAdb(5,ct,args);
+            });
+        }
+    }
     public event Action? Changed;
     public object Info => device;
     public string? PathToAdb()=>Adb();
@@ -36,16 +45,18 @@ internal sealed class UsbTools(Storage storage) : IDisposable
             if(Path.IsPathFullyQualified(dir)) paths.Add(Path.Combine(dir,"adb.exe"));
         return paths.FirstOrDefault(File.Exists);
     }
-    private async Task<string> Run(int seconds,params string[] args)
+    private Task<string> Run(int seconds,params string[] args)=>RunAdb(seconds,CancellationToken.None,["-d",..args]);
+    private async Task<string> RunAdb(int seconds,CancellationToken cancellation,string[] args)
     {
+        cancellation.ThrowIfCancellationRequested();
         var exe=Adb() ?? throw new InvalidOperationException("Chưa tìm thấy Android Platform Tools.");
         ProcessStartInfo psi=new(exe){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true,
             StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
-        psi.ArgumentList.Add("-d");
         foreach(var a in args) psi.ArgumentList.Add(a);
         using var process=Process.Start(psi) ?? throw new IOException("Không thể mở ADB.");
         var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();
-        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
         try {await process.WaitForExitAsync(timeout.Token);}
         catch(OperationCanceledException){try{process.Kill();}catch{} throw new TimeoutException("Điện thoại chưa phản hồi qua USB.");}
         var output=(await stdout).Trim();
@@ -61,6 +72,7 @@ internal sealed class UsbTools(Storage storage) : IDisposable
     }
     public async Task Watch()
     {
+        string attached="";
         while(!stop.IsCancellationRequested)
         {
             await exclusive.WaitAsync();
@@ -73,14 +85,19 @@ internal sealed class UsbTools(Storage storage) : IDisposable
                 else if (Adb()==null) Set(new("missing","",false));
                 else
                 {
-                    if(await Run(6,"get-state")!="device") throw new IOException("offline");
+                    var current=await Run(6,"get-serialno");
+                    if(current is "" or "unknown")throw new IOException("offline");
                     var list=await Run(4,"reverse","--list");
                     var route=list.Split('\n').FirstOrDefault(l=>l.Contains(" "+Route+" "));
                     if (route==null) {await Run(4,"reverse","--no-rebind",Route,Route);routed=true;}
                     else if (!route.Trim().EndsWith(" "+Route)) throw new IOException("Cổng USB đã được dùng.");
-                    var name=device.Status=="ready"?device.Name:"";
-                    if(name=="") name=Json.SafeName(await Run(5,"shell","getprop","ro.product.marketname"));
-                    if(name=="") name=Json.SafeName(await Run(5,"shell","getprop","ro.product.model"));
+                    var name=device.Status=="ready"&&attached==current?device.Name:"";
+                    if(name==""){
+                        var model=Json.SafeName(await Run(5,"shell","getprop","ro.product.model"));
+                        name=model==YogaBook.Model?model:Json.SafeName(await Run(5,"shell","getprop","ro.product.marketname"));
+                        if(name=="")name=model;
+                        attached=current;
+                    }
                     bool installed;
                     try {installed=(await Run(5,"shell","pm","path",Package)).Contains("package:");}
                     catch {installed=false;}

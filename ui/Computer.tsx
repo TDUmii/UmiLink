@@ -28,7 +28,7 @@ export function PowerBanner({pending,desktop=false}:{pending:Countdown;desktop?:
    {(desktop||pending.mine!==false)&&<Button onClick={()=>send(desktop?'cancelPower':'powerCancel',{rid:uid()})}><Ban/>Hủy lệnh</Button>}
  </div>
 }
-export function PowerPanel({phone,controls,close,busy}:{phone:Phone;controls?:Controls;close:()=>void;busy:boolean}){
+export function PowerPanel({phone,controls,close,busy,yoga}:{phone:Phone;controls?:Controls;close:()=>void;busy:boolean;yoga?:React.ReactNode}){
  const [choice,choose]=useState<PowerAction>()
  const [rid,waiting]=useState('')
  const [problem,setProblem]=useState('')
@@ -43,12 +43,13 @@ export function PowerPanel({phone,controls,close,busy}:{phone:Phone;controls?:Co
  const request=()=>{if(!action||rid||!unlocked)return;const key=uid();waiting(key);setProblem('');send('powerRequest',{rid:key,action:action.key})}
  const leave=()=>{if(rid)send('dismissPower',{rid});close()}
  const blocked=busy&&choice!=='lock'
- return <Sheet title={action?action.label+'?':'Nguồn PC'} icon={action?<action.icon/>:<Power/>} close={leave}>
+ return <Sheet title={action?(yoga&&choice==='sleep'?'Cho PC ngủ?':action.label+'?'):'Nguồn PC'} icon={action?<action.icon/>:<Power/>} close={leave}>
+  {!action&&yoga}
   <div className="power-target"><span className="power-live"><Dot/>{phone.host||'Máy tính'}</span><ShieldCheck/></div>
   {!unlocked?<div className="power-info"><KeyRound/><p>{!controls?'Mở Umi Link 1.3 trở lên trên PC.':!controls.power?'Trên PC, vào Thiết bị và bật Nguồn PC cho điện thoại này.':'Đặt mã khóa Android rồi kết nối qua USB hoặc Wi-Fi để đăng ký xác thực.'}</p></div>:
    !action?<><div className="power-options">{actions.map(({key,label,icon:Icon,seconds})=>
     <button type="button" key={key} disabled={busy&&key!=='lock'} className={'power-item '+key} onClick={()=>{setProblem('');choose(key)}}>
-     <span><Icon/></span><b>{label}</b><small>{seconds} s</small><ChevronRight/>
+     <span><Icon/></span><b>{yoga&&key==='sleep'?'Ngủ PC':label}</b><small>{seconds} s</small><ChevronRight/>
     </button>)}</div>
     {busy&&<p className="power-help">Chờ tác vụ Codex kết thúc để ngủ, khởi động lại hoặc tắt máy.</p>}</>:
    <>

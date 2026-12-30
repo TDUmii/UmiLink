@@ -90,6 +90,7 @@ Sau khi kết nối, vuốt mở thanh bên Codex rồi chạm **Theo dõi PC**,
 2. Chọn đúng điện thoại đang kết nối, bấm **Bật Internet cho máy này**. Đợi **Đã lưu khóa trên điện thoại**, sau đó **Đường truyền đã xác minh**. Không cần cấu hình NAT hoặc mở cổng đến trên router.
 3. Trên Android thử **Kết nối → Internet** trước khi ra ngoài. Chuyển lại **Tự động** để ưu tiên USB, Wi-Fi rồi đến Internet.
 4. Muốn khóa, ngủ, khởi động lại hoặc tắt PC, bật thêm **Nguồn PC** trong **Thiết bị**. Trên điện thoại, mở thanh bên, chạm biểu tượng nguồn và xác thực trên Android.
+5. Nếu để **Lenovo Yoga Book YB1-X90F** cắm USB ở nhà, bật **Cho Yoga Book ngủ từ xa** trong tùy chọn USB của Umi Link trên PC. Từ điện thoại đã có quyền nguồn, chọn **Kết nối → Yoga Book → Cho ngủ**. PC vẫn hoạt động. [Xem cách liên kết và kiểm tra trạng thái](docs/HUONG-DAN.md#cho-yoga-book-ngủ-từ-xa).
 
 ![Đăng ký điện thoại để dùng từ xa](docs/preview/windows-remote-guide.png)
 

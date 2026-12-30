@@ -316,6 +316,27 @@ Vào **Tổng quan → Giao diện Theo dõi** hoặc tìm cùng mục trong **C
 
 ![Đồng hồ](preview/android-monitor-clock.png)
 
+## Cho Yoga Book ngủ từ xa
+
+Từ Umi Link 1.13.0, điện thoại có thể cho **Lenovo Yoga Book YB1-X90F** đang cắm USB trên PC ngủ. Máy tính bảng không cần cài Umi Link. PC tiếp tục hoạt động và giữ kết nối.
+
+| Khi máy đang thức | Sau khi xác nhận đã ngủ |
+| --- | --- |
+| ![Bấm Cho ngủ trên trang Kết nối](preview/android-yoga.png) | ![Trạng thái Yoga Book trong bảng Nguồn PC](preview/android-yoga-sleep.png) |
+
+**Thiết lập một lần tại nhà**
+
+1. Cập nhật Umi Link trên Windows và điện thoại. Cắm Yoga Book bằng cáp dữ liệu, bật gỡ lỗi USB và cho phép đúng PC này. Chỉ kết nối một thiết bị Android qua USB khi dùng tính năng.
+2. Trong **Tổng quan → Cáp USB**, mở nút **…** và bật **Cho Yoga Book ngủ từ xa**. Để đổi máy tính bảng, tắt liên kết cũ rồi bật lại với máy mới.
+3. Trong **Thiết bị**, bật **Nguồn PC** cho điện thoại tin cậy và kết nối nội bộ một lần cho đến khi thấy **Đã đăng ký**. Quyền này cũng cho phép điều khiển nguồn Windows. Để dùng khi đi xa, thiết lập [truy cập qua Internet](#truy-cập-qua-internet) cho điện thoại đó trước khi rời nhà.
+
+**Khi đi xa**
+
+1. Để PC thức, có Internet và Umi Link chạy ở khay hệ thống. Để Yoga Book cắm USB.
+2. Mở **Kết nối** trên điện thoại hoặc chạm biểu tượng nguồn trong thanh bên. Chạm nút làm mới cạnh **Yoga Book** để xem trạng thái hiện tại.
+3. Nếu thấy **Đang thức**, chọn **Cho ngủ** trong ô Yoga Book và xác thực bằng vân tay hoặc mã khóa Android. Lệnh này có hiệu lực ngay sau xác thực. Nút **Ngủ PC** bên dưới dành cho Windows.
+4. Khi máy báo **Đã ngủ**, nút cho ngủ sẽ ẩn. Nếu không đọc được trạng thái, kiểm tra cáp và quyền USB rồi làm mới. Ứng dụng không gửi lại lệnh cũ khi máy được cắm lại.
+
 ## Nguồn PC
 
 Trên Windows, bật **Thiết bị → Nguồn PC** cho điện thoại cần dùng. Điện thoại phải có khóa màn hình. Kết nối qua USB hoặc Wi-Fi tới khi Windows hiện **Đã đăng ký**. Từ đó, có thể gửi lệnh trên các đường truyền được cấp phép.

@@ -88,7 +88,7 @@ final class Link {
         final String pin,id,via;
         final int gen;
         private final DataBudget budget;
-        boolean power,registered,enrolling;
+        boolean power,registered,enrolling,yogaBook;
         volatile boolean terminal,audio,metrics,screenshot,screen;
         volatile String screenRid="";
         volatile String monitorScope="";
@@ -207,12 +207,15 @@ final class Link {
     synchronized void confirmPower(Session s,JSONObject proof){
         String rid=proof.optString("rid");
         if(!same(s)||s!=confirming||!powerRid.equals(rid)||!powerAction.equals(proof.optString("action"))||
-            !s.power||!s.registered||now()>powerDeadline){powerError(rid,"Phiên xác nhận đã hết hạn.");return;}
+            !s.power||!s.registered||("yogaSleep".equals(powerAction)&&!s.yogaBook)||now()>powerDeadline){powerError(rid,"Phiên xác nhận đã hết hạn.");return;}
         clearChallenge();transmit(proof);
     }
     private void requestPower(JSONObject cmd){
         Session s=live;
         String rid=cmd.optString("rid"),action=cmd.optString("action");
+        if("yogaSleep".equals(action)&&(s==null||!s.yogaBook||s.countdown)){
+            powerError(rid,"Kiểm tra liên kết Yoga Book trên PC.");return;
+        }
         if(!same(s)||!uiVisible||!s.power||!s.registered||rid.isEmpty()||rid.length()>80||PowerAuth.title(action).isEmpty()){
             powerError(rid,"Cần kết nối và bật quyền Nguồn PC trước.");return;
         }
@@ -301,8 +304,9 @@ final class Link {
         if(!s.screen&&s==live)stopScreen();
         s.terminal=msg.optBoolean("terminal");if(!s.terminal)terminal.accept(s,null);
         s.power=msg.optBoolean("power");s.registered=msg.optBoolean("registered");
+        s.yogaBook=s.power&&s.registered&&msg.optBoolean("yogaBook");
         s.countdown=msg.optJSONObject("pending")!=null;
-        if(!s.power)clearChallenge();
+        if(!s.power||(!s.yogaBook&&"yogaSleep".equals(powerAction)))clearChallenge();
         if(s.power&&!s.registered&&!s.enrolling&&!"remote".equals(s.via)){
             s.enrolling=true;
             pool.execute(()->{
@@ -453,6 +457,11 @@ final class Link {
             // Only this native layer may register keys, accept a challenge or sign it.
             case "powerPrepare":case "powerKey":case "powerConfirm":case "pairAck":case "routeSaved":case "remoteProof":return;
             case "dismissPower":if(powerRid.equals(msg.optString("rid")))clearChallenge();break;
+            case "yogaStatus":
+                if(uiVisible&&same(live)&&live.yogaBook&&live.id.equals(intended))
+                    transmit(obj("op","yogaStatus","rid",msg.optString("rid")));
+                else powerError(msg.optString("rid"),"Kết nối lại với PC đã liên kết Yoga Book.");
+                return;
             case "powerRequest":requestPower(msg);break;
             case "powerCancel":clearChallenge();transmit(obj("op","powerCancel","rid",msg.optString("rid")));break;
             case "remoteAddress":
@@ -824,6 +833,10 @@ final class Link {
                             continue;
                         }
                         if("powerError".equals(kind)&&powerRid.equals(msg.optString("rid")))clearChallenge();
+                        if("yogaState".equals(kind)){
+                            if(!s.yogaBook)continue;
+                            msg.put("host",s.id);
+                        }
                         if("stats".equals(kind)){stats=msg.optJSONObject("link");}
                         boolean jobEvent="threadJob".equals(kind)||"threadJobs".equals(kind)||"controls".equals(kind);
                         if(jobEvent||"accessResult".equals(kind))msg.put("host",s.id);

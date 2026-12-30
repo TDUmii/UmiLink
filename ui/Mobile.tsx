@@ -19,6 +19,7 @@ import {TerminalSheet} from './Terminal'
 import {forgetPhoneData} from './drafts'
 import {BellRing,Globe2,Power,QrCode} from 'lucide-react'
 import {PowerMenu,PowerPanel,PowerBanner} from './Computer'
+import {useYogaBook} from './YogaBook'
 import type {Controls,Quota} from './link'
 import {Landscape} from './Artwork'
 import {UpdateRow,UpdateSheet,useUpdates} from './Updates'
@@ -49,6 +50,7 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
  const [forget,setForget]=useState('')
  const [refreshing,setRefreshing]=useState(false)
  const active=p.status==='online'
+ const yoga=useYogaBook(p.selected,controls,active&&(page==='home'||sheet==='power'))
  const busy=['reconnecting','connecting'].includes(p.status)
  const verify=p.status==='pairing'
  const method=p.mode
@@ -140,6 +142,7 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
   <PageHeader title="Kết nối">{pickPcButton(false)}</PageHeader>
   <div className="connected-hero"><Landscape connected small/><div className="connected-host"><h2>{p.alias||p.host}</h2><span>{p.name}<ArrowRight size={13}/>{transport(p.via)}</span></div></div>
   <GroupTitle>Đường truyền</GroupTitle>{modes}
+  {sheet!=='power'&&yoga}
   <div className="panel phone-controls">
    {typeof controls?.monitor?.screen==='boolean'&&<Row title="Màn hình PC" icon={<MonitorPlay/>} color="green" end={<span className="remote-link-state">{!controls.monitor.screenLocal?'Cần Wi-Fi hoặc USB':controls.monitor.screen?'Xem và điều khiển':'Cần cấp quyền'}<ChevronRight/></span>} action={openScreen}/>}
    <Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" end={<span className="remote-link-state">{controls?.access?.waiting?'Chờ duyệt':controls?.access?controls.access.enabled.length+(typeof controls.monitor?.screen==='boolean'?'/7':typeof controls.monitor?.screenshot==='boolean'?'/6':controls.monitor?'/5':'/4'):null}<ChevronRight/></span>} action={()=>show('access')}/>
@@ -190,7 +193,7 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
   </nav>}
   {sheet==='access'&&active&&<PcAccess key={p.selected} phone={p} controls={controls} close={close}/>}
   {sheet==='desk'&&active&&<MonitorSettings board={board} save={save} close={close} edit={()=>{close();arrange(true);go('monitor')}}/>}
-  {sheet==='usage'?<DataUsageSheet close={close}/>:sheet==='pcs'?<HostPicker phone={p} blocked={!!controls?.pending} close={close} add={addPc}/>:sheet==='terminal'&&active?<TerminalSheet name={p.host} enabled={!!controls?.terminal} close={close}/>:sheet==='media'?<MediaSettings close={close}/>:sheet==='storage'?<StoragePanel close={close}/>:sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
+  {sheet==='usage'?<DataUsageSheet close={close}/>:sheet==='pcs'?<HostPicker phone={p} blocked={!!controls?.pending} close={close} add={addPc}/>:sheet==='terminal'&&active?<TerminalSheet name={p.host} enabled={!!controls?.terminal} close={close}/>:sheet==='media'?<MediaSettings close={close}/>:sheet==='storage'?<StoragePanel close={close}/>:sheet==='updates'?<UpdateSheet update={update} close={close}/>:sheet==='device'?<DevicePanel phone={p} alerts={alerts} info={device} close={close} touch={()=>show('touch')}/>:sheet==='power'&&active&&!controls?.pending?<PowerPanel yoga={yoga} phone={p} controls={controls} close={close} busy={state.active.length>0}/>:
    sheet==='internet'?<Sheet title="Truy cập từ xa" icon={<Globe2/>} close={close}>
     {p.remoteEnabled?<><Row icon={<ShieldCheck/>} title={p.host||'Máy tính'} sub={p.remoteAvailable?'Đã đăng ký Internet':'Đang chờ địa chỉ'} color="green"/>
      <p>Chế độ Tự động ưu tiên USB, sau đó đến Wi-Fi và Internet.</p>

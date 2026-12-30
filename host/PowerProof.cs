@@ -19,7 +19,7 @@ internal static class PowerProof
         Encoding.ASCII.GetBytes($"UmiLink/power/1|{server}|{device}|{action}|{token}");
     public static bool Verify(string spki,string server,string device,string action,string token,string signature)
     {
-        if(!ValidKey(spki)||token.Length!=24||PowerControl.Delay(action)==0||signature.Length is <80 or >124)return false;
+        if(!ValidKey(spki)||token.Length!=24||(action!=YogaBook.SleepAction&&PowerControl.Delay(action)==0)||signature.Length is <80 or >124)return false;
         try{
             using var key=ECDsa.Create();
             key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(spki),out _);
