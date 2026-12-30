@@ -1,4 +1,12 @@
-# Kiểm thử Umi Link 1.10.0
+# Kiểm thử Umi Link 1.10.1
+
+## Phiên bản 1.10.1
+
+- Dùng Codex app-server trên Windows, thư mục phiên và danh tính Umi Link riêng. Máy chủ trả lời mẫu chỉ lắng nghe trên địa chỉ vòng lặp. Không dùng tài khoản thật, cửa sổ chat hay thao tác của điện thoại sau khi lưu lịch.
+- Khi chỉ thêm tin vào hàng đợi của chat chưa được nạp, có thể nhận biên nhận xếp hàng nhưng số lượt không tăng. Nạp lại đúng chat giúp Codex lấy tin từ hàng đợi. Đã kiểm tra lại lịch sử, mã tin, mã chat, số lượt, phản hồi và quyền ghi sau khi Umi Link xử lý xong.
+- Thử 3 và 24 chat rảnh cùng giờ, 3 tin cùng giờ trong một chat, và 4 chat gồm một chat bận cùng một chat rảnh do tiến trình Codex khác giữ. Mỗi mã tin chỉ xuất hiện một lần. Những chat cùng tên không cần dùng nút Chuyển hướng trên giao diện.
+- Bài thử đồng thời giữ mọi phản hồi đến khi đủ 24 yêu cầu. Trong một lần đo, cả 24 tin được xếp hàng sau 142–431 ms tính từ giờ hẹn. Các yêu cầu đến máy chủ mẫu cách nhau tổng cộng khoảng 31 giây. Tất cả đều có phản hồi và không còn hàng đợi. Đây là kết quả của máy thử, không phải cam kết về thời gian xử lý của mô hình.
+- Sau khi khôi phục các gói .NET, chạy `node tests/schedule-codex.mjs 3`, `node tests/schedule-codex.mjs 4 mixed`, `node tests/schedule-codex.mjs 3 same` và `node tests/schedule-codex.mjs 24 barrier` từ gốc dự án. Cần phiên bản Codex hỗ trợ hàng đợi. Các bài kiểm thử .NET riêng kiểm tra mã hàng đợi sai, tin gửi tay, hàng đợi chưa đọc đủ, mất xác nhận, thu hồi quyền, lịch hết hạn và khởi động lại.
 
 ## Phiên bản 1.10.0
 

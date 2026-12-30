@@ -8,7 +8,8 @@ internal sealed class MessageSchedule
     internal const long Grace=10_000, Horizon=366L*24*60*60_000;
     internal const int Limit=24, TextLimit=12_000;
     internal sealed record Job(string Id,string Owner,string Project,string Path,string Thread,
-        string Text,long Due,string Revision,bool Remote,string State="waiting",long Changed=0,long Sent=0);
+        string Text,long Due,string Revision,bool Remote,string State="waiting",long Changed=0,long Sent=0,
+        string QueueId="",string ExpectedTurn="");
 
     // Successful jobs leave the schedule in the same encrypted write as
     // their acknowledgement. A receipt cannot recreate or replay a job.
@@ -146,9 +147,18 @@ internal sealed class MessageSchedule
                 Commit(jobs.Select(j=>j.State=="waiting"&&!allowed(j)?Status(j,"blocked"):j));
         }
     }
-    internal Job? Due(Func<string,bool>? canQueue=null)
+    // Select at most one input per chat in a pass. OrderBy is stable, so
+    // equal deadlines in the same chat retain their creation order.
+    internal Job[] Ready()
     {
-        lock(gate)return jobs.Where(j=>j.State=="waiting"&&j.Due<=time()&&(canQueue==null||canQueue(j.Thread)||time()-j.Due>Grace)).MinBy(j=>j.Due);
+        lock(gate){
+            var now=time();
+            return jobs.Where(j=>j.State=="waiting"&&j.Due<=now).OrderBy(j=>j.Due).DistinctBy(j=>j.Thread).ToArray();
+        }
+    }
+    internal bool HasDueInput(string thread)
+    {
+        lock(gate)return jobs.Any(j=>j.Thread==thread&&(j.State=="sending"||j.State=="waiting"&&j.Due<=time()));
     }
     internal Job? Claim(Job job,bool authorized)
     {
@@ -160,12 +170,16 @@ internal sealed class MessageSchedule
         }
     }
     internal bool Sending(Job job){lock(gate)return job.State=="sending"&&jobs.Contains(job);}
-    internal void Finish(Job job,string result)
+    internal bool Queued(string id,string queueId)
+    {
+        lock(gate)return !string.IsNullOrEmpty(queueId)&&jobs.Any(j=>j.Id==id&&j.State=="queued"&&j.QueueId==queueId);
+    }
+    internal void Finish(Job job,string result,string queueId="",string expectedTurn="")
     {
         lock(gate){
             if(!Sending(job))return;
             bool received=result is "accepted" or "queued" or "steered";
-            var next=Status(received?job with{Text="",Sent=time()}:job,result);
+            var next=Status(received?job with{Text="",Sent=time(),QueueId=queueId,ExpectedTurn=expectedTurn}:job,result);
             SaveResult(next);
         }
     }
@@ -181,9 +195,9 @@ internal sealed class MessageSchedule
     {
         lock(gate){
             if(original.State is not ("queued" or "review")||!jobs.Contains(original)||
-                state is not ("accepted" or "review")||original.State==state)return false;
+                state is not ("accepted" or "steered" or "review")||original.State==state)return false;
             var next=Status(original,state);
-            SaveResult(state=="accepted"?next with{Text="",Sent=next.Sent==0?time():next.Sent}:next);
+            SaveResult(Done(next)?next with{Text="",Sent=next.Sent==0?time():next.Sent}:next);
             return true;
         }
     }

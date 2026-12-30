@@ -36,7 +36,7 @@ internal sealed partial class CodexEngine
         var root=Path.Combine(home,row.Archived?"archived_sessions":"sessions")+Path.DirectorySeparatorChar;
         return path!=null&&path.StartsWith(root,StringComparison.OrdinalIgnoreCase);
     }
-    private bool Unfinished(string thread)=>basicWriters.ContainsKey(thread)||active.ContainsKey(thread)||
+    private bool Unfinished(string thread)=>localWriters.ContainsKey(thread)||active.ContainsKey(thread)||
         pending.Values.Any(q=>q.Thread==thread)||desktopCard?.Thread==thread||steeringLane.Busy(thread)||modeLocks.ContainsKey(thread);
 
     private void CompleteChange(string action,string id)

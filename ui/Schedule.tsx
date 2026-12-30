@@ -151,7 +151,7 @@ export function ScheduleSheet({book,target,draft,image,all,close,saved,visit}:Pr
      {j.state!=='waiting'&&<small className="schedule-time">Hẹn {momentLabel(j.due)}{j.sent?' · Chuyển lúc '+clock(j.sent):''}</small>}
      {j.preview&&<p>{j.preview}</p>}
      {j.state==='expired'&&<small>PC không sẵn sàng đúng giờ. Chọn giờ mới để gửi.</small>}
-     {j.state==='queued'&&<small>Chờ Codex ghi tin vào hội thoại. Xóa bản ghi này sẽ không hủy tin đã chuyển.</small>}
+     {j.state==='queued'&&<small>PC đã chuyển tin. Nếu chat đang bận, tin có thể chờ đến lượt tiếp theo. Xóa lịch không thu hồi tin đã chuyển.</small>}
      {j.state==='review'&&<small>Chưa có xác nhận. Hãy xem trong chat trước khi gửi lại.</small>}
      {remove===j.id&&<div className="schedule-confirm"><Button disabled={busy} onClick={()=>confirm('')}>Giữ lại</Button><Button disabled={busy} className="danger" onClick={()=>submit('cancel',j)}>{j.state==='waiting'?'Hủy hẹn gửi':'Xóa khỏi danh sách'}</Button></div>}
     </div>)}

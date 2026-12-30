@@ -124,6 +124,7 @@ host/QuestionForms.cs
 host/ReleaseManifest.cs
 host/RemoteGateway.cs
 host/RouteDirectory.cs
+host/ScheduledWake.cs
 host/Shell.cs
 host/SteerLane.cs
 host/Storage.cs
@@ -180,10 +181,12 @@ tests/reconnect.test.mjs
 tests/remote.test.mjs
 tests/RemotePowerTests.cs
 tests/replies.test.mjs
+tests/schedule-codex.mjs
 tests/schedule.test.mjs
 tests/storage.test.mjs
 tests/StorageMaintenanceTest.java
 tests/surfaces.mjs
+tests/ScheduleIntegration.cs
 tests/TerminalTests.cs
 tests/thread-actions.test.mjs
 tests/ThreadJobTests.cs

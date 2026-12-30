@@ -5,7 +5,7 @@ using System.Threading.Channels;
 
 namespace UmiLink;
 
-internal sealed class CodexRpc : IDisposable
+internal sealed class CodexRpc : IDisposable,IAsyncDisposable
 {
     private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement>> _calls = new();
     private readonly SemaphoreSlim _writer = new(1,1);
@@ -127,11 +127,26 @@ internal sealed class CodexRpc : IDisposable
         catch { }
         p.Dispose();
     }
-    public void Dispose()
+    private Process? Detach()
     {
         _closed=true;
         var process=Interlocked.Exchange(ref _process,null);
         foreach(var c in _calls.Values)c.TrySetCanceled();
-        if(process!=null)Stop(process);
+        return process;
+    }
+    public void Dispose(){if(Detach() is {} process)Stop(process);}
+    public async ValueTask DisposeAsync()
+    {
+        // A batch of timers may finish together. Do not tie up the workers
+        // that deliver the remaining inputs while child processes exit.
+        using var process=Detach();
+        if(process==null)return;
+        try{
+            if(process.HasExited)return;
+            process.StandardInput.Close();
+            using var timeout=new CancellationTokenSource(650);
+            try{await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);}
+            catch(OperationCanceledException){if(!process.HasExited)process.Kill(true);}
+        }catch(Exception){/* Same best-effort shutdown as the synchronous path. */}
     }
 }

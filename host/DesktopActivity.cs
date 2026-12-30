@@ -94,7 +94,7 @@ internal sealed partial class CodexEngine
                     var live=new List<string>();
                     foreach(var (id,path) in sessionFiles){
                         if(cancel.IsCancellationRequested)return;
-                        if(!scopes.TryGetValue(id,out var project)||!roots.Contains(project)||basicWriters.ContainsKey(id)||
+                        if(!scopes.TryGetValue(id,out var project)||!roots.Contains(project)||localWriters.ContainsKey(id)||
                             path.Contains(@"\archived_sessions\",StringComparison.OrdinalIgnoreCase))continue;
                         if(activity.Inspect(id,path)!="")live.Add(id);
                     }

@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.10.1 · 30/12/2026
+
+- Sửa lỗi hẹn nhiều chat cùng giờ nhưng chỉ chat đang mở nhận tin. Windows chuyển tin theo từng chat và tự đánh thức các chat đang rảnh dưới nền. Bạn có thể để Umi Link ở khay hệ thống.
+- Khi Codex Desktop đang xử lý một lượt và chưa thể chuyển hướng, tin hẹn vẫn ở đúng hàng đợi để Codex nhận sau lượt đó. Umi Link không tự mở cửa sổ, đổi chat hoặc gửi lại nội dung.
+- Chỉ xóa lịch khi có xác nhận đúng mã tin. Bản sửa nằm trên Windows. Điện thoại đang dùng 1.10.0 có thể tiếp tục đặt lịch như cũ.
+
 ## 1.10.0 · 30/12/2026
 
 - **Theo dõi PC** ngay trong ứng dụng Android. Xem CPU, RAM, lưu lượng mạng, ổ hệ thống, pin, hạn mức Codex và giờ hồi. Có toàn màn hình ngang hoặc dọc, tự ngừng cập nhật khi ẩn.

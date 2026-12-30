@@ -104,7 +104,7 @@ public sealed class ManagementTests:IDisposable
         var waiting=b.Store(owner,f,thread,"tin thử",now+60000,Id(),false);
         Assert.True(b.HasPending(thread));
         now=waiting.Due+1;b=Open();
-        Assert.Null(b.Due());Assert.Equal("expired",Assert.Single(b.View(owner)).State);Assert.False(b.HasPending(thread));
+        Assert.Empty(b.Ready());Assert.Equal("expired",Assert.Single(b.View(owner)).State);Assert.False(b.HasPending(thread));
         Assert.True(b.ForgetFinished(thread));Assert.Empty(Open().View(owner));
     }
     [Fact]
@@ -124,7 +124,7 @@ public sealed class ManagementTests:IDisposable
         Assert.Equal(task.Due,saved.Due);Assert.False(b.HasPending(thread));Assert.False(b.HasUnconfirmed(thread));
         Assert.Throws<InvalidOperationException>(()=>b.Store(owner,f,thread,"x",now+120000,Id(),false,saved.Id,queued.Revision));
         for(int i=0;i<MessageSchedule.Limit;i++)b.Store(owner,f,thread,"next",now+120000,Id(),false);
-        now+=150000;Assert.True(b.ExpireOverdue());Assert.Null(b.Due());Assert.False(b.ExpireOverdue());
+        now+=150000;Assert.True(b.ExpireOverdue());Assert.Empty(b.Ready());Assert.False(b.ExpireOverdue());
     }
     public void Dispose()
     {

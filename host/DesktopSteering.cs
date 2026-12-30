@@ -175,6 +175,22 @@ internal sealed partial class CodexEngine
         }catch(Exception){/* A disconnected peer can confirm from history on reconnect. */}
     }
     internal static bool AllowQueue(JsonElement p)=>p.Is("queueIfBusy")&&p.Is("followUp")&&p.Is("desktop");
+    // Both manual follow-ups and timers may try the verified native action.
+    // This is only an acceleration for a timer that is already in the queue.
+    private async Task<bool> TrySteerQueued(string id,string client,string text,string title,string queuedId,Func<bool> current)
+    {
+        await desktopInput.WaitAsync(stopQuestions.Token);
+        try{
+            for(int i=0;i<6&&current();i++){
+                var list=await rpc.Request("thread/queue/list",new{threadId=id,limit=2},6);
+                var rows=list.Values("data").ToArray();
+                if(rows.Length!=1||rows[0].Str("id")!=queuedId||rows[0].Str("clientUserMessageId")!=client)break;
+                if(await Task.Run(()=>DesktopSteering.Apply(title,text,current)))return true;
+                await Task.Delay(i<2?150:300,stopQuestions.Token);
+            }
+            return false;
+        }finally{desktopInput.Release();}
+    }
     private async Task<string> AppendDesktop(string id,string client,object[] input,string text,string turn,Func<bool> allowed,bool queueIfBusy=false)
     {
         string title=threadTitles.GetValueOrDefault(id,"");
@@ -207,16 +223,7 @@ internal sealed partial class CodexEngine
         if(!eligible&&queueIfBusy)return "queued";
         bool attempted=false;
         try{
-            await desktopInput.WaitAsync(stopQuestions.Token);
-            try{
-                for(int i=0;i<6&&Current();i++){
-                    var list=await rpc.Request("thread/queue/list",new{threadId=id,limit=2},6);
-                    var rows=list.Values("data").ToArray();
-                    if(rows.Length!=1||rows[0].Str("id")!=queuedId||rows[0].Str("clientUserMessageId")!=client)break;
-                    if(await Task.Run(()=>DesktopSteering.Apply(title,text,Current))){attempted=true;break;}
-                    await Task.Delay(i<2?150:300,stopQuestions.Token);
-                }
-            }finally{desktopInput.Release();}
+            attempted=await TrySteerQueued(id,client,text,title,queuedId,Current);
             if(attempted)for(int i=0;i<12;i++){
                 await Task.Delay(200,stopQuestions.Token);
                 if(!(await QueueState(id)).Any(q=>q.Client==client))break;
@@ -226,7 +233,7 @@ internal sealed partial class CodexEngine
             var left=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},7);
             if(left.Values("data").Any(q=>q.Str("id")==queuedId&&q.Str("clientUserMessageId")==client)){
                 // A normal phone follow-up may stay on the original PC chat.
-                // Timed sends and legacy clients retain their original contract.
+                // Legacy clients that explicitly require steering still withdraw.
                 if(queueIfBusy)return "queued";
                 var removed=await rpc.Request("thread/queue/delete",new{threadId=id,queuedSubmissionId=queuedId},7);
                 if(removed.Is("deleted"))return "withdrawn";

@@ -86,6 +86,11 @@ internal sealed partial class CodexEngine
         }
         finally{mutations.Release();}
     }
+    private readonly ScheduleLanes timedInputs=new(8),receiptChecks=new(8),wakeups=new(MessageSchedule.Limit);
+    private readonly SemaphoreSlim checkQueue=new(0,1);
+    private bool CanDeliver(MessageSchedule.Job job)=>status=="ready"&&!stopQuestions.IsCancellationRequested&&
+        !storage.Current.Paused&&Authorized(job.Owner,job.Remote)&&MatchesProject(storage.Current,job)&&
+        !changingThreads.ContainsKey(job.Thread);
     private async Task WatchSchedule()
     {
         if(schedule==null)return;
@@ -96,64 +101,91 @@ internal sealed partial class CodexEngine
             try{
                 if(Json.Now-lastClean>3600_000){schedule.Prune();lastClean=Json.Now;}
                 if(schedule.ExpireOverdue())ScheduleChanged();
-                if(status=="ready"&&!storage.Current.Paused&&schedule.Due() is {} due)
-                    await DeliverDue(due,stop);
+                if(status=="ready"&&!storage.Current.Paused)
+                    foreach(var due in schedule.Ready())
+                        if(!changingThreads.ContainsKey(due.Thread))timedInputs.TryRun(due.Thread,()=>DeliverReady(due,stop));
             }
             catch(OperationCanceledException) when(stop.IsCancellationRequested){return;}
             catch(Exception){/* Never log scheduled text or forward it to other devices. */}
-            try{await Task.Delay(420,stop);}catch(OperationCanceledException){return;}
+            try{await Task.Delay(timedInputs.Any?80:300,stop);}catch(OperationCanceledException){return;}
+        }
+    }
+    private async Task DeliverReady(MessageSchedule.Job? job,CancellationToken stop)
+    {
+        while(job!=null&&!stop.IsCancellationRequested&&status=="ready"&&!storage.Current.Paused){
+            string id=job.Thread;
+            if(changingThreads.ContainsKey(id))return;
+            await DeliverDue(job,stop);
+            job=Book.Ready().FirstOrDefault(j=>j.Thread==id);
         }
     }
     private async Task DeliverDue(MessageSchedule.Job waiting,CancellationToken stop)
     {
-        await mutations.WaitAsync(stop);
-        try
-        {
-            if(storage.Current.Paused||status!="ready"||stop.IsCancellationRequested)return;
-            bool Permit()=>Authorized(waiting.Owner,waiting.Remote)&&MatchesProject(storage.Current,waiting);
-            var job=Book.Claim(waiting,Permit());
-            ScheduleChanged();
-            if(job==null)return;
-            bool submitted=false;
-            try{
-                var folder=new Folder(job.Project,"",job.Path,false);
-                await CheckDesktopThread(job.Thread,folder);
-                if(Json.Now-job.Due>MessageSchedule.Grace){Book.Finish(job,"expired");return;}
-                if(!Permit()||storage.Current.Paused||!Book.Sending(job)||stop.IsCancellationRequested){
-                    Book.Finish(job,"blocked");return;
-                }
-                // Persist the claim before handing the id to Codex. Only a
-                // positive receipt marks it accepted. On timeout do not replay.
-                var inputs=Attachment.Input(default,job.Text);
-                if(active.TryGetValue(job.Thread,out var local)&&basicWriters.ContainsKey(job.Thread)){
-                    submitted=true;
-                    var answer=await Writer(job.Thread).Request("turn/steer",new{threadId=job.Thread,expectedTurnId=local.Turn,input=inputs,clientUserMessageId=job.Id});
-                    Book.Finish(job,answer.Str("turnId")==local.Turn?"steered":"review");
-                }else{
-                    var turn=DesktopTurn(job.Thread);
-                    submitted=true;
-                    if(turn!=""){
-                        bool InTime()=>Permit()&&!storage.Current.Paused&&Book.Sending(job)&&Json.Now-job.Due<=MessageSchedule.Grace;
-                        var submit=steeringLane.TryRun(job.Thread,()=>AppendDesktop(job.Thread,job.Id,inputs,job.Text,turn,InTime));
-                        if(submit==null)Book.Finish(job,"blocked");else _=FinishTimedSteer(job,submit);
-                    }else{
-                        await EnqueueDesktop(job.Thread,job.Id,inputs);
-                        Book.Finish(job,"queued");
-                    }
-                }
-                Broadcast?.Invoke(new {kind="changed",project=job.Project,thread=job.Thread});
-            }catch(Exception){Book.Finish(job,submitted?"review":"blocked");}
-            finally{ScheduleChanged();}
-        }
-        finally{mutations.Release();}
-    }
-    private async Task FinishTimedSteer(MessageSchedule.Job job,Task<string> pendingInput)
-    {
+        // The ledger makes the claim atomic with edits and cancellation. No
+        // slow RPC or desktop action can hold up another chat's deadline.
+        if(stop.IsCancellationRequested||storage.Current.Paused||status!="ready")return;
+        var job=Book.Claim(waiting,CanDeliver(waiting));
+        ScheduleChanged();
+        if(job==null)return;
+        bool submitted=false;
         try{
-            var result=await pendingInput;
-            Book.Finish(job,result is "withdrawn" or "notSent"?"blocked":result);
-            ScheduleChanged();
-        }catch(Exception){/* On restart an unresolved claim goes to review. */}
+            await CheckDesktopThread(job.Thread,new Folder(job.Project,"",job.Path,false));
+            var inputs=Attachment.Input(default,job.Text);
+            var turn=DesktopTurn(job.Thread);
+            if(Json.Now-job.Due>MessageSchedule.Grace){Book.Finish(job,"expired");return;}
+            if(!CanDeliver(job)||!Book.Sending(job)){Book.Finish(job,"blocked");return;}
+            if(active.TryGetValue(job.Thread,out var local)&&localWriters.TryGetValue(job.Thread,out var writer)){
+                submitted=true;
+                var answer=await writer.Rpc.Request("turn/steer",new{threadId=job.Thread,expectedTurnId=local.Turn,input=inputs,clientUserMessageId=job.Id});
+                Book.Finish(job,answer.Str("turnId")==local.Turn?"steered":"review");
+            }else{
+                submitted=true;
+                var queuedId=await EnqueueTimer(job,inputs);
+                Book.Finish(job,"queued",queuedId,turn);
+                try{checkQueue.Release();}catch(SemaphoreFullException){/* Another timer already signaled the verifier. */}
+                // Never withdraw a timer because Desktop is showing another
+                // chat. Its owner can consume it after the current turn.
+                if(turn!="")TryTimedSteer(job,turn,queuedId);
+            }
+            Broadcast?.Invoke(new {kind="changed",project=job.Project,thread=job.Thread});
+        }catch(Exception){Book.Finish(job,submitted?"review":"blocked");}
+        finally{ScheduleChanged();}
+    }
+    private async Task<string> EnqueueTimer(MessageSchedule.Job job,object[] inputs)
+    {
+        try{return await EnqueueDesktop(job.Thread,job.Id,inputs);}
+        catch(Exception){
+            // A lost reply is not permission to add a second copy. Recover
+            // only a single matching text submission from the original chat.
+            if(!CanDeliver(job)||!Book.Sending(job))throw;
+            var queue=await rpc.Request("thread/queue/list",new{threadId=job.Thread,limit=100},8);
+            var recovered=RecoverTimerId(queue,job);
+            if(recovered=="")throw;
+            return recovered;
+        }
+    }
+    internal static string RecoverTimerId(JsonElement queue,MessageSchedule.Job job)
+    {
+        if(job.State!="sending"||job.Text==""||queue.Get("nextCursor").ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))return "";
+        var matches=queue.Values("data").Where(q=>q.Str("clientUserMessageId")==job.Id).Take(2).ToArray();
+        if(matches.Length!=1)return "";
+        var inputs=matches[0].Values("input").Take(2).ToArray();
+        string key=matches[0].Str("id",161);
+        return key.Length<=160&&inputs.Length==1&&inputs[0].Str("type")=="text"&&
+            inputs[0].Str("text",MessageSchedule.TextLimit+1)==job.Text?key:"";
+    }
+    private void TryTimedSteer(MessageSchedule.Job job,string turn,string queuedId)
+    {
+        var id=job.Thread;
+        var title=threadTitles.GetValueOrDefault(id,"");
+        if(title==""||localWriters.ContainsKey(id))return;
+        bool Current()=>CanDeliver(job)&&Json.Now-job.Due<=MessageSchedule.Grace&&
+            Book.Queued(job.Id,queuedId)&&DesktopTurn(id)==turn&&threadTitles.GetValueOrDefault(id)==title&&
+            threadTitles.Count(t=>t.Value==title)==1;
+        _=steeringLane.TryRun(id,async()=>{
+            if(Current())await TrySteerQueued(id,job.Id,job.Text,title,queuedId,Current);
+            return "queued";
+        });
     }
     // A chat read can confirm a pending delivery before the background poll.
     // Only a user item in that exact thread with the original client ID counts.
@@ -164,7 +196,8 @@ internal sealed partial class CodexEngine
         foreach(var job in schedule.View(WindowsOwner)){
             if(job.Thread!=thread||job.State is not ("queued" or "review")||
                !MatchesProject(storage.Current,job)||!Authorized(job.Owner,job.Remote))continue;
-            if(ReceiptTurn(history,job.Id)!="")changed|=schedule.CheckReceipt(job,"accepted");
+            var turn=ReceiptTurn(history,job.Id);
+            if(turn!="")changed|=schedule.CheckReceipt(job,turn==job.ExpectedTurn?"steered":"accepted");
         }
         if(changed)ScheduleChanged();
     }
@@ -178,25 +211,38 @@ internal sealed partial class CodexEngine
             try{
                 if(status=="ready"&&!storage.Current.Paused){
                     var open=Book.View(WindowsOwner).Where(j=>j.State=="queued"||j.State=="review"&&Json.Now-j.Changed<3600000).ToArray();
-                    foreach(var stale in last.Keys.Except(open.Select(j=>j.Id)).ToArray())last.Remove(stale);
-                    foreach(var job in open){
+                    foreach(var stale in last.Keys.Except(open.Select(j=>j.Thread)).ToArray()){
+                        last.Remove(stale);nextWake.TryRemove(stale,out _);
+                    }
+                    foreach(var group in open.GroupBy(j=>j.Thread)){
                         if(stop.IsCancellationRequested)return;
-                        if(!MatchesProject(storage.Current,job)||!Authorized(job.Owner,job.Remote))continue;
-                        var age=Json.Now-job.Changed;
-                        var fresh=age<20_000&&job.State=="queued";
-                        if(fresh)delay=450;
-                        if(Json.Now-last.GetValueOrDefault(job.Id)<(fresh?800:age<120_000?4000:60000))continue;
-                        last[job.Id]=Json.Now;
-                        var queue=await rpc.Request("thread/queue/list",new{threadId=job.Thread,limit=100},8);
-                        if(queue.Values("data").Any(q=>q.Str("clientUserMessageId")==job.Id))continue;
-                        if(await Receipt(job.Thread,job.Id)!=""){
-                            if(Book.CheckReceipt(job,"accepted"))ScheduleChanged();
-                        }else if(job.State=="queued"&&Json.Now-job.Changed>30000&&Book.CheckReceipt(job,"review"))ScheduleChanged();
+                        var jobs=group.Where(CanDeliver).ToArray();
+                        if(jobs.Length==0)continue;
+                        var age=Json.Now-jobs.Max(j=>j.Changed);
+                        var fresh=age<20_000&&jobs.Any(j=>j.State=="queued");
+                        if(fresh)delay=300;
+                        if(Json.Now-last.GetValueOrDefault(group.Key)<(fresh?600:age<120_000?4000:30000))continue;
+                        if(receiptChecks.TryRun(group.Key,()=>VerifyThread(group.Key,jobs)))last[group.Key]=Json.Now;
                     }
                 }
             }catch(Exception){}
-            try{await Task.Delay(delay,stop);}catch(OperationCanceledException){return;}
+            try{await checkQueue.WaitAsync(delay,stop);}catch(OperationCanceledException){return;}
         }
+    }
+    private async Task VerifyThread(string id,MessageSchedule.Job[] jobs)
+    {
+        var queue=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},8);
+        if(queue.Get("data").ValueKind!=JsonValueKind.Array)return;
+        var left=queue.Values("data").Select(q=>q.Str("clientUserMessageId")).ToHashSet();
+        var absent=jobs.Where(j=>!left.Contains(j.Id)).ToArray();
+        if(absent.Length!=0){
+            var history=await rpc.Request("thread/turns/list",new{threadId=id,limit=Math.Max(4,jobs.Length),itemsView="full",sortDirection="desc"},12);
+            ConfirmFromHistory(id,history);
+            if(queue.Get("nextCursor").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                foreach(var job in absent)
+                    if(job.State=="queued"&&Json.Now-job.Changed>30000&&CanDeliver(job)&&Book.CheckReceipt(job,"review"))ScheduleChanged();
+        }
+        if(left.Count!=0)TryWakeScheduled(id,queue);
     }
     internal static bool DesktopTarget(JsonElement thread,string id,Folder f,string home)
     {

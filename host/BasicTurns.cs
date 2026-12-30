@@ -5,29 +5,38 @@ namespace UmiLink;
 
 internal sealed partial class CodexEngine
 {
-    // A basic (non-Desktop) turn uses a private stdio session. Leaving the
-    // session loaded after completion would keep the Codex writer lock and
-    // block a later visit from Desktop, even after thread/unsubscribe.
-    private readonly ConcurrentDictionary<string,CodexRpc> basicWriters=new();
-    private CodexRpc Writer(string id)=>basicWriters.TryGetValue(id,out var writer)&&writer.Alive
-        ?writer:throw new InvalidOperationException("Lượt này đã kết thúc. Hãy mở lại hội thoại.");
+    // Both basic turns and background queue consumers must release their
+    // private stdio process after completion. Unsubscribe alone retains the
+    // writer lock. A scheduled Desktop turn never grants basic ownership.
+    private sealed record LocalWriter(CodexRpc Rpc,bool Scheduled=false);
+    private readonly ConcurrentDictionary<string,LocalWriter> localWriters=new();
+    private bool ScheduledWriter(string id)=>localWriters.TryGetValue(id,out var entry)&&entry.Scheduled;
+    private CodexRpc Writer(string id)=>localWriters.TryGetValue(id,out var entry)&&entry.Rpc.Alive
+        ?entry.Rpc:throw new InvalidOperationException("Lượt này đã kết thúc. Hãy mở lại hội thoại.");
 
-    private void CloseBasic(string id,CodexRpc writer,bool disconnected)
+    private void CloseWriter(string id,CodexRpc writer,bool disconnected)
     {
-        if(!basicWriters.TryRemove(new KeyValuePair<string,CodexRpc>(id,writer)))return;
-        writer.Dispose();
+        if(!localWriters.TryGetValue(id,out var entry)||entry.Rpc!=writer||
+            !localWriters.TryRemove(new KeyValuePair<string,LocalWriter>(id,entry)))return;
         var wasActive=active.TryRemove(id,out var run);
         foreach(var item in pending.Where(x=>x.Value.Source==writer))pending.TryRemove(item.Key,out _);
         if(wasActive&&disconnected&&run!=null)
             Broadcast?.Invoke(new {kind="done",thread=id,project=run.Project,status="failed",error="Mất kết nối với phiên Codex của lượt này."});
         if(!stopQuestions.IsCancellationRequested)Refresh();
     }
-    private async Task RetireBasic(string id,CodexRpc writer,bool disconnected)
+    private async Task RetireWriter(string id,CodexRpc writer,bool disconnected)
     {
         // Do not close the input or wait for the process on its own event pump.
         await Task.Yield();
+        bool scheduled=ScheduledWriter(id);
+        if(scheduled)await writer.DisposeAsync();
         await mutations.WaitAsync();
-        try{CloseBasic(id,writer,disconnected);}
+        try{
+            // Basic sends wait for the turn/start acknowledgement under
+            // this lock, even if turn/completed arrived exceptionally early.
+            if(!scheduled)writer.Dispose();
+            CloseWriter(id,writer,disconnected);
+        }
         finally{mutations.Release();}
     }
     // The writer for a basic turn is already local. Target that exact turn,
@@ -50,7 +59,7 @@ internal sealed partial class CodexEngine
         if(!Guid.TryParseExact(rid,"D",out _)||!Guid.TryParseExact(id,"D",out _))throw new InvalidOperationException("Không nhận diện được lượt này.");
         await mutations.WaitAsync(stopQuestions.Token);
         try{
-            if(!allowed()||storage.Current.Paused||!Projects().Contains(folder)||!Own(id)||scopes.GetValueOrDefault(id)!=folder.Id||
+            if(!allowed()||storage.Current.Paused||!Projects().Contains(folder)||!(Own(id)||ScheduledWriter(id))||scopes.GetValueOrDefault(id)!=folder.Id||
                 changingThreads.ContainsKey(id)||!active.TryGetValue(id,out var current)||current.Project!=folder.Id)
                 throw new InvalidOperationException("Lượt này đã kết thúc hoặc quyền đã thay đổi. Chưa đổi cài đặt.");
             var model=models.FirstOrDefault(m=>m.Id==p.Str("model",100))??throw new InvalidOperationException("Mô hình không còn khả dụng.");
@@ -94,21 +103,21 @@ internal sealed partial class CodexEngine
         if(model==null)throw new InvalidOperationException("Mô hình này không còn khả dụng. Hãy chọn lại trên PC.");
         var (effort,tier)=model.Resolve(p);
         var fresh=id=="";
-        if(!fresh&&(!Own(id)||active.ContainsKey(id)||basicWriters.ContainsKey(id)))
+        if(!fresh&&(!Own(id)||active.ContainsKey(id)||localWriters.ContainsKey(id)))
             throw new InvalidOperationException("Hãy chờ lượt hiện tại kết thúc trước khi gửi.");
         // Bound the number of child processes independently of transport.
-        if(basicWriters.Count>=8)throw new InvalidOperationException("PC đang chạy nhiều tác vụ. Hãy chờ một lượt kết thúc.");
+        if(localWriters.Values.Count(w=>!w.Scheduled)>=8)throw new InvalidOperationException("PC đang chạy nhiều tác vụ. Hãy chờ một lượt kết thúc.");
         var writer=new CodexRpc();
         bool registered=false,started=false;
         writer.Event+=(method,data,request)=>{
-            if(!registered||!basicWriters.TryGetValue(id,out var bound)||bound!=writer||data.Str("threadId")!=id){
+            if(!registered||!localWriters.TryGetValue(id,out var bound)||bound.Rpc!=writer||data.Str("threadId")!=id){
                 if(request.ValueKind!=JsonValueKind.Undefined)_=writer.Deny(request.Clone());
                 return;
             }
             try{OnEvent(writer,method,data,request);}
-            finally{if(method=="turn/completed")_=RetireBasic(id,writer,false);}
+            finally{if(method=="turn/completed")_=RetireWriter(id,writer,false);}
         };
-        writer.Disconnected+=()=>{if(registered)_=RetireBasic(id,writer,true);};
+        writer.Disconnected+=()=>{if(registered)_=RetireWriter(id,writer,true);};
         try{
             await writer.Start(storage.Dir);
             if(!allowed()||stopQuestions.IsCancellationRequested)return;
@@ -121,7 +130,7 @@ internal sealed partial class CodexEngine
                 throw new InvalidOperationException("Codex chưa áp dụng đúng quyền của dự án. Đã chặn gửi.");
             if(!allowed()||stopQuestions.IsCancellationRequested)return;
             id=returned;
-            if(!basicWriters.TryAdd(id,writer))throw new InvalidOperationException("Đã có lượt chạy trong hội thoại này.");
+            if(!localWriters.TryAdd(id,new(writer)))throw new InvalidOperationException("Đã có lượt chạy trong hội thoại này.");
             registered=true;
             if(stopQuestions.IsCancellationRequested)return;
             if(!writer.Alive)throw new IOException("Không kết nối được với phiên Codex.");
@@ -140,7 +149,7 @@ internal sealed partial class CodexEngine
         }
         finally{
             if(!registered)writer.Dispose();
-            else if(!started)CloseBasic(id,writer,false);
+            else if(!started){CloseWriter(id,writer,false);writer.Dispose();}
         }
     }
 }

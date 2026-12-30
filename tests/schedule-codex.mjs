@@ -1,0 +1,70 @@
+// Optional end-to-end fixture. Codex is real, its model endpoint is loopback.
+import {spawn} from 'node:child_process'
+import {createServer} from 'node:http'
+import {mkdtempSync, mkdirSync, writeFileSync, existsSync, realpathSync, lstatSync} from 'node:fs'
+import {rm} from 'node:fs/promises'
+import {join, resolve, dirname, basename} from 'node:path'
+import {setTimeout as delay} from 'node:timers/promises'
+import assert from 'node:assert/strict'
+
+const count=Number(process.argv[2]||3)
+assert.ok(Number.isInteger(count)&&count>=3&&count<=24)
+const scenario=process.argv[3]||'idle'
+assert.ok(['idle','mixed','same','barrier'].includes(scenario))
+const scratch=resolve('.local')
+mkdirSync(scratch,{recursive:true})
+assert.equal(realpathSync(scratch),scratch)
+const root=mkdtempSync(join(scratch,'umi-timer-test-'))
+const home=join(root,'codex')
+mkdirSync(home)
+let responses=0
+const batch=Promise.withResolvers()
+let firstPost=0
+const server=createServer(async(req,res)=>{
+  if(req.method!=='POST'||req.url!=='/v1/responses'){
+    res.writeHead(200,{'Content-Type':'application/json'});res.end('{"data":[]}');return
+  }
+  for await(const chunk of req)void chunk
+  const n=++responses
+  const emit=(type,body)=>res.write('event: '+type+'\ndata: '+JSON.stringify({type,...body})+'\n\n')
+  res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'})
+  emit('response.created',{response:{id:'resp_'+n,status:'in_progress'}})
+  if(n>count&&scenario==='barrier'){
+    if(!firstPost)firstPost=Date.now()
+    if(n===count*2){
+      console.log(count+' concurrent scheduled turns arrived before the first reply, spread '+(Date.now()-firstPost)+' ms.')
+      batch.resolve()
+    }
+    await batch.promise
+  }else if(n>count)await delay(n===count+1?(scenario==='mixed'?13500:2000):300)
+  if(res.destroyed)return
+  const item={id:'msg_'+n,type:'message',role:'assistant',phase:'final_answer',content:[{type:'output_text',text:'fixture-response'}]}
+  emit('response.output_item.done',{item,output_index:0})
+  emit('response.completed',{response:{id:'resp_'+n,status:'completed',output:[item],usage:{input_tokens:10,output_tokens:4,total_tokens:14}}})
+  res.end()
+})
+try{
+  await new Promise((ok,fail)=>server.once('error',fail).listen(0,'127.0.0.1',ok))
+  writeFileSync(join(home,'config.toml'),[
+    'model = "gpt-5.4"','model_provider = "timer_fixture"','check_for_update_on_startup = false',
+    '[model_providers.timer_fixture]','name = "Umi timer fixture"','base_url = "http://127.0.0.1:'+server.address().port+'/v1"',
+    'wire_api = "responses"','requires_openai_auth = false','[features]','shell_snapshot = false','plugins = false','[analytics]','enabled = false'
+  ].join('\n'))
+  const env={...process.env}
+  for(const key of Object.keys(env))if(/^(CODEX_|OPENAI_)/i.test(key))delete env[key]
+  Object.assign(env,{CODEX_HOME:home,UMI_TEST_SCHEDULE:'local',UMI_TEST_CHAT_COUNT:String(count),UMI_TEST_SCENARIO:scenario})
+  const sdk=resolve('.local/dotnet10')
+  if(existsSync(join(sdk,'dotnet.exe'))){env.DOTNET_ROOT=sdk;env.Path=sdk+';'+(env.Path||env.PATH)}
+  const child=spawn('dotnet',['test','tests/UmiLink.Tests.csproj','--no-restore','-c','Release','--nologo',
+    '--filter','FullyQualifiedName~ScheduleIntegration','--logger','console;verbosity=detailed'],{env,windowsHide:true,stdio:'inherit'})
+  const code=await new Promise((ok,fail)=>{child.once('exit',ok);child.once('error',fail)})
+  assert.equal(code,0)
+  assert.equal(responses,count*2+(scenario==='mixed'?1:0))
+  console.log('Verified '+count+' scheduled replies ('+scenario+') with no extra requests.')
+}finally{
+  batch.resolve();server.closeAllConnections();server.close()
+  assert.equal(dirname(realpathSync(root)),scratch)
+  assert.match(basename(root),/^umi-timer-test-[A-Za-z0-9]{6}$/)
+  assert.ok(!lstatSync(root).isSymbolicLink())
+  await rm(root,{recursive:true,maxRetries:6,retryDelay:300})
+}

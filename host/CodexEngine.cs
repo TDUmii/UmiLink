@@ -92,7 +92,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     private readonly LiveHistory historyFeed=new();
     private readonly SteerLane steeringLane=new();
     private readonly MediaDeltas mediaDeltas=new();
-    public bool Delivering=>!modeLocks.IsEmpty||steeringLane.Any||ThreadBatchBusy||Volatile.Read(ref managing)!=0;
+    public bool Delivering=>!modeLocks.IsEmpty||steeringLane.Any||timedInputs.Any||wakeups.Any||ThreadBatchBusy||Volatile.Read(ref managing)!=0;
     private readonly SemaphoreSlim mutations = new(1,1);
     private readonly SemaphoreSlim boot = new(1,1);
     private readonly SemaphoreSlim indexing = new(1,1);
@@ -112,7 +112,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     public event Action<object>? Broadcast;
     public event Action? AdminChanged;
     public event Action<string>? Notice;
-    public int ActiveCount => Math.Max(active.Count,basicWriters.Count);
+    public int ActiveCount => Math.Max(active.Count,localWriters.Count);
     public string[] Recent => recent;
     public bool Busy(string project) => active.Values.Any(r=>r.Project==project);
     public bool BusyPath(string path)=>Projects().Any(f=>SameFolder(path,f)&&Busy(f.Id));
@@ -261,11 +261,11 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 if(allowed())send(new {kind="decisionAck",rid,ticket=p.Str("ticket",60),accepted=p.Is("accept")});
                 return;
             }
-            if (status!="ready"&&!(op is "stop" or "decision" or "steer"&&basicWriters.ContainsKey(id))) throw new InvalidOperationException("Codex đang khởi động hoặc đã mất kết nối.");
+            if (status!="ready"&&!(op is "stop" or "decision" or "steer"&&localWriters.ContainsKey(id))) throw new InvalidOperationException("Codex đang khởi động hoặc đã mất kết nối.");
             if(op=="manageThreads"){await Manage(p,actor,remote,allowed,send);return;}
             if(op=="library"){await Library(p,rid,send,allowed);return;}
             var f=Project(project);
-            if(op=="turnMode"){await ChangeBasicMode(p,f,allowed,send);return;}
+            if(op=="turnMode"){await ChangeBasicMode(p,f,()=>allowed()&&(!ScheduledWriter(id)||Authorized(actor,remote)),send);return;}
             if(op=="desktopMode"){await DesktopModeCommand(p,f,actor,remote,allowed,send);return;}
             var cursor=p.Str("cursor",3000);
             if (op=="list")
@@ -363,6 +363,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 f=Project(project);
                 if(changingThreads.ContainsKey(id))throw new InvalidOperationException("PC đang cập nhật hội thoại này. Hãy mở lại khi xong.");
                 if (id!="") await CheckScope(id,f);
+                if(ScheduledWriter(id)&&!Authorized(actor,remote))throw PermissionRequired();
                 if (op=="stop")
                 {
                     if (!active.TryGetValue(id,out var running) || running.Project!=f.Id) throw new InvalidOperationException("Lượt này đã kết thúc.");
@@ -387,7 +388,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 bool permit()=>allowed()&&Authorized(actor,remote)&&Projects().Contains(f);
                 if(permit()&&p.Is("desktop")&&!active.ContainsKey(id))
                 {
-                    if(basicWriters.ContainsKey(id))throw new InvalidOperationException("Đang trả hội thoại về Codex PC. Hãy gửi lại sau vài giây.");
+                    if(localWriters.ContainsKey(id))throw new InvalidOperationException("Đang trả hội thoại về Codex PC. Hãy gửi lại sau vài giây.");
                     if(op=="steer"&&id=="")throw new InvalidOperationException("Hãy mở hội thoại đang chạy.");
                     if(!Guid.TryParseExact(rid,"D",out _))throw new InvalidOperationException("Mã yêu cầu không hợp lệ.");
                     bool created=id=="";
@@ -427,7 +428,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     Broadcast?.Invoke(new {kind="changed",project,thread=id});
                     return;
                 }
-                if(p.Is("desktop")||id!=""&&!Own(id))throw PermissionRequired();
+                if(p.Is("desktop")||id!=""&&!Own(id)&&!(op=="steer"&&ScheduledWriter(id)&&permit()))throw PermissionRequired();
                 if (op=="steer")
                 {
                     if (!active.TryGetValue(id,out var running) || running.Project!=project) throw new InvalidOperationException("Lượt này đã kết thúc. Gửi lại thành tin mới.");
@@ -639,6 +640,6 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     public void Dispose()
     {
         stopQuestions.Cancel();historyFeed.Dispose();rpc.Dispose();
-        foreach(var (id,writer) in basicWriters)CloseBasic(id,writer,false);
+        foreach(var (id,writer) in localWriters){CloseWriter(id,writer.Rpc,false);writer.Rpc.Dispose();}
     }
 }

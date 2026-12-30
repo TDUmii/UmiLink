@@ -93,28 +93,28 @@ public sealed class DeliveryTests : IDisposable
         Assert.NotEqual(j.Revision,edit.Revision);
         Assert.Throws<InvalidOperationException>(()=>b.Cancel(owner,j.Id,j.Revision));
         Assert.Throws<InvalidOperationException>(()=>b.Store("other",folder,thread,"other",now+60000,Id(),false,j.Id,edit.Revision));
-        now+=61_000;Assert.Null(b.Due());b.Cancel(owner,j.Id,edit.Revision);
+        now+=61_000;Assert.Empty(b.Ready());b.Cancel(owner,j.Id,edit.Revision);
         Assert.Empty(Open().View(owner));
     }
     [Fact]
     public void SuccessClearsTextAndConcurrentTicksHaveOnlyOneWinner()
     {
-        var b=Open();var j=Add(b);Assert.Null(b.Due());now=j.Due;
+        var b=Open();var j=Add(b);Assert.Empty(b.Ready());now=j.Due;
         var result=new System.Collections.Concurrent.ConcurrentBag<MessageSchedule.Job>();
         Parallel.For(0,18,_=>{if(b.Claim(j,true) is {} claim)result.Add(claim);});
-        var sending=Assert.Single(result);Assert.True(b.Sending(sending));Assert.Null(b.Due());
+        var sending=Assert.Single(result);Assert.True(b.Sending(sending));Assert.Empty(b.Ready());
         Assert.Throws<InvalidOperationException>(()=>b.Cancel(owner,sending.Id,sending.Revision));
         b.Finish(sending,"accepted");
         var saved=Open();Assert.Empty(saved.View(owner));Assert.Empty(saved.View(CodexEngine.WindowsOwner));
         var receipt=Assert.Single(saved.Snapshot(owner).Confirmed);
-        Assert.Equal("accepted",receipt.State);Assert.Equal(now,receipt.Changed);Assert.Null(saved.Due());
+        Assert.Equal("accepted",receipt.State);Assert.Equal(now,receipt.Changed);Assert.Empty(saved.Ready());
         Assert.Throws<InvalidOperationException>(()=>Add(saved,j.Id));
     }
     [Fact]
     public void CrashAfterClaimDoesNotResendAndReviewExpires()
     {
         var b=Open();var j=Add(b);now=j.Due;Assert.NotNull(b.Claim(j,true));
-        b=Open();Assert.Null(b.Due());var row=Assert.Single(b.View(owner));Assert.Equal("review",row.State);
+        b=Open();Assert.Empty(b.Ready());var row=Assert.Single(b.View(owner));Assert.Equal("review",row.State);
         Assert.Throws<InvalidOperationException>(()=>b.Store(owner,folder,thread,"x",now+8000,Id(),false,row.Id,row.Revision));
         now+=8L*86400_000;b.Prune();Assert.Empty(Open().View(owner));
     }
@@ -125,7 +125,7 @@ public sealed class DeliveryTests : IDisposable
         Assert.Null(b.Claim(j,true));Assert.Equal("expired",Assert.Single(b.View(owner)).State);
         var remote=Add(b,remote:true);var local=Add(b);
         b.Revoke(owner,true);Assert.DoesNotContain(b.View(owner),i=>i.Id==remote.Id);
-        now=local.Due;Assert.Null(b.Claim(local,false));Assert.Null(b.Due());
+        now=local.Due;Assert.Null(b.Claim(local,false));Assert.Empty(b.Ready());
         b.Revoke(owner);Assert.Empty(Open().View(owner));
     }
     [Fact]
@@ -140,18 +140,93 @@ public sealed class DeliveryTests : IDisposable
         b.Restrict(_=>false);Assert.Equal("blocked",Assert.Single(b.View(owner)).State);
     }
     [Fact]
-    public void BasicWriterDefersOnlyItsThreadAndMissedTimersStillExpire()
+    public void OneHeadPerChatPreservesTiesAndMissedTimersStillExpire()
     {
-        var b=Open();var first=Add(b);
-        var second=b.Store(owner,folder,Id(),"Other chat",now+61_000,Id(),false);
-        now+=65_000;
-        Assert.Equal(second,b.Due(id=>id!=thread));
-        Assert.Equal(first,b.Due(_=>true));
-        b.Cancel(owner,second.Id,second.Revision);
-        Assert.Null(b.Due(_=>false));
+        var b=Open();var first=Add(b);var next=Add(b);
+        var second=b.Store(owner,folder,Id(),"Other chat",first.Due,Id(),false);
+        now=first.Due;
+        Assert.Equal(new[]{first,second},b.Ready());
+        b.Finish(b.Claim(first,true)!,"queued","row-1");
+        Assert.Equal(new[]{next,second},b.Ready());
+        b.Finish(b.Claim(second,true)!,"accepted");
         now=first.Due+MessageSchedule.Grace+1;
-        Assert.Equal(first,b.Due(_=>false));Assert.Null(b.Claim(first,true));
-        Assert.Equal("expired",Assert.Single(b.View(owner)).State);
+        Assert.Null(b.Claim(next,true));
+        Assert.Equal("expired",Assert.Single(b.View(owner),j=>j.Id==next.Id).State);
+        Assert.True(b.Queued(first.Id,"row-1"));Assert.Empty(b.Ready());
+    }
+    [Fact]
+    public void AnEntireDeviceCanHaveTheSameDeadlineWithoutDroppingLaterChats()
+    {
+        var b=Open();
+        var jobs=Enumerable.Range(0,MessageSchedule.Limit).Select(i=>b.Store(owner,folder,Id(),"timer "+i,now+6000,Id(),false)).ToArray();
+        now+=6000;
+        Assert.Equal(jobs,b.Ready());
+        foreach(var job in b.Ready())b.Finish(b.Claim(job,true)!,"queued",Id());
+        Assert.Empty(b.Ready());
+        Assert.Equal(MessageSchedule.Limit,Open().View(owner).Count(j=>j.State=="queued"&&j.Text==""&&j.QueueId!=""));
+    }
+    [Fact]
+    public void OnlyACompleteQueueOfExactScheduledReceiptsMayWake()
+    {
+        var b=Open();var first=Add(b);var second=Add(b);now=first.Due;
+        b.Finish(b.Claim(first,true)!,"queued","q1","original-turn");
+        b.Finish(b.Claim(second,true)!,"queued","q2");
+        b=Open();var jobs=b.View(owner);
+        object Row(string id,string client)=>new{id,clientUserMessageId=client};
+        JsonElement Queue(params object[] data)=>Element(new{data});
+        var a=Row("q1",first.Id);var z=Row("q2",second.Id);
+        Assert.Equal(jobs[0],CodexEngine.ScheduledHead(thread,Queue(a,z),jobs));
+        Assert.Equal(jobs[1],CodexEngine.ScheduledHead(thread,Queue(z,a),jobs));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(),jobs));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(a,a),jobs));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(a,Row("manual",Id())),jobs));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(a,Row("q2",first.Id)),jobs));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(Row("q2",first.Id)),jobs));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(a),[jobs[0] with{State="review"}]));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(a),[jobs[0] with{QueueId=""}]));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(a,z),[jobs[0],jobs[1] with{Project="other"}]));
+        Assert.Null(CodexEngine.ScheduledHead(Id(),Queue(a),jobs));
+        Assert.Null(CodexEngine.ScheduledHead(thread,Element(new{data=new[]{a},nextCursor="more"}),jobs));
+        Assert.True(b.CheckReceipt(jobs[0],"steered"));
+        Assert.False(b.Queued(first.Id,"q1"));Assert.False(b.CheckReceipt(jobs[0],"accepted"));
+        b.Revoke(owner);
+        Assert.Null(CodexEngine.ScheduledHead(thread,Queue(z),b.View(owner)));
+    }
+    [Fact]
+    public void LostQueueReplyCanOnlyRecoverOneUnchangedTextSubmission()
+    {
+        var b=Open();var j=Add(b);now=j.Due;
+        var sending=b.Claim(j,true)!;
+        object Row(string client,params object[] input)=>new{id="native",clientUserMessageId=client,input};
+        var text=new{type="text",text=j.Text};
+        var right=Row(j.Id,text);
+        string Recover(params object[] data)=>CodexEngine.RecoverTimerId(Element(new{data}),sending);
+        Assert.Equal("native",Recover(right));
+        Assert.Equal("",Recover(Row(Id(),text)));
+        Assert.Equal("",Recover(Row(j.Id,new{type="text",text="changed"})));
+        Assert.Equal("",Recover(Row(j.Id,new{type="image",text=j.Text})));
+        Assert.Equal("",Recover(Row(j.Id,text,text)));
+        Assert.Equal("",Recover(right,right));
+        Assert.Equal("",CodexEngine.RecoverTimerId(Element(new{data=new[]{right},nextCursor="more"}),sending));
+        Assert.Equal("",CodexEngine.RecoverTimerId(Element(new{data=new[]{right}}),j));
+        b.Finish(sending,"queued","native");
+        b.Revoke(owner);Assert.False(b.Queued(j.Id,"native"));
+    }
+    [Fact]
+    public async Task SlowOrFailedDispatchDoesNotBlockAnotherChatOrPermitTwoWriters()
+    {
+        var lanes=new ScheduleLanes(2);
+        var held=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fast=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Assert.True(lanes.TryRun("held",()=>held.Task));
+        Assert.False(lanes.TryRun("held",()=>Task.CompletedTask));
+        Assert.True(lanes.TryRun("fast",()=>{fast.TrySetResult();throw new IOException();}));
+        await fast.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(lanes.Any);
+        held.SetResult();
+        for(int i=0;i<100&&lanes.Any;i++)await Task.Delay(10);
+        Assert.False(lanes.Any);
+        Assert.True(lanes.TryRun("fast",()=>Task.CompletedTask));
     }
     [Fact]
     public void ValidateTimeAndTextBeforeScheduling()
