@@ -8,7 +8,7 @@ using UmiLink;
 
 namespace UmiLink.Tests;
 
-public sealed class PairAndRemoteTests
+public sealed partial class PairAndRemoteTests
 {
     private static readonly IPAddress PhoneIp=IPAddress.Parse("192.168.50.27");
     private static readonly LinkServer.Adapter Local=new(IPAddress.Parse("192.168.50.20"),IPAddress.Parse("255.255.255.0"),IPAddress.Parse("192.168.50.255"),"LAN");

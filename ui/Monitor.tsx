@@ -1,6 +1,7 @@
 import {createContext,memo,useMemo,useContext,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react'
 import {ArrowDown,ArrowUp,BatteryCharging,BatteryMedium,Camera,Check,ChevronRight,HardDrive,LoaderCircle,LockKeyhole,Maximize,MessageCircleQuestion,Mic,MicOff,Minimize,MonitorDot,RefreshCw,RotateCw,ShieldCheck,Signal,Volume2,VolumeX,Zap} from 'lucide-react'
 import {Button,IconButton} from './Shared'
+import {MonitorPlay} from 'lucide-react'
 import {DataAllowance} from './DataUsage'
 import {QuotaBar} from './Quota'
 import {deskColors,safeDesign} from './deskTheme'
@@ -15,7 +16,7 @@ type Sample={vitals?:Vitals;audio?:Audio;shotTicket?:string}
 type BatteryState={level:number;charging:boolean}
 type Point={time:number;cpu:Maybe;ram:Maybe}
 type Command={target:'volume'|'speaker'|'mic';value:number|boolean;ticket:string}
-type Props={phone:Phone;quota?:Quota;shareQuota:boolean;options?:MonitorOptions;full:boolean;expand:(v:boolean)=>void;access:()=>void;pending:number;chats:()=>void}
+type Props={phone:Phone;quota?:Quota;shareQuota:boolean;options?:MonitorOptions;full:boolean;expand:(v:boolean)=>void;access:()=>void;pending:number;chats:()=>void;screen?:()=>void}
 const pct=(n?:Maybe)=>n==null?'—':Math.max(0,Math.round(n))
 const decimal=(n:number)=>n.toLocaleString('vi-VN',{maximumFractionDigits:n<10?1:0})
 const ram=(v?:Vitals)=>v?.memory&&v.available!=null?Math.round(100*(1-v.available/v.memory)):null
@@ -127,7 +128,7 @@ function Limits({quota:q,enabled}:{quota?:Quota;enabled:boolean}){
     <span className="desk-limit-line" key={label}><span>{label}</span><i aria-hidden><i style={{width:(n==null?0:Math.max(0,Math.min(100,n*100/cap)))+'%'}}/></i><b>{n==null?'—':n+'%'}</b></span>)}
   </button>}/>
 }
-function PhoneBattery({value}:{value?:BatteryState}){
+export function PhoneBattery({value}:{value?:BatteryState}){
  const pct=value?.level
  const charging=!!value?.charging
  const text=pct==null?'—':pct+'%'
@@ -227,7 +228,7 @@ function Mixer({access,granted,audio:a,busy,change,stale,capture}:{access:()=>vo
  </section>
 }
 
-export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,pending,chats}:Props){
+export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,pending,chats,screen}:Props){
  const usage=useContext(DataAllowance)
  const [paid,accept]=useState(-1)
  const [visible,setVisible]=useState(!document.hidden)
@@ -352,6 +353,7 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
      <span>{late?'Chậm cập nhật':transport(phone.via)+(rtt!=null?' · '+ms(rtt)+' ms':'')}{metered&&approved?' · 5 s':''}</span></div>
     {design.layout!=='clock'||!options?.metrics||!approved?<time>{time(now)}</time>:<span className="clock-link">Umi Link</span>}
     {pending>0&&<IconButton label="Codex cần phản hồi" className="desk-attention" onClick={chats}><MessageCircleQuestion/></IconButton>}
+    {screen&&typeof options?.screen==='boolean'&&<IconButton label="Màn hình PC" className="desk-screen" onClick={screen}><MonitorPlay/></IconButton>}
     {full&&<IconButton label="Xoay màn hình" onClick={flip}><RotateCw/></IconButton>}
     {canExpand&&<IconButton label={full?'Thoát toàn màn hình':'Toàn màn hình'} onClick={()=>expand(!full)}>{full?<Minimize/>:<Maximize/>}</IconButton>}
     {full&&<PhoneBattery value={battery}/>}

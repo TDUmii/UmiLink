@@ -51,6 +51,10 @@ final class DeviceTools {
         else owner.registerReceiver(sleeping,new IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
     boolean locked(){return blocking;}
+    void privateScreen(boolean active){
+        if(active||protect()||blocking)activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
     private boolean secure(){return lockScreen!=null&&lockScreen.isDeviceSecure();}
     private boolean protect(){return prefs.getBoolean("protect-app",false);}
     private void seal(){

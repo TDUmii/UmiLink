@@ -176,6 +176,7 @@ public final class MainActivity extends Activity {
                         ui.post(()->{
                             if(dead)return;
                             boolean enable=p.optBoolean("full")&&resumed&&isInteractive()&&link.monitorOwner(p.optString("_pc"),p.optString("scope"));
+                            deviceTools.privateScreen(enable&&p.optBoolean("screen"));
                             deskDisplay(enable,p.optString("rotation"));
                             if(enable)watchBattery(p.optString("scope"));
                         });
@@ -303,7 +304,7 @@ public final class MainActivity extends Activity {
         if(deviceTools==null||dead)return;
         boolean interactive=visible&&!deviceTools.locked();
         if(!interactive&&terminal!=null)terminal.cancel();
-        if(!interactive)deskDisplay(false,"");
+        if(!interactive){deskDisplay(false,"");if(link!=null)link.stopScreen();}
         if(link!=null)link.monitorForeground=interactive&&resumed;
         if(ready)emit(Link.obj("kind","monitorVisibility","visible",interactive&&resumed).toString());
         if(link!=null)link.visible(interactive);
@@ -318,7 +319,7 @@ public final class MainActivity extends Activity {
         if(deviceTools!=null)deviceTools.resumed();
     }
     @Override public void onPause(){
-        resumed=false;if(link!=null)link.monitorForeground=false;
+        resumed=false;if(link!=null){link.monitorForeground=false;link.stopScreen();}
         deskDisplay(false,"");
         if(ready)emit(Link.obj("kind","monitorVisibility","visible",false).toString());
         if(view!=null)view.onPause();super.onPause();

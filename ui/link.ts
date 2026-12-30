@@ -10,15 +10,15 @@ export interface Sample {n:number;avg:number;min:number;max:number;p50:number;p9
 export interface Peer {boundInternet?:boolean;terminal?:boolean;name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
 export type PowerAction='lock'|'sleep'|'restart'|'shutdown'
 export interface Countdown {action:PowerAction;name:string;remain:number;seconds:number;mine?:boolean}
-export type AccessKey='desktopChat'|'terminal'|'power'|'internet'|'audio'|'screenshot'
+export type AccessKey='desktopChat'|'terminal'|'power'|'internet'|'audio'|'screenshot'|'screen'
 export interface AccessView {revision:string;enabled:AccessKey[];held:AccessKey[];internetOn:boolean;waiting:AccessKey|'';expires:number}
 export type DeskLayout='orbit'|'wave'|'led'|'type'|'clock'
 export type DeskDesign={layout:DeskLayout;base:string;primary:string;secondary:string}
-export interface MonitorOptions {design?:DeskDesign;scope:string;metrics:boolean;audio:boolean;screenshot?:boolean}
+export interface MonitorOptions {design?:DeskDesign;scope:string;metrics:boolean;audio:boolean;screenshot?:boolean;screen?:boolean;screenLocal?:boolean}
 export interface Controls {monitor?:MonitorOptions;access?:AccessView;terminal?:boolean;desktopChat?:boolean;power:boolean;registered:boolean;remote:boolean;busy:boolean;pending?:Countdown}
 export interface Tunnel {phase:string;problem:string;directory:string;domain:string;managedPort:number}
 export interface Remote {internet:boolean;fixedHost:string;locate:boolean;tunnel:Tunnel}
-export interface Trusted {audio?:boolean;screenshot?:boolean;held?:AccessKey[];terminal?:boolean;desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
+export interface Trusted {audio?:boolean;screenshot?:boolean;screen?:boolean;held?:AccessKey[];terminal?:boolean;desktopChat?:boolean;provisioned?:boolean;kid:string;name:string;added:number;internet:boolean;power:boolean;registered:boolean}
 export interface PC {
   accessRequest?:{ticket:string;key:AccessKey;name:string;via:string;expires:number}
   remote?:Remote;power?:Countdown
@@ -113,7 +113,7 @@ export const splitCode=(code:string)=>code.substring(0,4)+'  '+code.substring(4)
 export const empty:State={status:'starting',error:'',models:[],active:[],projects:[],pending:[]}
 export const modelName=(name:string)=>name.replace(/^gpt-/i,'GPT-').replace(/-(\D\w*)$/,(_m,s)=>' '+s[0].toUpperCase()+s.slice(1))
 export const efforts:Record<string,string>={low:'Thấp',medium:'Vừa',high:'Cao',xhigh:'Rất cao',max:'Tối đa',ultra:'Ultra',persistent:'Liên tục'}
-export type Page='home'|'chats'|'projects'|'devices'|'settings'|'mirror'|'monitor'
+export type Page='home'|'chats'|'projects'|'devices'|'settings'|'mirror'|'monitor'|'screen'
 export interface Alerts {jobs?:boolean;enabled:boolean;granted:boolean;running:boolean;background?:boolean}
 export interface Mirror {installed:boolean;state:string;version:string;problem:string;via:string;readOnly:boolean;quality:string;wifi:string}
 export interface Quota {available:boolean;fiveReset?:number;weekReset?:number;source:string;members:number;loaded:number;five:number|null;week:number|null;speed:number|null;speedAt:number;updated:number;message:string;accounts:{position:number;five:number|null;week:number|null;at:number;fiveReset?:number;weekReset?:number}[]}

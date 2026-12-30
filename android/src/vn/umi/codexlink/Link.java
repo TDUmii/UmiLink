@@ -84,7 +84,8 @@ final class Link {
         final int gen;
         private final DataBudget budget;
         boolean power,registered,enrolling;
-        volatile boolean terminal,audio,metrics,screenshot;
+        volatile boolean terminal,audio,metrics,screenshot,screen;
+        volatile String screenRid="";
         volatile String monitorScope="";
         volatile boolean countdown;
         Session(Identity identity,Socket tcp,String via,int gen,String expected,DataBudget limit)throws Exception{
@@ -247,12 +248,52 @@ final class Link {
             }
         });
     }
+    private static boolean screenRoute(Session s){
+        return "usb".equals(s.via)||"wifi".equals(s.via)&&s.tls.getInetAddress().isSiteLocalAddress();
+    }
+    // Screen traffic never uses the automatic remote fallback. Retire the
+    // request before enqueuing a stop, so old frames and queued taps die here.
+    synchronized void stopScreen(){
+        Session s=live;
+        if(s==null||s.screenRid.isEmpty())return;
+        String rid=s.screenRid,scope=s.monitorScope;
+        s.screenRid="";
+        if(!writer.isShutdown())writer.execute(()->{
+            if(s==live)try{s.send(obj("op","screenStop","rid",rid,"scope",scope));}catch(IOException e){s.close();}
+        });
+    }
+    private void screen(JSONObject msg,String intended){
+        Session s=live;
+        String scope=msg.optString("scope"),rid=msg.optString("rid"),op=msg.optString("op");
+        if(s==null||!s.id.equals(intended)||!s.monitorScope.equals(scope)||rid.length()!=36)return;
+        if("screenStop".equals(op)){if(rid.equals(s.screenRid))stopScreen();return;}
+        if(!monitorOwner(intended,scope)||!s.screen||!screenRoute(s))return;
+        if("screenStart".equals(op)){
+            if(!s.screenRid.isEmpty())return;
+            s.screenRid=rid;
+        }else if(!rid.equals(s.screenRid))return;
+        long at=now();
+        writer.execute(()->{
+            if(s!=live||!monitorOwner(intended,scope)||!s.screen||!rid.equals(s.screenRid)||!screenRoute(s))return;
+            if(now()-at>2000||!"usb".equals(s.via)&&!budget.monitorAllowed(-1)){
+                if(s==live&&rid.equals(s.screenRid)){
+                    emit.accept(obj("kind","screenEnded","host",s.id,"scope",scope,"rid",rid,
+                        "message","Đường truyền chậm hoặc có tính phí. Hãy dùng Wi-Fi nội bộ hoặc USB.").toString());
+                    stopScreen();
+                }
+                return;
+            }
+            try{s.send(msg);}catch(IOException e){s.close();}
+        });
+    }
     private void controls(Session s,JSONObject msg){
         JSONObject monitor=msg.optJSONObject("monitor");
         s.monitorScope=monitor==null?"":monitor.optString("scope");
         s.metrics=monitor!=null&&monitor.optBoolean("metrics");
         s.audio=monitor!=null&&monitor.optBoolean("audio");
         s.screenshot=monitor!=null&&monitor.optBoolean("screenshot");
+        s.screen=monitor!=null&&monitor.optBoolean("screen")&&monitor.optBoolean("screenLocal")&&screenRoute(s);
+        if(!s.screen&&s==live)stopScreen();
         s.terminal=msg.optBoolean("terminal");if(!s.terminal)terminal.accept(s,null);
         s.power=msg.optBoolean("power");s.registered=msg.optBoolean("registered");
         s.countdown=msg.optJSONObject("pending")!=null;
@@ -379,6 +420,7 @@ final class Link {
                 if(alias==null){feedback("Tên chỉ dài tối đa 32 ký tự.");return;}
                 prefs.edit().putString("alias."+id,alias).apply();publish();return;
             case "monitorRead":case "audioSet":case "monitorShot":monitor(msg,intended);return;
+            case "screenStart":case "screenPull":case "screenInput":case "screenStop":screen(msg,intended);return;
             case "setupInternet":case "monitorDesign":case "monitorDisplay":return;
             case "terminalRun":
                 if(uiVisible&&same(live)&&live.terminal&&TerminalService.valid(msg.optString("command")))transmit(msg);
@@ -704,7 +746,7 @@ final class Link {
                 if(offer!=null&&(offer!=invitation||!offer.valid(ip)||!uiVisible))return;
                 handshaking=s;selected=s.id;manual=false;confirmLocal=!pin.isEmpty();confirmedPC=false;pcApproved=false;needPairAck=false;
             }
-            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"monitor",true,"screenshot",true,"terminal",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
+            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"monitor",true,"screenshot",true,"screen",true,"terminal",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
             boolean proven=false;
             s.tls.setSoTimeout(remote?12500:100000);
             while(!closed&&gen==generation){
@@ -752,6 +794,14 @@ final class Link {
                                 }
                                 catch(Exception e){routeNote="Chưa lưu được cấu hình Internet.";}
                                 publish();
+                            }
+                            continue;
+                        }
+                        if(kind.startsWith("screen")){
+                            if(s==live&&s.screen&&screenRoute(s)&&monitorOwner(s.id,msg.optString("scope"))&&
+                                !s.screenRid.isEmpty()&&s.screenRid.equals(msg.optString("rid"))){
+                                if("screenEnded".equals(kind))s.screenRid="";
+                                msg.put("host",s.id);emit.accept(msg.toString());
                             }
                             continue;
                         }

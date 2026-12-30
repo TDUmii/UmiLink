@@ -53,7 +53,9 @@ internal static class MediaCatalog
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Add(MediaEntry? entry)
         {
-            if(entry!=null&&results.Count<MaxItems&&seen.Add(entry.View.Key))results.Add(entry);
+            // A path mentioned in prose is not a shared attachment. Don't even
+            // advertise an out-of-scope basename or let it occupy a card slot.
+            if(entry!=null&&entry.View.Issue!="scope"&&results.Count<MaxItems&&seen.Add(entry.View.Key))results.Add(entry);
         }
         void Data(string encoded,string mime="")
         {

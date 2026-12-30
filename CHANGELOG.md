@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.11.0 · 30/12/2026
+
+- Thêm **Màn hình PC** trong **Kết nối** và **Theo dõi PC** trên Android. Dùng Wi-Fi nội bộ hoặc USB để xem, nhấp chuột, cuộn, kéo thả và nhập chữ. Có hai mức Nhẹ và Nét, thu phóng hai ngón, xoay ngang và đổi màn hình.
+- Quyền **Màn hình PC** mặc định tắt, cấp riêng trên Windows cho từng điện thoại. Khi chia sẻ, PC hiện tên máy và nút **Dừng**. Phiên dừng khi ứng dụng xuống nền, khóa PC, thu hồi quyền, mất kết nối hoặc sau 15 phút. Không hỗ trợ điều khiển qua Internet.
+- Trong hội thoại, bỏ thẻ ảnh và video có đường dẫn ngoài phạm vi chia sẻ, kể cả thẻ do bản cũ tạo. Vẫn giữ thư mục ảnh chụp của Windows riêng tư. Cập nhật cả Windows và Android để dùng đủ tính năng.
+
 ## 1.10.2 · 30/12/2026
 
 - **Theo dõi PC** cho phép bật hoặc tắt mic bằng một chạm sau khi cấp quyền âm thanh. Ở chế độ toàn màn hình, góc phải hiện pin và trạng thái sạc của chính điện thoại.

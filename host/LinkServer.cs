@@ -49,6 +49,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         if(d==null||!Allowed(wire))return;
         var granted=d.Internet&&prefs.Internet;
         wire.Send(new {kind="controls",monitor=wire.SupportsMonitor?new{scope=wire.Monitor.Scope,design=DeskDesign.Safe(prefs.MonitorDesign),metrics=prefs.ShareMonitor,audio=d.Audio,
+            screen=wire.SupportsScreen?(bool?)d.Screen:null,screenLocal=wire.SupportsScreen&&ScreenLocal(wire),
             screenshot=wire.SupportsScreenshot?(bool?)d.Screenshot:null}:null,terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted,access=AccessView(wire)});
         // Never provision or rotate a discovery key through a public route.
         if(wire.Via!="remote"&&wire.SupportsBoundInternet)wire.Send(new {kind="routeConfig",enabled=granted,
@@ -183,6 +184,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             if(request!=null && !Enabled(request.Via))request.Deny();
             foreach(var w in peers.Values) if(!Enabled(w.Via)) w.Dispose();
             if(accessAsk is {} a&&!Allowed(a.Wire))CancelDeviceAccessLocked(a.Wire.Kid);
+            CheckScreenLocked();
         }
         engine.StopRestrictedBatches();
         gateway?.Apply();
@@ -495,6 +497,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                 var trusted=storage.Current.Paired.FirstOrDefault(d=>d.Kid==kid);
                 if(trusted==null||!Enabled(via)||remote&&(!trusted.Internet||!trusted.Provisioned||trusted.InternetKey!=authenticatedKey))return;
                 wire=new Wire(client,ssl,kid,trusted.Name,via){SupportsControls=intro.Is("controls"),SupportsMonitor=intro.Is("monitor"),
+                    SupportsScreen=intro.Is("controls")&&intro.Is("monitor")&&intro.Is("screen"),
                     SupportsScreenshot=intro.Is("monitor")&&intro.Is("screenshot"),SupportsTerminal=intro.Is("terminal"),SupportsBoundInternet=intro.Is("boundInternet")};
                 if (peers.TryGetValue(kid,out var old)){CancelDeviceAccessLocked(kid);old.Dispose();}
                 peers[kid]=wire;
@@ -515,6 +518,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                 if(!Allowed(wire))return Task.CompletedTask;
                 if(p.Str("op") is "monitorRead" or "audioSet"){MonitorMessage(wire,p);return Task.CompletedTask;}
                 if(p.Str("op")=="monitorShot"){ScreenshotMessage(wire,p);return Task.CompletedTask;}
+                if(p.Str("op") is "screenStart" or "screenPull" or "screenStop" or "screenInput"){ScreenMessage(wire,p);return Task.CompletedTask;}
                 if(p.Str("op")=="accessChange"){AccessMessage(wire,p);return Task.CompletedTask;}
                 if(p.Str("op") is "accessDecision" or "devicePolicy" or "setupInternet" or "monitorDesign")return Task.CompletedTask;
                 if(p.Str("op")=="terminalRun"){Terminal.Request(wire,p,true);return Task.CompletedTask;}
@@ -557,7 +561,10 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             if(wire!=null)
             {
                 wire.Dispose();Power.Cancel(wire.SessionId);Terminal.Cancel(wire);
-                lock(guard){if(accessAsk?.Wire==wire)CancelDeviceAccessLocked(wire.Kid);}
+                lock(guard){
+                    if(accessAsk?.Wire==wire)CancelDeviceAccessLocked(wire.Kid);
+                    if(screen?.Wire==wire)EndScreenLocked("Đã ngắt kết nối.");
+                }
                 Cast.Disconnected(wire);
                 if (peers.TryRemove(new KeyValuePair<string,Wire>(wire.Kid,wire))) Changed?.Invoke();
             }
@@ -567,7 +574,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
     {
         exit.Cancel();CancelFind();Power.Dispose();terminal?.Dispose();gateway?.Dispose();
         Cast.Stop();
-        lock(guard)request?.Deny();
+        lock(guard){request?.Deny();EndScreenLocked("PC đang thoát.");}
         foreach(var peer in peers.Values) peer.Dispose();
     }
 }

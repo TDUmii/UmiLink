@@ -1,7 +1,8 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {HostPicker,PcPicker,changePc} from './HostPicker'
 import {MonitorMenu,MonitorPage} from './Monitor'
-import {ArrowLeftRight,MonitorDot} from 'lucide-react'
+import {ArrowLeftRight,MonitorDot,MonitorPlay} from 'lucide-react'
+import {ScreenPage} from './Screen'
 import './host-picker.css'
 import {ArrowRight,Check,ChevronRight,ChevronLeft,CircleHelp,Info,Link2,LoaderCircle,MessagesSquare,Monitor,MonitorSmartphone,Moon,Network,Radio,RefreshCw,Settings2,ShieldCheck,Smartphone,Sun,HardDrive,Unlink,Usb,Wifi} from 'lucide-react'
 import {DevicePanel,useDeviceStatus} from './DeviceAccess'
@@ -27,6 +28,8 @@ const tabs=[['chats','Hội thoại',MessagesSquare],['monitor','Theo dõi',Moni
 export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,theme,children,inChat,back,alerts}:Props){
  const [sheet,show]=useState('')
  const [immersive,expand]=useState(false)
+ const [origin,returnTo]=useState<Page>('home')
+ const openScreen=()=>{returnTo(page);go('screen')}
  useEffect(()=>{if(page!=='monitor'||p.status!=='online')expand(false)},[page,p.status,p.selected])
  const [usage,setUsage]=useState<Usage>()
  useEffect(()=>send("dataUsage"),[])
@@ -60,7 +63,8 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
    const scrim=Array.from(document.querySelectorAll<HTMLElement>('.scrim')).at(-1)
    if(scrim?.querySelector('.compact-control'))scrim.click()
    else scrim?.querySelector<HTMLButtonElement>('.sheet-head button')?.click()
-  }else if(immersive&&page==='monitor')expand(false)
+  }else if(page==='screen'&&active)return
+  else if(immersive&&page==='monitor')expand(false)
   else if(document.querySelector('.end-selection'))document.querySelector<HTMLButtonElement>('.end-selection')?.click()
   else if(verify||p.manual)skip()
   else if(active&&page==='chats'&&!inChat)back()
@@ -123,7 +127,8 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
   <div className="connected-hero"><Landscape connected small/><div className="connected-host"><h2>{p.alias||p.host}</h2><span>{p.name}<ArrowRight size={13}/>{transport(p.via)}</span></div></div>
   <GroupTitle>Đường truyền</GroupTitle>{modes}
   <div className="panel phone-controls">
-   <Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" end={<span className="remote-link-state">{controls?.access?.waiting?'Chờ duyệt':controls?.access?controls.access.enabled.length+(typeof controls.monitor?.screenshot==='boolean'?'/6':controls.monitor?'/5':'/4'):null}<ChevronRight/></span>} action={()=>show('access')}/>
+   {typeof controls?.monitor?.screen==='boolean'&&<Row title="Màn hình PC" icon={<MonitorPlay/>} color="green" end={<span className="remote-link-state">{!controls.monitor.screenLocal?'Cần Wi-Fi hoặc USB':controls.monitor.screen?'Xem và điều khiển':'Cần cấp quyền'}<ChevronRight/></span>} action={openScreen}/>}
+   <Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" end={<span className="remote-link-state">{controls?.access?.waiting?'Chờ duyệt':controls?.access?controls.access.enabled.length+(typeof controls.monitor?.screen==='boolean'?'/7':typeof controls.monitor?.screenshot==='boolean'?'/6':controls.monitor?'/5':'/4'):null}<ChevronRight/></span>} action={()=>show('access')}/>
    <Row title="Nguồn PC" icon={<Power/>} color="violet" action={()=>show('power')}/>
    <Row title="Terminal" icon={<SquareTerminal/>} color="green" action={()=>show('terminal')}/>
    <Row title="Truy cập từ xa" icon={<Globe2/>} color={p.remoteAvailable?'green':''} end={<span className="remote-link-state">{p.remoteAvailable?'Đã bật':p.remoteEnabled?'Đang chờ':'Đã tắt'}<ChevronRight/></span>} action={internet}/>
@@ -156,14 +161,15 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
  return <DataAllowance.Provider value={usage}><div className="phone-shell">
   {usage&&<UsageBanner u={usage} usb={active&&p.via==='usb'} open={()=>show('usage')}/>}
   {active&&controls?.pending&&<PowerBanner pending={controls.pending}/>}
-  {view==='monitor'&&<MonitorPage key={p.selected+':'+(controls?.monitor?.scope||'')} phone={p} options={controls?.monitor} quota={quota} shareQuota={shareQuota} full={immersive} expand={expand} access={()=>show('access')} pending={state.pending.length} chats={()=>go('chats')}/>}
-  <div className="mobile-scroll scroll" hidden={view==='chats'||view==='monitor'} key={view+(verify?'pair':active?'online':'scan')}>
+  {view==='monitor'&&<MonitorPage key={p.selected+':'+(controls?.monitor?.scope||'')} phone={p} options={controls?.monitor} quota={quota} shareQuota={shareQuota} full={immersive} expand={expand} access={()=>show('access')} pending={state.pending.length} chats={()=>go('chats')} screen={openScreen}/>}
+  {view==='screen'&&<ScreenPage key={p.selected+':'+(controls?.monitor?.scope||'')} phone={p} options={controls?.monitor} access={()=>show('access')} close={()=>go(origin)} modal={!!sheet}/>}
+  <div className="mobile-scroll scroll" hidden={view==='chats'||view==='monitor'||view==='screen'} key={view+(verify?'pair':active?'online':'scan')}>
    <div className={'mobile-page '+(view==='home'?(active?'connected-page':'scanning'):'')}>
     {view==='settings'?settings:verify?pairing:active?online:scanpage}
    </div>
   </div>
   <MonitorMenu.Provider value={()=>{back();go('monitor')}}><PcPicker.Provider value={switcher}><PowerMenu.Provider value={()=>{back();show('power')}}>{children}</PowerMenu.Provider></PcPicker.Provider></MonitorMenu.Provider>
-  {!verify&&view!=='chats'&&!(view==='monitor'&&immersive)&&<nav className="mobile-nav">
+  {!verify&&view!=='chats'&&view!=='screen'&&!(view==='monitor'&&immersive)&&<nav className="mobile-nav">
    {tabs.filter(([tab])=>active||tab!=='monitor').map(([tab,name,Icon])=><button type="button" className={view===tab?'selected':''} disabled={!active&&tab==='chats'} key={tab} onClick={()=>go(tab)}><div><Icon/>{tab==='chats'&&state.pending.length>0&&<Dot/>}</div>{name}</button>)}
   </nav>}
   {sheet==='access'&&active&&<PcAccess key={p.selected} phone={p} controls={controls} close={close}/>}

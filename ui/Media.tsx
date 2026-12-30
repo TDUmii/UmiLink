@@ -12,7 +12,6 @@ function size(bytes:number){
 }
 function issue(m:MediaRef){
  if(m.issue==='large'||(m.kind==='video'?m.size>=200_000_000:m.size>50_000_000))return m.kind==='video'?'Chỉ xem video dưới 200 MB':'Ảnh vượt 50 MB'
- if(m.issue==='scope')return 'Ngoài thư mục được chia sẻ'
  if(m.issue==='missing')return 'Không tìm thấy trên PC'
  return m.issue||!m.size?'Không có dữ liệu':''
 }
@@ -21,7 +20,11 @@ export function MediaCards({row,open}:{row:Part;open?:(row:Part,index:number)=>v
  const entries:MediaRef[]=row.media?.length?row.media:Array.from({length:row.photos!},(_,i)=>({
    key:'',name:row.photos===1?'Xem ảnh':'Ảnh '+(i+1),kind:'image',mime:'',size:0
  }))
+ // Older hosts and cached rows may still describe a blocked path. Preserve
+ // the original index for allowed items when opening a mixed row.
+ if(entries.every(m=>m.issue==='scope'))return null
  return <div className="media-files">{entries.map((m,index)=>{
+   if(m.issue==='scope')return null
    const video=m.kind==='video',problem=m.key?issue(m):''
    const title=video?'Xem video':'Xem ảnh'
    return <button type="button" key={m.key||index} className={'media-file'+(video?' movie':'')} disabled={!!problem}

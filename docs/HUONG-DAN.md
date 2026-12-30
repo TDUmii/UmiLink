@@ -62,6 +62,7 @@ Khi đã kết nối, vào **Cài đặt → Quyền trên PC** trên Android ho
 | Toàn quyền Codex | Quay về chế độ chat cơ bản. Lịch hẹn và tác vụ quản lý chat có thể dừng. |
 | Âm thanh PC | Dừng gửi lệnh loa, mic và âm lượng. Giữ nguyên trạng thái Windows. |
 | Chụp màn hình PC | Ngừng yêu cầu chụp từ điện thoại này. Ảnh đã lưu trên Windows được giữ nguyên. |
+| Màn hình PC | Dừng phiên xem hoặc điều khiển đang mở. Chỉ bật lại qua mạng nội bộ hoặc USB. |
 | Terminal | Hủy lệnh đang chờ hoặc đang chạy của điện thoại. |
 | Nguồn PC | Hủy thao tác nguồn đang chờ của điện thoại. |
 | Internet | Ngắt đường từ xa sau khi xác nhận. Bật lại qua USB hoặc Wi-Fi nội bộ. |
@@ -139,6 +140,8 @@ Trên điện thoại, bạn sẽ thấy tên **Codex**, thanh hạn mức và �
 5. Chạm thông báo hoặc xem kết quả để phân biệt số thành công, số cần xem và số chưa xử lý. **Kiểm tra lại kết quả** chỉ đọc trạng thái, không phát lại lệnh xóa. Nếu Windows bị tắt giữa chừng, mở lại PC và kết nối để đối chiếu các mục chưa rõ. Các mục còn lại không tự chạy tiếp.
 
 ## Xem ảnh và video
+
+Umi Link đọc các liên kết ảnh và video trong tin nhắn để tạo thẻ tệp. Từ 1.11.0, ứng dụng ẩn thẻ nếu đường dẫn nằm ngoài phạm vi chia sẻ. Ở bản cũ, dòng **Ngoài thư mục được chia sẻ** cho biết PC đã chặn tham chiếu đó. Tên tệp có thể có sẵn trong văn bản của cuộc trò chuyện. Việc nhắc đến ảnh chụp trong **Screenshots** không tự chia sẻ thư mục hoặc chuyển ảnh đến điện thoại.
 
 Trong chat, thẻ tệp hiển thị tên, loại và kích thước. Chạm vào thẻ để tải một tệp. Dùng hai ngón để phóng ảnh, kéo xem từng vùng hoặc chạm hai lần. Video có thanh tua và nút **Xoay ngang**. Ưu tiên MP4 với H.264 và AAC. Khả năng phát tùy bộ giải mã của máy.
 
@@ -246,6 +249,30 @@ Trong chế độ này, Umi Link chỉ mở bộ nhận trên địa chỉ vòng
 - Với địa chỉ nhanh và tự tìm, mỗi điện thoại có một kênh ngẫu nhiên và khóa riêng. PC mã hóa địa chỉ cùng thời gian phát hành, hết hạn bằng AES-256-GCM trước khi gửi tới [ntfy.sh](https://docs.ntfy.sh/subscribe/api/). Bản tin có hiệu lực 6 giờ và được làm mới định kỳ khi ứng dụng chạy. Khóa nhận không gửi cho bên trung gian. Ứng dụng không đưa nội dung Codex, mã ghép, câu hỏi hoặc thông báo trò chuyện lên dịch vụ tìm địa chỉ.
 - [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) là dịch vụ dùng thử. Kết nối phụ thuộc nhà mạng, DNS và khả năng cung cấp dịch vụ của bên trung gian. Ứng dụng chỉ báo sẵn sàng khi kiểm tra được đường truyền hoặc đang có phiên Internet đã xác thực.
 
+## Màn hình PC
+
+1. Cập nhật cả hai máy lên 1.11.0 hoặc mới hơn. Kết nối điện thoại và PC vào cùng mạng nội bộ. PC có thể dùng cáp Ethernet. Nếu dùng cáp USB, Umi Link cũng có thể xem qua cáp. Chọn **Kết nối → Wi-Fi** để ưu tiên Wi-Fi khi đang cắm cáp. Chế độ này không dùng đường Internet hoặc mạng có tính phí.
+2. Trên Windows, vào **Thiết bị**, bật **Màn hình PC** dưới đúng điện thoại và xác nhận. Hoặc mở **Quyền trên PC** bên Android, chạm **Yêu cầu** ở dòng **Màn hình PC** rồi duyệt trên Windows. Quyền này cho phép xem và điều khiển các ứng dụng khác. Tắt công tắc trên Windows để thu hồi.
+3. Trên Android, mở **Kết nối → Màn hình PC** hoặc chạm biểu tượng màn hình có tam giác ở đầu trang **Theo dõi PC**. Mặc định là **Chỉ xem**. Chọn **Điều khiển** nếu cần thao tác rồi bấm nút bắt đầu. Không cần bật dịch vụ Trợ năng trên Android để điều khiển PC.
+
+![Chọn chế độ màn hình](preview/android-screen.png)
+
+| Bạn muốn | Thao tác trên điện thoại |
+| --- | --- |
+| Bấm chuột | Chọn **Chạm**, nhấp một lần, nhấp nhanh hai lần hoặc nhấn giữ rồi thả để nhấp phải. |
+| Cuộn hoặc kéo thả | Vuốt lên xuống khi đang ở **Chạm**. Để di chuyển đối tượng, chọn **Kéo thả**, kéo đến đích và thả tay. |
+| Đọc chữ nhỏ | Dùng hai ngón hoặc nút cộng, trừ để thu phóng. Chọn **Dời ảnh** để kéo vùng đang xem. Chạm phần trăm để vừa màn hình. |
+| Nhập chữ | Chọn ô nhập trên PC, chạm **Bàn phím**, gõ tối đa 160 ký tự và bấm mũi tên lên. Nút **Enter** gửi phím Enter riêng. |
+| Xem rõ hơn | Chạm **Nhẹ** để chuyển sang **Nét**. Cạnh dài tối đa lần lượt là 960 và 1440 px. Ảnh tĩnh được cập nhật chậm hơn. |
+| Đổi màn hình | Dùng nút số thứ tự nếu có nhiều màn hình. Nút xoay chuyển giữa dọc và ngang. |
+| Dừng | Chạm **Dừng** trên điện thoại, trên bảng chia sẻ của Windows hoặc chọn **Dừng chia sẻ màn hình PC** trong khay hệ thống. |
+
+![Ví dụ chế độ điều khiển ngang với dữ liệu mẫu](preview/android-screen-live.png)
+
+PC hiển thị tên điện thoại và trạng thái xem hoặc điều khiển. Có thể kéo bảng này bằng phần tên trên PC. Mỗi phiên tối đa 15 phút, tự dừng khi rời ứng dụng, khóa máy, đổi kết nối hoặc mất phản hồi. Phiên không tự mở lại. Umi Link không ghi ảnh ra đĩa khi xem. Nút **Chụp** ở trang Theo dõi là tính năng lưu ảnh riêng.
+
+Khi hình chưa cập nhật, chờ ảnh mới trước khi chạm. Windows có thể chặn thao tác với cửa sổ quyền quản trị hoặc nội dung được bảo vệ. Các cửa sổ của chính Umi Link trên PC cần thao tác trực tiếp để bảo vệ hộp thoại cấp quyền.
+
 ## Theo dõi PC
 
 Sau khi kết nối, mở thanh bên Codex và chạm biểu tượng **Theo dõi PC** bên cạnh nút nguồn. Nếu đang ở Kết nối hoặc Cài đặt, chọn tab **Theo dõi**. Trang này dùng cùng phiên với chat, không chiếu hình ảnh màn hình, không tạo màn hình ảo.
@@ -320,7 +347,7 @@ Nếu PC thu hồi quyền chia sẻ, Umi Link không đặt bản nháp của d
 - **Lượt do Codex Desktop xử lý** cần bật **Dự án → Đồng bộ thanh bên Codex** và **Tổng quan → Câu hỏi từ Codex Desktop** trên PC. Cần mở đúng cuộc trò chuyện, giữ biểu mẫu trong cửa sổ Codex và không thu nhỏ cửa sổ đó. Umi Link nhận diện các biểu mẫu tiếng Việt hoặc tiếng Anh có nút Bỏ qua và Gửi hoặc Tiếp tục.
 - **Nếu Codex đang ở sau cửa sổ khác**, với cả hai máy từ bản 1.10.2 và điện thoại có **Toàn quyền Codex**, bạn có thể chọn một đáp án có sẵn và bấm **Gửi trả lời**. Bấm **Vẫn gửi lựa chọn** nếu đồng ý để Codex có thể hiện lên trước trên PC. Bấm **Để sau** để giữ lựa chọn. Xác nhận chỉ dùng một lần, cho đúng đáp án trên đúng thiết bị trong 60 giây. Tự viết đáp án hoặc bỏ qua vẫn cần cửa sổ Codex ở trước cùng.
 - **Khi có câu hỏi chưa trả lời**, bạn vẫn có thể gửi thêm tin. Câu hỏi có thể yêu cầu Codex đợi hoặc cho phép tiếp tục làm việc. Tin bổ sung không thay cho đáp án. Để trả lời, dùng thẻ **Codex cần bạn trả lời**. Các chat khác vẫn có thể chạy.
-- Khi bạn tự viết đáp án, Umi Link kiểm tra đúng biểu mẫu, điền nội dung, đọc lại và bấm gửi một lần khi nút sẵn sàng. Điện thoại giữ bản nháp cho đến khi có xác nhận. Nếu chưa rõ kết quả, kiểm tra câu hỏi trên PC trước khi thử lại. Với cùng một bản nháp vẫn còn trong đúng biểu mẫu, ứng dụng thử gửi mà không dán lần nữa. Nếu trên PC có nội dung khác, hãy hoàn tất ở PC. Điện thoại không nhận hình ảnh màn hình PC hoặc gửi phím và tọa độ tùy ý.
+- Khi bạn tự viết đáp án, Umi Link kiểm tra đúng biểu mẫu, điền nội dung, đọc lại và bấm gửi một lần khi nút sẵn sàng. Điện thoại giữ bản nháp cho đến khi có xác nhận. Nếu chưa rõ kết quả, kiểm tra câu hỏi trên PC trước khi thử lại. Với cùng một bản nháp vẫn còn trong đúng biểu mẫu, ứng dụng thử gửi mà không dán lần nữa. Nếu trên PC có nội dung khác, hãy hoàn tất ở PC. Chức năng trả lời câu hỏi không truyền hình ảnh màn hình PC hoặc cho phép gửi phím và tọa độ tùy ý.
 - Câu hỏi nằm trong một tin nhắn thông thường vẫn là tin nhắn. Hãy trả lời bằng ô chat. Chỉ biểu mẫu có yêu cầu trả lời hoặc xác nhận mới sinh thông báo.
 
 ### Chỉ báo khi cần phản hồi

@@ -4,6 +4,14 @@
 
 Việc công khai mã nguồn và gói cài không cấp quyền truy cập một PC. Mỗi máy tự tạo danh tính khi cài. Bản cài mới mặc định tắt Internet và quyền nguồn. Thiết bị đã được cho phép từ bản cũ cần kết nối nội bộ lại để đăng ký khóa Internet 1.4.
 
+## Màn hình PC
+
+- **Màn hình PC** là quyền riêng cho từng điện thoại, mặc định tắt cả khi nâng cấp. Chỉ Windows có thể cấp quyền mới. Cấp quyền này cho phép xem một màn hình đang mở và thao tác trong các ứng dụng với quyền của người dùng Windows. Nội dung riêng tư trên màn hình có thể nằm ngoài mọi thư mục chia sẻ. Quyền **Chụp màn hình PC** chỉ lưu ảnh trên PC và không tự cấp quyền xem.
+- Dùng phiên TLS đã ghép qua USB cục bộ hoặc Wi-Fi cùng mạng. Windows đối chiếu địa chỉ hai đầu với giao diện mạng nội bộ. Android chặn mạng tính phí. Kết nối Internet, kể cả trên điện thoại đã được cấp quyền Internet, không có đường chuyển tiếp cho ảnh màn hình và thao tác. Không mở thêm cổng.
+- Một PC chỉ chia sẻ cho một điện thoại mỗi lần. Phiên chỉ bắt đầu sau khi hiện bảng thông báo trên Windows. **Dừng** hoặc đóng bảng để kết thúc. Muốn ngăn mở phiên mới, tắt quyền trong **Thiết bị**. Đưa Umi Link trên Android xuống nền, khóa PC, tạm dừng kết nối hoặc hủy ghép cũng dừng phiên. Máy chủ kết thúc phiên sau 15 phút hoặc khi không còn yêu cầu khung hình trong 7,5 giây.
+- Mỗi thao tác gắn với phiên, màn hình, mã khung hình còn mới và số thứ tự. Chế độ chỉ xem từ chối cả chuột và bàn phím. Không gửi phím tắt hệ thống hoặc đọc clipboard. Windows có thể từ chối thao tác vào ứng dụng có đặc quyền cao hơn theo [quy tắc SendInput của Microsoft](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput).
+- Umi Link xử lý khung hình trong bộ nhớ. Ứng dụng không tạo tệp, thẻ hội thoại hay bản ghi video cho phiên. Android bật bảo vệ cửa sổ khi đang xem. Người được cấp quyền vẫn có thể nhìn thấy thông tin nhạy cảm hoặc thực hiện hành động có hậu quả trên máy. Tránh mở bí mật hoặc nhập mật khẩu khi đang chia sẻ.
+
 ## Theo dõi, điều khiển âm thanh và chụp màn hình
 
 - Chỉ điện thoại đã ghép và còn phiên xác thực mới có thể hỏi số liệu. Không mở cổng hoặc dịch vụ điều khiển mới. Tắt **Chia sẻ thông số máy** trên PC nếu không muốn gửi CPU, bộ nhớ, dung lượng ổ hệ thống, lưu lượng tổng, pin và thời gian chạy. Hạn mức Codex có công tắc riêng. Dữ liệu cảm biến không chứa danh sách tiến trình, đường dẫn, địa chỉ mạng hoặc tên của thiết bị âm thanh.

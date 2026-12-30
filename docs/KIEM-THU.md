@@ -1,4 +1,11 @@
-# Kiểm thử Umi Link 1.10.2
+# Kiểm thử Umi Link 1.11.0
+
+## Phiên bản 1.11.0
+
+- **Thẻ ảnh trong hội thoại** được thử với ba ảnh dự án và đường dẫn một ảnh riêng trong thư mục Screenshots mẫu. Kiểm tra cả lịch sử từ máy chủ cũ, đúng mã tệp khi chạm và không yêu cầu tải trước.
+- **Màn hình PC** dùng kết nối TLS cục bộ với chứng chỉ thử, màn hình giả lập và bộ ghi thao tác. Kiểm tra phân quyền riêng, từ chối Internet và Wi-Fi sai dải mạng, cấm nhập ở chế độ chỉ xem, tọa độ âm của màn hình phụ, khung hình cũ, mất kết nối, dừng từ hai phía, thay đổi màn hình, khóa Windows và thu hồi quyền khi đang tạo ảnh. JPEG được mã hóa và đọc lại. Khi ảnh tĩnh, khung kế tiếp chỉ chứa thông số và vị trí trỏ.
+- **Giao diện** dùng trình duyệt thử với dữ liệu mẫu. Kiểm tra cả hai hướng ở các chiều rộng 320, 393, 668, 844 và 915 px, thao tác ngoài vùng ảnh, chạm, giữ, cuộn, kéo thả, thu phóng, bàn phím, chuyển màn hình và dừng khi về nền. Chạy `node scripts/preview-screen.mjs` để tạo minh họa từ danh sách công việc mẫu.
+- **Thử trên thiết bị thật** cần cấp quyền riêng cho một điện thoại tin cậy. Mở một cửa sổ thử trống, kết nối Wi-Fi, chọn Chỉ xem và xác nhận chạm không làm thay đổi cửa sổ. Chuyển sang Điều khiển, thử nhập chữ, cuộn, xoay ngang và dừng từ PC. Thử lại với màn hình khóa và sau khi tắt quyền. Bộ kiểm thử tự động không dùng màn hình cá nhân để thay cho bước này.
 
 ## Phiên bản 1.10.2
 

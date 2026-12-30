@@ -59,6 +59,14 @@ Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.
 
 ![Quét QR bằng PC](docs/preview/windows-qr.png)
 
+## Xem và điều khiển PC từ Android
+
+Từ bản 1.11.0, bật **Thiết bị → Màn hình PC** cho đúng điện thoại trên Windows. Trên Android, mở **Kết nối → Màn hình PC** hoặc chạm biểu tượng màn hình ở đầu trang **Theo dõi PC**. Chọn **Chỉ xem** hoặc **Điều khiển** rồi chạm **Bắt đầu**. Cần cùng mạng nội bộ hoặc cáp USB. PC có thể dùng Ethernet.
+
+![Ví dụ điều khiển PC từ điện thoại nằm ngang](docs/preview/android-screen-live.png)
+
+Chạm để nhấp, giữ để nhấp phải, vuốt dọc để cuộn và dùng hai ngón để thu phóng. Có nút kéo thả, nhập chữ, đổi màn hình và chỉnh độ nét. Chạm **Dừng** trên một trong hai máy để kết thúc. [Hướng dẫn thao tác và giới hạn](docs/HUONG-DAN.md#màn-hình-pc)
+
 ## Theo dõi PC trên Android
 
 Sau khi kết nối, vuốt mở thanh bên Codex rồi chạm **Theo dõi PC**, hoặc chọn **Theo dõi** ở thanh dưới. Bật toàn màn hình nếu muốn đặt điện thoại cạnh bàn phím. Chạm vào hạn mức để xem giờ hồi, kể cả khi có nhiều tài khoản. Không cần cài trình điều khiển màn hình, root hay cấp Trợ năng.
@@ -137,7 +145,7 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 - [Hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi) cần PC thức và Umi Link đang chạy. Từ bản Windows 1.10.1, bạn không cần mở từng chat rảnh khi đến giờ. Nếu Desktop đang bận và không thể chuyển hướng, tin vẫn chờ đến lượt. Khi mở lại Umi Link sau giờ hẹn, tin chưa chuyển được đánh dấu **Lỡ hẹn**. Khi Codex xác nhận đã nhận tin, lịch tự biến mất trên cả PC và điện thoại.
 - Android báo câu hỏi và yêu cầu xác nhận khi được bật. Không báo mỗi khi Codex trả lời xong. Với thao tác xóa có thể chọn riêng **Báo khi xong**. Dòng trạng thái kết nối nền có nút **Ngắt kết nối**.
 - Điện thoại và PC xác thực chứng chỉ của nhau qua TLS. Khi bật Internet, lớp TLS bên trong đi qua kết nối WebSocket bảo mật và Cloudflare Tunnel. Nếu bật tự tìm, ntfy.sh nhận một bản tin mã hóa chứa địa chỉ cùng mốc thời gian. Các dịch vụ trung gian vẫn có thể thấy thông tin kết nối như địa chỉ IP và thời điểm kết nối. Việc gửi yêu cầu, ảnh và sử dụng công cụ của Codex vẫn theo tài khoản, nhà cung cấp và thiết lập trên PC. Trình nhận giọng nói do Android cung cấp có thể dùng mạng.
-- Chỉ ghép máy mình tin cậy. Ở chế độ cơ bản, lượt do Umi Link xử lý tuân theo quyền thư mục. Khi cấp Toàn quyền Codex, hãy kiểm tra riêng quyền của phiên Desktop. Umi Link không phát hình cửa sổ PC cho điện thoại. Khi chiếu Android lên Windows, hãy kiểm tra quyền xem và điều khiển trước khi bắt đầu.
+- Chỉ ghép máy mình tin cậy. Ở chế độ cơ bản, lượt do Umi Link xử lý tuân theo quyền thư mục. Khi cấp Toàn quyền Codex, hãy kiểm tra riêng quyền của phiên Desktop. Quyền **Màn hình PC** có thể để lộ mọi nội dung trên màn hình được chọn và cho phép thao tác trong các ứng dụng khác. Chỉ bật cho điện thoại cá nhân.
 - Umi Link là ứng dụng độc lập. Không sửa bộ cài Codex, tài khoản Cockpit, thiết lập tự khởi động Windows hay quy tắc tường lửa.
 
 ## Dành cho người phát triển

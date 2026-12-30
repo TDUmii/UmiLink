@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {Camera,Check,Globe2,LoaderCircle,Power,ShieldCheck,SquareTerminal,Volume2} from 'lucide-react'
+import {Camera,Check,Globe2,LoaderCircle,MonitorPlay,Power,ShieldCheck,SquareTerminal,Volume2} from 'lucide-react'
 import {Button,ErrorBox,ProgressLine,Row,Sheet,Switch} from './Shared'
 import {send,senderForPc,transport,uid,usePackets,type AccessKey,type Controls,type PC,type Phone} from './link'
 
@@ -9,6 +9,7 @@ const definitions={
  power:{icon:Power,name:'Nguồn PC',note:'Cho phép yêu cầu khóa, ngủ, khởi động lại hoặc tắt PC. Vẫn cần xác thực trên điện thoại.'},
  audio:{icon:Volume2,name:'Âm thanh PC',note:'Chỉnh âm lượng và bật, tắt loa hoặc mic mặc định của Windows bằng một chạm. Không truyền âm thanh về điện thoại.'},
  screenshot:{icon:Camera,name:'Chụp màn hình PC',note:'Chạm để lưu ảnh toàn bộ các màn hình đang mở vào thư mục Screenshots trên PC. Ảnh có thể chứa nội dung riêng tư và không được gửi về điện thoại.'},
+ screen:{icon:MonitorPlay,name:'Màn hình PC',note:'Cho phép xem cả nội dung riêng tư, nhấp chuột và nhập chữ vào ứng dụng trên PC qua mạng nội bộ hoặc USB. Quyền này có hiệu lực đến khi bạn tắt. PC hiện tên điện thoại và nút Dừng trong mỗi phiên.'},
  internet:{icon:Globe2,name:'Internet',note:'Kết nối từ xa với máy đã ghép. Đăng ký đường truyền qua USB hoặc Wi-Fi.'}
 }
 const order=Object.keys(definitions) as AccessKey[]
@@ -65,6 +66,7 @@ export function PcAccess({phone,controls,close}:{phone:Phone;controls?:Controls;
      action.key==='terminal'?'Lệnh đang chờ hoặc đang chạy sẽ bị hủy. Bạn có thể bật lại quyền đã cấp.':
      action.key==='audio'?'Dừng điều khiển loa và mic. Giữ nguyên mức âm lượng hiện tại trên PC.':
      action.key==='screenshot'?'Tạm dừng chụp màn hình từ điện thoại này. Ảnh đã lưu trên PC vẫn được giữ nguyên.':
+     action.key==='screen'?'Dừng phiên hiện tại và tạm tắt quyền xem, điều khiển màn hình PC.':
      action.key==='internet'?'Điện thoại sẽ chỉ kết nối qua USB và Wi-Fi nội bộ. Các lịch gửi từ Internet có thể dừng.':
      'Hủy yêu cầu nguồn đang chờ của điện thoại này. Bạn có thể bật lại quyền đã cấp.'}</p>
    {asking&&<p>Chờ xác nhận trên máy {target}.</p>}
@@ -76,10 +78,11 @@ export function PcAccess({phone,controls,close}:{phone:Phone;controls?:Controls;
    </div>
   </div>:<>
     <div className="permission-list">
-     {order.filter(key=>key==='screenshot'?typeof controls?.monitor?.screenshot==='boolean':key!=='audio'||!!controls?.monitor).map(key=>{
+     {order.filter(key=>key==='screenshot'||key==='screen'?typeof controls?.monitor?.[key]==='boolean':key!=='audio'||!!controls?.monitor).map(key=>{
        const def=definitions[key],active=access.enabled.includes(key),held=access.held.includes(key)
-       const pending=access.waiting===key,disabled=!!busy||!!access.waiting
-       const note=pending?'Chờ PC xác nhận':held?'Đã tạm tắt':!active?'Chưa được cấp':key==='internet'&&!access.internetOn?'Internet trên PC đang tắt':
+       const unavailable=key==='screen'&&!controls?.monitor?.screenLocal
+       const pending=access.waiting===key,disabled=!!busy||!!access.waiting||unavailable&&!active
+       const note=pending?'Chờ PC xác nhận':unavailable?'Cần cùng mạng hoặc USB':held?'Đã tạm tắt':!active?'Chưa được cấp':key==='internet'&&!access.internetOn?'Internet trên PC đang tắt':
            key==='power'&&!controls?.registered?'Cần đăng ký qua USB hoặc Wi-Fi':undefined
        return <Row key={key} icon={<def.icon/>} color={active?'green':'violet'} title={def.name} sub={note}
          end={busy===key?<LoaderCircle className="spin"/>:pending?<button className="text-link" onClick={()=>change(key,'cancel')}>Hủy yêu cầu</button>:

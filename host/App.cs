@@ -74,6 +74,12 @@ internal sealed class HostWindow : Window
         tray=new Forms.NotifyIcon {Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),Text="Umi Link · Codex",Visible=true,ContextMenuStrip=menu};
         tray.DoubleClick+=(_,_)=>ShowApp();
         bridge=new Shell(store,Post,action=>Dispatcher.BeginInvoke(()=>WindowAction(action)));
+        bridge.ScreenIndicator(notice=>Dispatcher.InvokeAsync<IDisposable?>(()=>{
+            if(closed)return null;
+            var indicator=new ScreenIndicator(notice);indicator.Show();
+            return indicator.IsVisible?indicator:null;
+        }).Task);
+        menu.Items.Insert(1,new Forms.ToolStripMenuItem("Dừng chia sẻ màn hình PC",null,(_,_)=>bridge.StopScreen()));
         bridge.Video+=SendVideo;
         bridge.UpdateAvailable+=version=>Dispatcher.BeginInvoke(()=>{
             if(closed||IsActive&&IsVisible&&WindowState!=WindowState.Minimized)return;

@@ -12,6 +12,7 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
     public bool SupportsControls {get;init;}
     public bool SupportsMonitor {get;init;}
     public bool SupportsScreenshot {get;init;}
+    public bool SupportsScreen {get;init;}
     internal readonly MonitorSession Monitor=new();
     public bool SupportsTerminal {get;init;}
     public bool SupportsBoundInternet {get;init;}
@@ -21,8 +22,10 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
     public string Name { get; } = name;
     public string Via { get; } = via;
     public string Address { get; } = ((IPEndPoint)socket.Client.RemoteEndPoint!).Address.ToString();
+    internal IPAddress LocalAddress { get; } = ((IPEndPoint)socket.Client.LocalEndPoint!).Address;
     private const int MaximumJson=1_220_000;
-    private readonly Channel<byte[]> queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(768)
+    private readonly record struct Outgoing(byte[] Bytes,Func<bool>? Valid);
+    private readonly Channel<Outgoing> queue = Channel.CreateBounded<Outgoing>(new BoundedChannelOptions(768)
         { SingleReader=true, SingleWriter=false, FullMode=BoundedChannelFullMode.Wait });
     private readonly CancellationTokenSource stop = new();
     private readonly object gate = new();
@@ -74,10 +77,11 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
         await stream.WriteAsync(bytes,token);
     }
     public void Send(object data) => Enqueue(Json.Bytes(data));
-    public void Enqueue(byte[] bytes)
+    public void Enqueue(byte[] bytes)=>Enqueue(bytes,null);
+    internal void Enqueue(byte[] bytes,Func<bool>? valid)
     {
         if (!Open) return;
-        if (Interlocked.Add(ref buffered,bytes.Length)>6*1024*1024 || !queue.Writer.TryWrite(bytes)) Dispose();
+        if (Interlocked.Add(ref buffered,bytes.Length)>6*1024*1024 || !queue.Writer.TryWrite(new(bytes,valid))) Dispose();
     }
     public async Task Run(Func<JsonElement,Task> handle)
     {
@@ -87,7 +91,10 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
             try
             {
                 await foreach(var buf in queue.Reader.ReadAllAsync(token))
-                { await Write(tls,buf,token); Interlocked.Add(ref buffered,-buf.Length); }
+                {
+                    if(buf.Valid?.Invoke()!=false)await Write(tls,buf.Bytes,token);
+                    Interlocked.Add(ref buffered,-buf.Bytes.Length);
+                }
             }
             catch { Dispose(); }
         });
@@ -115,6 +122,7 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
                     // A receipt changes the authorization state used by the next sync.
                     // Keep it in wire order without serializing long Codex operations.
                     case "mediaStart":case "mediaPull":case "mediaStop":
+                    case "screenStart":case "screenPull":case "screenInput":case "screenStop":
                     case "routeSaved": await handle(p);break;
                     case "benchmark": Benchmark(); break;
                     case "castStatus":

@@ -67,6 +67,8 @@ docs/preview/android-reader.png
 docs/preview/android-reply.png
 docs/preview/android-request.png
 docs/preview/android-schedule.png
+docs/preview/android-screen.png
+docs/preview/android-screen-live.png
 docs/preview/android-security.png
 docs/preview/android-storage.png
 docs/preview/android-terminal.png
@@ -127,6 +129,8 @@ host/ReleaseManifest.cs
 host/RemoteGateway.cs
 host/RouteDirectory.cs
 host/ScheduledWake.cs
+host/ScreenIndicator.cs
+host/ScreenShare.cs
 host/Shell.cs
 host/SteerLane.cs
 host/Storage.cs
@@ -140,6 +144,7 @@ host/UmiLink.csproj
 host/UpdateInstaller.cs
 host/UsbTools.cs
 host/WindowsAudio.cs
+host/WindowsSurface.cs
 host/Wire.cs
 native/Cargo.lock
 native/Cargo.toml
@@ -153,6 +158,7 @@ scripts/build-web.mjs
 scripts/export-public.ps1
 scripts/icon.mjs
 scripts/preview-monitor.mjs
+scripts/preview-screen.mjs
 scripts/preview.mjs
 scripts/public-files.txt
 scripts/release.ps1
@@ -186,6 +192,8 @@ tests/RemotePowerTests.cs
 tests/replies.test.mjs
 tests/schedule-codex.mjs
 tests/schedule.test.mjs
+tests/screen.test.mjs
+tests/ScreenShareTests.cs
 tests/storage.test.mjs
 tests/StorageMaintenanceTest.java
 tests/surfaces.mjs
@@ -240,6 +248,9 @@ ui/RemoteGuide.tsx
 ui/replies.css
 ui/Replies.tsx
 ui/Schedule.tsx
+ui/screen.css
+ui/Screen.tsx
+ui/ScreenStage.tsx
 ui/Shared.tsx
 ui/StoragePanel.tsx
 ui/style.css

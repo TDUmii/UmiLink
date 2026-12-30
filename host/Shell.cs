@@ -20,6 +20,8 @@ internal sealed class Shell : IDisposable
     internal DesktopMedia Media {get;}=new();
     public bool Tray => data.Current.Minimize;
     public bool Active => codex.ActiveCount>0||codex.Delivering;
+    internal void StopScreen()=>server.StopScreen();
+    internal void ScreenIndicator(Func<LinkServer.ScreenNotice,Task<IDisposable?>> show)=>server.ShowScreenNotice=show;
     public bool CanScan=>server.PairOpen;
     public event Action<byte[]>? Video;
     public event Action<string>? UpdateAvailable;
@@ -31,7 +33,7 @@ internal sealed class Shell : IDisposable
         server.Terminal.Local+=ui;
         server.Terminal.Prompt+=()=>window("terminal");
         server.AccessPrompt+=()=>window("access");
-        updates=new(data,ui,()=>Active||mirror.Busy||server.Cast.Active||server.Power.Waiting||server.Terminal.Busy,()=>window("quit"));
+        updates=new(data,ui,()=>Active||mirror.Busy||server.Cast.Active||server.SharingScreen||server.Power.Waiting||server.Terminal.Busy,()=>window("quit"));
         updates.Available+=version=>UpdateAvailable?.Invoke(version);
         mirror.Changed+=Local;mirror.Notice+=Toast;
         server.Cast.Changed+=Local;
@@ -67,7 +69,7 @@ internal sealed class Shell : IDisposable
         var s=data.Current;
         object[] entries;lock(sync) entries=log.Reverse().ToArray();
         ui(new {kind="local",name=s.Name,version=ReleaseManifest.Current,lan=s.Lan,usb=s.Usb,paused=s.Paused,minimize=s.Minimize,
-            folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,d.Audio,d.Screenshot,held=DeviceAccess.Held(d),registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
+            folders=s.Folders,library=s.Library,recent=codex.Recent,paired=s.Paired.Select(d=>new{d.Kid,d.Name,d.Added,d.Internet,d.Provisioned,d.Power,d.DesktopChat,d.Terminal,d.Audio,d.Screenshot,d.Screen,held=DeviceAccess.Held(d),registered=d.PowerKey!=""}).ToArray(),network=server.Info(),
             accessRequest=server.AccessRequest,
             remote=new{s.Internet,s.FixedHost,s.Locate,tunnel=server.Tunnel},power=server.Power.View(),device=usb.Info,log=entries,
             mirror=mirror.View(),cast=server.Cast.View(),desktopQuestions=s.DesktopQuestions,shareQuota=s.ShareQuota,shareMonitor=s.ShareMonitor,monitorDesign=DeskDesign.Safe(s.MonitorDesign)});

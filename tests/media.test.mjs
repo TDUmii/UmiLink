@@ -24,7 +24,9 @@ async function chat(t,width=393,height=788,mobile=true){
   const film={name:'Bản dựng quảng cáo.mp4',kind:'video',mime:'video/mp4',key:'b'.repeat(32),size:199999999}
   const large={...film,name:'Video quá lớn.mp4',key:'c'.repeat(32),size:200000000,issue:'large'}
   const last=qa.tasks.filter(t=>t.op==='read').at(-1)
-  const rows=[{role:'assistant',id:'output',time:Date.now(),source:'page3',text:'Đã xuất ảnh và video. ![Không nhúng](https://example.org/image.png)',media:[first,film,large]}]
+  const blocked={...first,key:'d'.repeat(32),name:'Umi Link private.png',issue:'scope',size:0}
+  const rows=[{role:'assistant',id:'private',time:Date.now(),text:'Ảnh riêng',media:[blocked]},
+   {role:'assistant',id:'output',time:Date.now(),source:'page3',text:'Đã xuất ảnh và video. ![Không nhúng](https://example.org/image.png)',media:[blocked,first,film,large]}]
   qa.message({kind:'history',rid:last.rid,project:last.project,thread:last.thread,rows,mark:'view',cursor:'',own:true,live:true})
  })
  await p.locator('.media-files').waitFor()
@@ -35,12 +37,15 @@ test('Chat metadata transfers no media before tap, even on scroll. Stale respons
  assert.equal(await p.locator('.messages img,.messages video').count(),0)
  assert.deepEqual(await commands(p),[])
  assert.equal(await p.locator('.media-file').count(),3)
+ assert.equal(await p.locator('.media-files').count(),1)
+ assert.equal(await p.getByText(/Umi Link private|Ngoài thư mục được chia sẻ/).count(),0)
  assert.ok(await p.locator('.media-file').last().isDisabled())
  await p.getByText(/Chỉ xem video dưới 200 MB/).waitFor()
  assert.ok(await p.locator('.media-files').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
  await p.locator('.media-file').first().tap()
  const op=(await commands(p))[0]
  assert.equal(op.op,'mediaOpen');assert.equal(op.cursor,'page3');assert.equal(op.item,'output')
+ assert.equal(op.key,'a'.repeat(32))
  assert.ok(!('path' in op)&&!('url' in op))
  await packet(p,{kind:'mediaProgress',received:635025,size:1270050})
  await p.getByText('Đang tải · 50%').waitFor()

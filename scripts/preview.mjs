@@ -1,4 +1,5 @@
 import {monitorPreviews} from './preview-monitor.mjs'
+import {screenPreviews} from './preview-screen.mjs'
 import {openBrowser,fixture} from '../tests/surfaces.mjs'
 import {mkdirSync} from 'node:fs'
 const out='.local/previews'
@@ -200,15 +201,16 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.10.2',latest:'1.10.2'}),mobile)
+  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.11.0',latest:'1.11.0'}),mobile)
   await snap(mobile?'android-updates':'windows-updates')
   if(!mobile){
-    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.9.0',latest:'1.10.2',size:83000000}))
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.9.0',latest:'1.11.0',size:83000000}))
     await snap('windows-available')
   }
   if(faults.length)throw Error(faults.join('\n'))
   await p.close()
  }
  await monitorPreviews(browser,out)
+ await screenPreviews(browser,out)
  console.log('Offline preview with sample data in '+out)
 }finally{await browser.close()}

@@ -42,6 +42,21 @@ public sealed class MediaTests:IDisposable
         Assert.Single(MediaCatalog.Find(El(new{type="agentMessage",id="answer",text=$"[Xem]({escaped})"}),scope));
     }
     [Fact]
+    public void PrivateScreenshotIsNeverAdvertisedAlongsideSharedLinks()
+    {
+        var shot=Save(Path.Combine(temp,"Pictures","Screenshots","Umi Link private.png"),Png);
+        var links=new[]{"buttons.png","landscape.png","portrait.png"}.Select(name=>$"[Ảnh](<{Save(name)}>)").ToArray();
+        var hidden=$"[Chụp màn hình](<{shot}>)";
+        var item=El(new{type="agentMessage",id="report",text=string.Join(" ",Enumerable.Repeat(hidden,35).Concat(links))});
+        var files=MediaCatalog.Find(item,scope);
+        Assert.Equal(3,files.Length);
+        Assert.All(files,x=>Assert.Equal("",x.View.Issue));
+        Assert.DoesNotContain("private",Encoding.UTF8.GetString(Json.Bytes(files.Select(x=>x.View))));
+        Assert.Empty(MediaCatalog.Find(El(new{type="imageView",id="view",path=shot}),scope));
+        Assert.Empty(MediaCatalog.Find(El(new{type="userMessage",id="u",content=new[]{new{type="localImage",path=shot}}}),scope));
+        Assert.Equal("scope",MediaCatalog.Local(scope,shot)!.View.Issue);
+    }
+    [Fact]
     public void GenerationAndVisualizationAreConfinedToTheSelectedThread()
     {
         string gen=Save(Path.Combine(scope.Home,"generated_images",scope.Thread,"gen.png"),Png);
