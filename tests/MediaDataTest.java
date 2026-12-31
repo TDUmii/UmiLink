@@ -17,6 +17,37 @@ public final class MediaDataTest {
         try{w.consume(frame);throw new AssertionError("Unexpected payload");}catch(IOException expected){check(w.received==n);}
     }
     public static void main(String[] args)throws Exception{
+        PcChoice.Delivery wire=new PcChoice.Delivery();
+        wire.sending("read","","read",0);
+        wire.sending("schedule","list","list",0);
+        wire.sending("yogaStatus","","read-yoga",0);
+        check(!wire.waiting(0));
+        wire.sending("send","","first",20);
+        wire.sending("steer","","second",30);
+        wire.received("opening","first",false);
+        wire.received("accepted","second",true);
+        check(wire.waiting(40));
+        wire.received("accepted","first",false);
+        wire.received("steerResult","other",false);
+        check(wire.waiting(45));
+        wire.received("steerResult","second",false);
+        check(!wire.waiting(50));
+        wire.sending("decision","","reply",70);
+        wire.received("decisionProgress","reply",false);
+        check(wire.waiting(90));
+        wire.received("decisionAck","reply",false);
+        check(!wire.waiting(91));
+        wire.sending("schedule","save","job",95);
+        check(wire.waiting(96));
+        wire.received("scheduled","job",false);
+        check(!wire.waiting(97));
+        wire.sending("steerQueued","","manual",110);
+        wire.received("error","manual",false);
+        check(!wire.waiting(112));
+        wire.sending("send","","lost",500);
+        check(wire.waiting(54499));
+        check(!new PcChoice.Delivery().waiting(505));
+        check(!wire.waiting(54500));
         check(PcChoice.choose("remote","auto",false,true)==null);
         check(PcChoice.choose("remote","wifi",true,false)==null);
         check(PcChoice.choose("invalid","wifi",true,true)==null);

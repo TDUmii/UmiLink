@@ -112,6 +112,8 @@ Mở **Chọn máy tính**. Trạng thái phản ánh lần kiểm tra gần nh�
 
 Mở Umi Link trên PC rồi mở ứng dụng trên Android. Sau khi ghép, điện thoại ghi nhớ máy tính. Chế độ **Tự động** ưu tiên USB, sau đó đến Wi-Fi cùng mạng, rồi tới Internet nếu đã cấp quyền. Không cần cắm cáp khi dùng Wi-Fi hoặc Internet. Chạm tên máy tính ở cuối thanh bên để chọn đường truyền hoặc đo độ trễ.
 
+Khi PC có thêm đường truyền ưu tiên, ứng dụng giữ kết nối đang dùng trong lúc chờ xác nhận tin gửi hoặc câu trả lời. Nếu mất hẳn kết nối, hãy kiểm tra hội thoại và hàng đợi trước khi gửi lại. Khi đổi đường truyền, ô Yoga Book đọc trạng thái từ kết nối mới. Lệnh cho ngủ không được gửi lại tự động.
+
 Trên điện thoại, bạn sẽ thấy tên **Codex**, thanh hạn mức và ô **Nhắn cho Codex** dưới cùng. Chạm tên thư mục giữa màn hình để đổi dự án trước khi gửi. Dòng **Chỉ đọc tệp** nghĩa là lượt chạy qua Umi Link đang dùng sandbox chỉ đọc. Bạn vẫn có thể hỏi, đọc câu trả lời và yêu cầu Codex phân tích.
 
 - **Nút hai gạch** mở thanh bên. Bạn cũng có thể vuốt từ trái sang phải ngay giữa khu vực đọc chat. Ô nhập, vùng chọn chữ, bảng và khối mã giữ thao tác riêng. Vuốt ngược lại, chạm vùng tối, nút đóng hoặc nút Back của Android để đóng.

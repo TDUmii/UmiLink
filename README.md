@@ -59,7 +59,7 @@ Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.
 
 ## Codex và Yoga Book dùng USB cùng lúc
 
-Bản 1.14.0 nhận diện riêng điện thoại và Lenovo Yoga Book YB1-X90F. Cắm cả hai vào PC. Chọn **Tự động** trên điện thoại để ưu tiên USB. Trên Windows, **Mở hội thoại** đưa bạn đến Codex, còn **Cáp USB → …** cho biết thiết bị nào sẽ nhận APK.
+Umi Link nhận diện riêng điện thoại và Lenovo Yoga Book YB1-X90F. Cắm cả hai vào PC. Chọn **Tự động** trên điện thoại để ưu tiên USB. Nếu đang gửi tin hoặc trả lời câu hỏi, ứng dụng chờ xác nhận trên đường đang dùng trước khi tự đổi đường truyền. Trên Windows, **Mở hội thoại** đưa bạn đến Codex, còn **Cáp USB → …** cho biết thiết bị nào sẽ nhận APK.
 
 Từ **Kết nối** trên điện thoại, bạn có thể kiểm tra Yoga Book hoặc cho máy ngủ sau khi xác thực. [Hướng dẫn liên kết Yoga Book](docs/HUONG-DAN.md#cho-yoga-book-ngủ-từ-xa).
 

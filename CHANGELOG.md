@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 1.14.1 · 31/12/2026
+
+- Khi PC mở lại hoặc điện thoại tự đổi từ Wi-Fi sang USB, ô Yoga Book đọc trạng thái trên kết nối mới và bỏ phản hồi cũ. Ứng dụng không tự lặp lại lệnh cho ngủ.
+- Nếu tin nhắn, tin hẹn đang lưu hoặc câu trả lời đang chờ PC xác nhận, Android tạm giữ đường truyền hiện tại trước khi tự chuyển sang đường ưu tiên. Những tin mới vẫn được gửi ngay trên đường đang dùng.
+
 ## 1.14.0 · 31/12/2026
 
 - Gỡ điều khiển màn hình cả hai chiều, Terminal và kiểm tra root. Android không còn dịch vụ chiếu hoặc Trợ năng. Giữ phần xem kết quả lệnh của Codex và chụp nhanh chỉ lưu trên PC.

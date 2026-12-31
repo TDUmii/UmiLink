@@ -11,6 +11,10 @@ type Request={rid:string;sleep:boolean}
 export function useYogaBook(host:string,controls:Controls|undefined,visible:boolean){
  const eligible=!!(visible&&host&&controls?.power&&controls.registered&&!controls.pending&&typeof controls.yogaBook==='boolean')
  const enabled=eligible&&controls?.yogaBook===true
+ // Switching a live connection to USB need not emit an offline event. The
+ // monitor scope is created once per authenticated wire, including when
+ // metrics are disabled. Only a status read can cross this boundary.
+ const connection=controls?.monitor?.scope
  const send=useMemo(()=>senderForPc(host),[host])
  const current=useRef<Request|undefined>(undefined)
  const [request,setRequest]=useState<Request>()
@@ -46,7 +50,7 @@ export function useYogaBook(host:string,controls:Controls|undefined,visible:bool
    if(current.current?.sleep)send('dismissPower',{rid:current.current.rid})
    current.current=undefined
   }
- },[enabled,send])
+ },[enabled,send,connection])
  useEffect(()=>{
   if(!request)return
   const timer=setTimeout(()=>{

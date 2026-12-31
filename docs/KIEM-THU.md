@@ -1,4 +1,10 @@
-# Kiểm thử Umi Link 1.14.0
+# Kiểm thử Umi Link 1.14.1
+
+## Phiên bản 1.14.1
+
+- Thử nâng cấp trên điện thoại Android và Windows với một Yoga Book đang cắm cùng PC. Khi dùng 1.14.0, trạng thái Yoga Book có thể hết thời gian chờ sau khi PC khởi động lại, dù đọc thủ công thành công. Tái hiện ở hai trường hợp chuyển đường trong lúc kiểm tra và trong lúc chờ xác nhận.
+- Chạy `node --test tests/yoga.test.mjs tests/reconnect.test.mjs tests/connection.test.mjs` sau khi dựng giao diện. Kiểm tra mỗi kết nối mới chỉ phát một lần đọc, bỏ kết quả từ kết nối cũ, hủy xác nhận cũ và không lặp lại yêu cầu cho ngủ.
+- Chạy `node --test tests/media-native.test.mjs` để kiểm tra Java. Bao gồm hai tin đồng thời, xác nhận trung gian và cuối cùng, mã yêu cầu khác, lỗi, hết hạn, tách phiên, câu trả lời và thao tác lưu lịch. Đọc lịch sử và xem trạng thái không giữ đường truyền.
 
 ## Phiên bản 1.14.0
 

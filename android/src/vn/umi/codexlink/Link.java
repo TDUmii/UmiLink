@@ -76,6 +76,7 @@ final class Link {
     }
     static final class Session {
         final SSLSocket tls;
+        final PcChoice.Delivery delivery=new PcChoice.Delivery();
         final DataInputStream in;
         final DataOutputStream out;
         final String pin,id,via;
@@ -239,7 +240,7 @@ final class Link {
     }
     private boolean canDialLocal(){
         Session s=live;
-        return s==null||"auto".equals(mode)&&"remote".equals(s.via)&&!s.countdown&&confirming==null&&!idleConnection();
+        return s==null||"auto".equals(mode)&&"remote".equals(s.via)&&!s.countdown&&confirming==null&&!idleConnection()&&!s.delivery.waiting(now());
     }
     void foreground(boolean value){
         foreground=value;
@@ -300,10 +301,14 @@ final class Link {
     void transmit(JSONObject msg){
         final Session s=live;
         if(s==null||!"online".equals(status)){if(!"sync".equals(msg.optString("op")))emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","PC chưa kết nối. Tin nhắn chưa được gửi.").toString());return;}
+        final String rid=msg.optString("rid");
+        s.delivery.sending(msg.optString("op"),msg.optString("action"),rid,now());
         writer.execute(()->{try{if(live!=s)throw new IOException();
-            if(!msg.optString("image").isEmpty()&&!media.imageUpload(s,msg.optString("rid"),msg.optString("image").length()))return;
+            if(!msg.optString("image").isEmpty()&&!media.imageUpload(s,rid,msg.optString("image").length())){
+                s.delivery.received("error",rid,false);return;
+            }
             s.send(msg);}
-            catch(DataBudget.Limit limit){emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Chưa gửi. "+DataBudget.STOP).toString());if(budget.paused())s.close();}
+            catch(DataBudget.Limit limit){s.delivery.received("error",rid,false);emit.accept(obj("kind","error","rid",rid,"message","Chưa gửi. "+DataBudget.STOP).toString());if(budget.paused())s.close();}
             catch(Exception e){s.close();emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Mất đường truyền. Hãy kiểm tra hội thoại trước khi gửi lại.").toString());}});
     }
     // Do not relay retired controls even when paired with an older PC.
@@ -618,7 +623,7 @@ final class Link {
             generation++;localUntil=now()+3200;
         }
         if("wifi".equals(via)&&!manual&&!useWifi())return false;
-        if(live!=null&&(live.via.equals(via)||!("usb".equals(via)||"wifi".equals(via)&&canDialLocal())))return false;
+        if(live!=null&&(live.via.equals(via)||live.delivery.waiting(now())||!("usb".equals(via)||"wifi".equals(via)&&canDialLocal())))return false;
         if(manual&&(!uiVisible||now()>=manualUntil))return false;
         working=true;joining=via;int gen=generation;
         if(live==null){status="remote".equals(via)?"reconnecting":"connecting";startedAt=now();error="";publish();}
@@ -660,6 +665,9 @@ final class Link {
                 String pin=known(s.id);
                 if(!pin.isEmpty()&&!pin.equals(s.pin))throw new SecurityException("Chứng chỉ PC không khớp. Kết nối đã bị chặn.");
                 if(offer!=null&&(offer!=invitation||!offer.valid(ip)||!uiVisible))return;
+                // A send can start while TLS is negotiating. Do not ask the
+                // host to replace its current wire until that send settles.
+                if(live!=null&&(confirming!=null||live.countdown||live.delivery.waiting(now())))return;
                 handshaking=s;selected=s.id;manual=false;confirmLocal=!pin.isEmpty();confirmedPC=false;pcApproved=false;needPairAck=false;
             }
             s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"monitor",true,"screenshot",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
@@ -693,6 +701,7 @@ final class Link {
                         commitIfReady();publish();
                     }else if(s==live){
                         if(retired(kind))continue;
+                        if(msg.has("rid"))s.delivery.received(kind,msg.optString("rid"),msg.optBoolean("steering"));
                         if("mediaInfo".equals(kind)||"mediaError".equals(kind)||"threadPhoto".equals(kind)||
                             "error".equals(kind)&&media.owns(msg.optString("rid"))){media.packet(s,msg);continue;}
                         if(kind.startsWith("media"))continue;

@@ -54,7 +54,11 @@ for(const width of [320,360,393,430]){
   assert.equal(await p.evaluate(()=>window.qa.tasks.some(x=>x.op==='commandDetail')),false)
   await p.locator('.activity-toggle').click()
   await p.getByText('Mã thoát 0').waitFor();await p.getByText('684 ms').waitFor()
-  assert.match(await p.locator('.act-code pre').last().innerText(),/3 bài kiểm tra đã đạt/)
+  // Exit code and duration are already in the activity row. The output
+  // arrives separately and must be checked in its own snippet.
+  const result=p.locator('.act-code').filter({has:button(p,'Sao chép kết quả')}).locator('pre')
+  await result.waitFor()
+  assert.match(await result.innerText(),/3 bài kiểm tra đã đạt/)
   await button(p,'Sao chép lệnh').click()
   assert.equal(await p.evaluate(()=>window.qa.tasks.find(x=>x.op==='copy').text),'npm run test')
   await button(p,'Đóng').click()
