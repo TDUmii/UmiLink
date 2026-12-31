@@ -39,19 +39,9 @@ internal sealed class YogaBook
     private async Task<Target> Identify(CancellationToken ct)
     {
         CheckUsb();
-        // -d only selects a physical USB transport. Never choose the first row
-        // of 'devices', which can also contain network and emulator endpoints.
-        var serial=await adb(["-d","get-serialno"],ct);
-        if(!Regex.IsMatch(serial,@"\A[a-zA-Z0-9_.-]{4,80}\z")||serial=="unknown")throw Offline();
-        var rows=(await adb(["devices","-l"],ct)).Split('\n')
-            .Select(line=>line.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries))
-            .Where(cols=>cols.Length>=2&&cols[0]==serial).ToArray();
-        if(rows.Length!=1||rows[0][1]!="device")throw Offline();
-        var fields=rows[0];
-        var ids=fields.Where(x=>x.StartsWith("transport_id:",StringComparison.Ordinal)).ToArray();
-        if(ids.Length!=1||!Regex.IsMatch(ids[0],@"\Atransport_id:[1-9][0-9]{0,17}\z"))throw Offline();
-        if(!fields.Contains("model:Lenovo_YB1_X90F")||!fields.Contains("device:yeti"))throw Wrong();
-        var id=ids[0]["transport_id:".Length..];
+        var targets=await UsbTargets.Discover(adb,ct);
+        if(targets.Tablet is not {} tablet)throw targets.Phone==null?Offline():Wrong();
+        var id=tablet.Transport;var serial=tablet.Serial;
         if(await adb(["-t",id,"get-serialno"],ct)!=serial||
            await adb(["-t",id,"shell","getprop","ro.product.model"],ct)!=Model)throw Wrong();
         var digest=SHA256.HashData(Encoding.UTF8.GetBytes("UmiLink/yoga/1|"+store.Key+"|"+serial));
@@ -125,8 +115,7 @@ internal sealed class YogaBook
         if(!sleep||before!="awake")return new Result(before);
         // No power toggle and no fallback. Verify both the selected USB device
         // and the exact transport again immediately before the only write.
-        if(await adb(["-d","get-serialno"],ct)!=target.Serial||
-           await adb(["-t",target.Transport,"get-serialno"],ct)!=target.Serial)throw Wrong();
+        if(await Identify(ct)!=target)throw Wrong();
         Check();
         await adb(["-t",target.Transport,"shell","input","keyevent","223"],ct);
         foreach(var ms in new[]{300,600,950}){

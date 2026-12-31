@@ -55,7 +55,7 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
         log.WriteLine("Extra input accepted before answering, same original turn, question preserved and queue empty.");
     }
 
-    private async Task DirectInputs(Storage storage,Folder folder,string phone,List<string> ids,string dir,bool ask)
+    private async Task DirectInputs(Storage storage,Folder folder,string phone,List<string> ids,string dir,bool ask,bool burst)
     {
         var checks=new ConcurrentQueue<(string Text,long At)>();
         int explicitChecks=0;
@@ -82,19 +82,29 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
             await owner.Request("turn/start",new{threadId=ids[0],input=Attachment.Input(default,"fixture-question"),clientUserMessageId=Id()});
             await question.Task.WaitAsync(TimeSpan.FromSeconds(20));
         }
-        var jobs=new List<(string Thread,string Client)>();
+        var jobs=(ask?ids.Prepend(ids[0]):ids.AsEnumerable()).Select(id=>(Thread:id,Client:Id())).ToList();
+        var ack=new ConcurrentQueue<long>();
+        var started=new ConcurrentDictionary<string,long>();
         long start=Json.Now;
-        foreach(var id in ask?ids.Prepend(ids[0]):ids.AsEnumerable()){
-            string client=Id();
+        engine.Broadcast+=o=>{
+            var e=El(o);
+            if(e.Str("kind")=="state")foreach(var run in e.Values("active"))started.TryAdd(run.Str("thread"),Json.Now-start);
+        };
+        async Task Submit(int index){
+            var (id,client)=jobs[index];
             var received=new ConcurrentQueue<JsonElement>();
             await engine.Handle(El(new{op=ask&&id==ids[0]?"steer":"send",rid=client,thread=id,project=folder.Id,
-                desktop=true,followUp=true,queueIfBusy=true,text="manual-followup-"+jobs.Count}),o=>received.Enqueue(El(o)),()=>true,phone);
+                desktop=true,followUp=true,queueIfBusy=true,text="manual-followup-"+index}),o=>received.Enqueue(El(o)),()=>true,phone);
             Assert.DoesNotContain(received,e=>e.Str("kind")=="error");
             Assert.Contains(received,e=>e.Str("kind")=="accepted"&&e.Str("rid")==client&&e.Str("thread")==id);
-            jobs.Add((id,client));
+            ack.Enqueue(Json.Now-start);
         }
+        if(burst)await Task.WhenAll(Enumerable.Range(0,jobs.Count).Select(Submit));
+        else for(int i=0;i<jobs.Count;i++)await Submit(i);
+        log.WriteLine("Manual confirmations (ms): {0}",string.Join(", ",ack.Order()));
         int free=ids.Count-(ask?1:0);
         for(int i=0;i<450&&(Volatile.Read(ref done)<free||engine.ActiveCount>0||ask&&Json.Now-start<3400);i++)await Task.Delay(120);
+        log.WriteLine("Idle chat starts (ms): {0}",string.Join(", ",started.Values.Order()));
         Assert.Equal(free,Volatile.Read(ref done));
         if(ask){
             var list=await owner.Request("thread/queue/list",new{threadId=ids[0]});
@@ -193,8 +203,8 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
         if(scenario=="owned"){
             await OwnedQuestion(storage,folder,phone,ids[0],dir);return;
         }
-        if(scenario is "manual" or "question"){
-            await DirectInputs(storage,folder,phone,ids,dir,scenario=="question");
+        if(scenario is "manual" or "question" or "burst"){
+            await DirectInputs(storage,folder,phone,ids,dir,scenario=="question",scenario=="burst");
             return;
         }
         using var engine=new CodexEngine(storage){SteerOnDesktop=(_,_,_,_,_)=>false};

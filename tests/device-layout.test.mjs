@@ -37,31 +37,26 @@ for(const width of [850,1024,1190,1280,1440])test('Device controls align across 
    }))
    assert.equal(groups.length,2)
    for(const g of groups){
-     assert.equal(g.cells.length,8);assert.equal(g.switches.length,7)
-     assert.equal(g.columns,g.width>=790?4:2)
+     assert.equal(g.cells.length,5);assert.equal(g.switches.length,5)
+     assert.equal(g.columns,g.width>=790?5:2)
      assert.equal(g.clipped,false);assert.equal(g.overflow,false)
      assert.ok(g.badge.y<g.header.y+g.header.h&&Math.abs(g.badge.y+g.badge.h/2-g.title.y-g.title.h/2)<1)
-     for(let i=0;i<8;i++){
-       const cell=g.cells[i]
-       assert.ok(Math.abs(cell.h-g.cells[0].h)<1&&Math.abs(cell.w-g.cells[0].w)<1)
-       assert.ok(Math.abs(cell.x-g.cells[i%g.columns].x)<1)
-       assert.ok(Math.abs(cell.y-g.cells[Math.floor(i/g.columns)*g.columns].y)<1)
-       if(i<7){
-         assert.ok(Math.abs(g.switches[i].right-g.switches[i%g.columns].right)<1)
-         assert.ok(Math.abs(g.switches[i].y+g.switches[i].h/2-cell.y-cell.h/2)<1)
-         assert.ok(Math.abs(g.switches[i].x-groups[0].switches[i].x)<1)
-       }
+     for(let i=0;i<5;i++){
+       const cell=g.cells[i],sw=g.switches[i],wide=g.columns===5
+       const column=wide?i:i===0?0:1+(i-1)%2
+       assert.ok(Math.abs(cell.h-g.cells[0].h)<1)
+       assert.ok(Math.abs(cell.x-g.cells[column].x)<1)
+       assert.ok(Math.abs(sw.right-g.switches[column].right)<1)
+       assert.ok(Math.abs(sw.x-groups[0].switches[i].x)<1)
+       assert.ok(Math.abs(sw.y-cell.y-(g.switches[0].y-g.cells[0].y))<1)
+       if(!wide&&i>0)assert.ok(Math.abs(cell.w-g.cells[1].w)<1)
      }
    }
  }
 })
-test('The Terminal action keeps its own grid cell while unavailable and never sends a command on its own',async t=>{
+test('Legacy paired-device flags cannot expose Terminal or remote screen controls',async t=>{
  const p=await devices(t,1190)
- await p.evaluate(()=>{const q=window.qa;const next=structuredClone(q.pc);next.paired[1].terminal=false;q.message(next)})
- const actions=p.locator('.device-rights .terminal-request')
- await p.locator('.device-rights .terminal-request:disabled').waitFor()
- assert.equal(await actions.count(),2)
- assert.ok(await actions.nth(1).isDisabled());assert.ok(await actions.first().isEnabled())
- await actions.first().click();await p.getByRole('dialog').waitFor()
- assert.equal(await p.evaluate(()=>window.qa.tasks.filter(t=>['terminalPhone','terminalRun','devicePolicy'].includes(t.op)).length),0)
+ assert.equal(await p.locator('.terminal-request,.mirror-modes,.sharing-banner').count(),0)
+ assert.equal(await p.getByText(/^(Terminal|Màn hình PC|Chạy trên Android)$/).count(),0)
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(t=>['terminalPhone','terminalRun','devicePolicy','castStart','mirror'].includes(t.op)).length),0)
 })

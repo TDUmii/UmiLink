@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {AudioLines,CassetteTape,Check,Disc3,LayoutGrid,Leaf,MonitorDot,Music2,Pause,ScreenShare,Type} from 'lucide-react'
+import {AudioLines,CassetteTape,Check,Disc3,LayoutGrid,Leaf,MonitorDot,Music2,Pause,Sun,Type} from 'lucide-react'
 import {Button,GroupTitle,Row,Sheet,Switch} from './Shared'
 import {musicNames,type Board,type MusicStyle} from './deskGrid'
 import type {MonitorOptions} from './link'
@@ -71,7 +71,7 @@ export function MonitorSettings({board,save,close,edit}:Config){
  return <Sheet title="Theo dõi PC" icon={<MonitorDot/>} close={close}>
    <Row icon={<Leaf/>} color="green" title="Tiết kiệm pin" sub="Cập nhật mỗi 4 giây, giảm chuyển động và tạm tắt ưu tiên độ trễ thấp của Wi-Fi."
     end={<Switch label="Tiết kiệm pin" value={board.saving} set={saving=>change({saving})}/>}/>
-   {board.saving&&<Row icon={<ScreenShare/>} title="Giữ sáng khi toàn màn hình" sub="Nếu tắt, màn hình ngủ theo hẹn giờ của Android."
+   {board.saving&&<Row icon={<Sun/>} title="Giữ sáng khi toàn màn hình" sub="Nếu tắt, màn hình ngủ theo hẹn giờ của Android."
     end={<Switch label="Giữ sáng khi toàn màn hình" value={board.keepAwake} set={keepAwake=>change({keepAwake})}/>}/>}
    <GroupTitle>Kiểu hiển thị nhạc</GroupTitle>
    <MusicChoices style={board.style} set={style=>change({style})}/>

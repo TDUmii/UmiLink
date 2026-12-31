@@ -125,9 +125,7 @@ internal sealed partial class CodexEngine
             foreach(var item in items){
                 if(!Permit())break;
                 string error;
-                await mutations.WaitAsync();
-                try{error=ThreadVerification.Message(await ChangeThread(action,item,Permit,rpc,()=>true));}
-                finally{mutations.Release();}
+                using(await mutations.Enter(item.Thread)){error=ThreadVerification.Message(await ChangeThread(action,item,Permit,rpc,()=>true));}
                 done.Add(new(item.Thread,item.Project,error));
                 if(error=="")Broadcast?.Invoke(new{kind="threadChanged",action,thread=item.Thread,project=item.Project});
                 if(allowed()&&items.Length>1)send(new{kind="threadProgress",rid,finished=done.Count,total=items.Length});

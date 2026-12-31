@@ -1,5 +1,4 @@
-import {Camera,CirclePlay,MonitorPlay,SquareTerminal,Volume2} from 'lucide-react'
-import {TerminalSheet} from './Terminal'
+import {Camera,Volume2} from 'lucide-react'
 import {createContext,useContext,useEffect,useRef,useState} from 'react'
 import {AlarmClock,Ban,Check,ChevronRight,Cloud,Ellipsis,Fingerprint,Globe2,KeyRound,LoaderCircle,LockKeyhole,Moon,PlugZap,Power,RefreshCw,RotateCw,ShieldCheck,Smartphone,Timer,Wifi} from 'lucide-react'
 import {Button,CopyLine,Dot,ErrorBox,IconButton,Row,Sheet,Switch} from './Shared'
@@ -66,8 +65,8 @@ export function PowerPanel({phone,controls,close,busy,yoga}:{phone:Phone;control
  </Sheet>
 }
 const rights=[
- ['internet','Internet',Globe2],['audio','Âm thanh PC',Volume2],['screenshot','Chụp màn hình PC',Camera],['screen','Màn hình PC',MonitorPlay],
- ['power','Nguồn PC',Power],['desktopChat','Toàn quyền Codex',ShieldCheck],['terminal','Terminal',SquareTerminal]
+ ['desktopChat','Toàn quyền Codex',ShieldCheck],['internet','Internet',Globe2],['power','Nguồn PC',Power],
+ ['audio','Âm thanh PC',Volume2],['screenshot','Chụp màn hình PC',Camera]
 ] as const
 export function DeviceName({device:d}:{device:Trusted}){
  return <span className="trusted-name"><span title={d.name}>{d.name}</span>
@@ -76,12 +75,9 @@ export function DeviceName({device:d}:{device:Trusted}){
    </span>}
  </span>
 }
-export function DeviceRights({device:d,terminalOnline}:{device:Trusted;terminalOnline?:boolean}){
- const [shell,showTerminal]=useState(false)
+export function DeviceRights({device:d}:{device:Trusted}){
  const [confirmChat,askChat]=useState(false)
- const [confirmScreen,askScreen]=useState(false)
  const permit=(key:string,value:boolean)=>send('devicePolicy',{kid:d.kid,key,value})
- const terminalHint=!d.terminal?'Cần quyền Terminal':!terminalOnline?'Kết nối điện thoại để dùng Terminal':'Chạy lệnh trên '+d.name
  return <>
   <div className="rights-layout">
    <div className="device-rights" role="group" aria-label={'Quyền của '+d.name}>
@@ -89,8 +85,7 @@ export function DeviceRights({device:d,terminalOnline}:{device:Trusted;terminalO
       const paused=d.held?.includes(key),enabled=!!d[key]||!!paused
       const note=paused?'Tạm tắt ở điện thoại':key==='internet'&&d.internet&&d.provisioned===false?'Cần USB hoặc Wi-Fi':''
       const change=(value:boolean)=>{
-        if(value&&key==='screen')askScreen(true)
-        else if(value&&key==='desktopChat')askChat(true)
+        if(value&&key==='desktopChat')askChat(true)
         else permit(key,value)
       }
       return <div className="device-right" key={key}>
@@ -98,17 +93,8 @@ export function DeviceRights({device:d,terminalOnline}:{device:Trusted;terminalO
        <Switch label={label+' · '+d.name} value={enabled} set={change}/>
       </div>
     })}
-    <button type="button" className="terminal-request" disabled={!d.terminal||!terminalOnline} title={terminalHint} onClick={()=>showTerminal(true)}>
-      <CirclePlay/><span>Chạy trên Android</span><ChevronRight/>
-    </button>
    </div>
   </div>
-  {confirmScreen&&<Sheet title="Cho phép điều khiển màn hình?" icon={<MonitorPlay/>} close={()=>askScreen(false)}>
-   <p><b>{d.name}</b> có thể xem nội dung riêng tư, nhấp chuột và nhập chữ vào ứng dụng trên PC qua mạng nội bộ hoặc USB. Quyền này có hiệu lực đến khi bạn tắt.</p>
-   <p>PC luôn hiện tên thiết bị và nút Dừng trong phiên. Chỉ cấp quyền cho điện thoại bạn tin cậy.</p>
-   <div className="sheet-buttons"><Button onClick={()=>askScreen(false)}>Hủy</Button><Button className="primary" onClick={()=>{permit('screen',true);askScreen(false)}}>Cho phép thiết bị này</Button></div>
-  </Sheet>}
-  {shell&&terminalOnline&&d.terminal&&<TerminalSheet name={d.name} kid={d.kid} enabled close={()=>showTerminal(false)}/>}
   {confirmChat&&<Sheet title="Cho phép dùng Codex trên PC?" icon={<ShieldCheck/>} close={()=>askChat(false)}>
    <p><b>{d.name}</b> có thể gửi ngay, hẹn giờ, lưu trữ, khôi phục và xóa các cuộc trò chuyện đã chia sẻ, kể cả qua Internet khi được cấp quyền.</p>
    <p>Codex Desktop dùng quyền của phiên trên PC. Thiết bị này có thể yêu cầu chạy lệnh và sửa tệp ngoài thư mục dự án khi PC đang ở chế độ toàn quyền.</p>

@@ -280,12 +280,10 @@ public sealed class RemotePowerTests
     }
     [Theory]
     [InlineData("desktopChat")]
-    [InlineData("terminal")]
     [InlineData("internet")]
     [InlineData("power")]
     [InlineData("audio")]
     [InlineData("screenshot")]
-    [InlineData("screen")]
     public void AHandsetCanOnlyResumeAnExistingGrantAndCannotUndoWindowsRevocation(string key)
     {
         var phone=new Trust("test","Phone",1);

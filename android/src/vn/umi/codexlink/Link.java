@@ -25,7 +25,6 @@ final class Link {
     final MediaTransfer media;
     final DataBudget budget;
     private final BiConsumer<Session,JSONObject> authenticate;
-    private final BiConsumer<Session,JSONObject> terminal;
     private String powerRid="",powerAction="",routeNote="";
     private volatile Session confirming;
     private long powerDeadline,remoteRetry,localUntil=now()+3200;
@@ -57,12 +56,6 @@ final class Link {
         updatePowerMode();
     }
     private volatile JSONObject stats;
-    private volatile String castToken="";
-    private volatile Session castPeer;
-    private volatile long castDeadline;
-    private volatile boolean castAccepted;
-    private final java.util.concurrent.atomic.AtomicInteger videoBacklog=new java.util.concurrent.atomic.AtomicInteger();
-    private volatile boolean needKey;
 
     static JSONObject obj(Object... entries) {
         JSONObject object=new JSONObject();
@@ -89,8 +82,7 @@ final class Link {
         final int gen;
         private final DataBudget budget;
         boolean power,registered,enrolling,yogaBook;
-        volatile boolean terminal,audio,metrics,screenshot,screen;
-        volatile String screenRid="";
+        volatile boolean audio,metrics,screenshot;
         volatile String monitorScope="";
         volatile boolean countdown;
         Session(Identity identity,Socket tcp,String via,int gen,String expected,DataBudget limit)throws Exception{
@@ -124,55 +116,11 @@ final class Link {
         void close(){try{tls.close();}catch(Exception ignored){}}
     }
     String hostName(){return display;}
-    synchronized boolean acceptCast(String token){
-        if(token.isEmpty()||!castToken.equals(token)||castDeadline<now()||live==null||live!=castPeer)return false;
-        castAccepted=true;needKey=false;return true;
-    }
-    boolean castActive(String token){return castAccepted&&token.equals(castToken)&&live!=null&&live==castPeer&&!closed;}
-    void castStarted(String token,boolean control,int w,int h){
-        if(!castActive(token))return;
-        transmit(obj("op","castStatus","session",token,"state","running","control",control,"width",w,"height",h));
-        emit.accept(obj("kind","casting","active",true,"control",control).toString());
-    }
-    synchronized void castEnded(String token,String message){
-        if(token==null||token.isEmpty()||!token.equals(castToken))return;
-        if(live!=null&&castPeer==live)transmit(obj("op","castStatus","session",token,"state","ended","message",message));
-        castAccepted=false;castPeer=null;castToken="";castDeadline=0;
-        emit.accept(obj("kind","casting","active",false).toString());
-    }
-    boolean sendCast(String token,byte[] bytes,boolean key){
-        if(!castActive(token))return false;
-        if(needKey&&!key)return true;
-        if(videoBacklog.get()>=3){
-            if(!needKey||key){needKey=true;CastService.keyFrame(token);}return true;
-        }
-        if(key)needKey=false;
-        final Session current=castPeer;
-        videoBacklog.incrementAndGet();
-        writer.execute(()->{try{if(castActive(token)&&current==live)current.sendBytes(bytes);}
-            catch(Exception e){if(current!=null)current.close();}
-            finally{videoBacklog.decrementAndGet();}});
-        return true;
-    }
-    private void castCommand(Session s,JSONObject msg){
-        String kind=msg.optString("kind"),token=msg.optString("session");
-        if(token.isEmpty()||s!=live)return;
-        if("castRequest".equals(kind)){
-            if(CastService.active()||castAccepted)return;
-            castToken=token;castPeer=s;castDeadline=now()+120000;
-            emit.accept(obj("kind","castRequest","session",token,"host",display,"quality",msg.optString("quality"),
-                "control",msg.optBoolean("control"),"touchReady",TouchService.available()).toString());
-        }else if(castToken.equals(token)&&castPeer==s){
-            if("castStop".equals(kind)){CastService.stop(token);castEnded(token,"PC đã dừng chia sẻ.");}
-            else if("castKey".equals(kind))CastService.keyFrame(token);
-            else if("castTouch".equals(kind))TouchService.run(msg);
-        }
-    }
-    Link(Context context,Consumer<String> out,Consumer<JSONObject> events,BiConsumer<Session,JSONObject> auth,BiConsumer<Session,JSONObject> terminal){
+    Link(Context context,Consumer<String> out,Consumer<JSONObject> events,BiConsumer<Session,JSONObject> auth){
         app=context.getApplicationContext();emit=out;this.events=events;prefs=app.getSharedPreferences("link-v1",Context.MODE_PRIVATE);
         budget=new DataBudget(app,emit);
         routes=new RemoteRoutes(prefs,budget);
-        checks=new HostChecks(this,prefs,routes,budget);authenticate=auth;this.terminal=terminal;
+        checks=new HostChecks(this,prefs,routes,budget);authenticate=auth;
         media=new MediaTransfer(app,emit,s->uiVisible&&same(s),writer,pool,budget);
         String model=Build.MODEL;
         if(!model.toLowerCase(Locale.ROOT).contains(Build.MANUFACTURER.toLowerCase(Locale.ROOT)))model=Build.MANUFACTURER+" "+model;
@@ -223,10 +171,6 @@ final class Link {
         confirming=s;powerRid=rid;powerAction=action;powerDeadline=now()+60000;
         transmit(obj("op","powerPrepare","action",action,"rid",rid));
     }
-    void terminalReply(Session s,JSONObject msg){
-        if(!same(s)||!s.terminal||closed)return;
-        writer.execute(()->{try{if(same(s)&&s.terminal)s.send(msg);}catch(IOException e){s.close();}});
-    }
     boolean monitorOwner(String id,String scope){
         Session s=live;
         return same(s)&&monitorForeground&&uiVisible&&s.id.equals(id)&&!scope.isEmpty()&&scope.equals(s.monitorScope);
@@ -256,53 +200,12 @@ final class Link {
             }
         });
     }
-    private static boolean screenRoute(Session s){
-        return "usb".equals(s.via)||"wifi".equals(s.via)&&s.tls.getInetAddress().isSiteLocalAddress();
-    }
-    // Screen traffic never uses the automatic remote fallback. Retire the
-    // request before enqueuing a stop, so old frames and queued taps die here.
-    synchronized void stopScreen(){
-        Session s=live;
-        if(s==null||s.screenRid.isEmpty())return;
-        String rid=s.screenRid,scope=s.monitorScope;
-        s.screenRid="";
-        if(!writer.isShutdown())writer.execute(()->{
-            if(s==live)try{s.send(obj("op","screenStop","rid",rid,"scope",scope));}catch(IOException e){s.close();}
-        });
-    }
-    private void screen(JSONObject msg,String intended){
-        Session s=live;
-        String scope=msg.optString("scope"),rid=msg.optString("rid"),op=msg.optString("op");
-        if(s==null||!s.id.equals(intended)||!s.monitorScope.equals(scope)||rid.length()!=36)return;
-        if("screenStop".equals(op)){if(rid.equals(s.screenRid))stopScreen();return;}
-        if(!monitorOwner(intended,scope)||!s.screen||!screenRoute(s))return;
-        if("screenStart".equals(op)){
-            if(!s.screenRid.isEmpty())return;
-            s.screenRid=rid;
-        }else if(!rid.equals(s.screenRid))return;
-        long at=now();
-        writer.execute(()->{
-            if(s!=live||!monitorOwner(intended,scope)||!s.screen||!rid.equals(s.screenRid)||!screenRoute(s))return;
-            if(now()-at>2000||!"usb".equals(s.via)&&!budget.monitorAllowed(-1)){
-                if(s==live&&rid.equals(s.screenRid)){
-                    emit.accept(obj("kind","screenEnded","host",s.id,"scope",scope,"rid",rid,
-                        "message","Đường truyền chậm hoặc có tính phí. Hãy dùng Wi-Fi nội bộ hoặc USB.").toString());
-                    stopScreen();
-                }
-                return;
-            }
-            try{s.send(msg);}catch(IOException e){s.close();}
-        });
-    }
     private void controls(Session s,JSONObject msg){
         JSONObject monitor=msg.optJSONObject("monitor");
         s.monitorScope=monitor==null?"":monitor.optString("scope");
         s.metrics=monitor!=null&&monitor.optBoolean("metrics");
         s.audio=monitor!=null&&monitor.optBoolean("audio");
         s.screenshot=monitor!=null&&monitor.optBoolean("screenshot");
-        s.screen=monitor!=null&&monitor.optBoolean("screen")&&monitor.optBoolean("screenLocal")&&screenRoute(s);
-        if(!s.screen&&s==live)stopScreen();
-        s.terminal=msg.optBoolean("terminal");if(!s.terminal)terminal.accept(s,null);
         s.power=msg.optBoolean("power");s.registered=msg.optBoolean("registered");
         s.yogaBook=s.power&&s.registered&&msg.optBoolean("yogaBook");
         s.countdown=msg.optJSONObject("pending")!=null;
@@ -336,7 +239,7 @@ final class Link {
     }
     private boolean canDialLocal(){
         Session s=live;
-        return s==null||"auto".equals(mode)&&"remote".equals(s.via)&&!s.countdown&&!castAccepted&&confirming==null&&!idleConnection();
+        return s==null||"auto".equals(mode)&&"remote".equals(s.via)&&!s.countdown&&confirming==null&&!idleConnection();
     }
     void foreground(boolean value){
         foreground=value;
@@ -387,7 +290,7 @@ final class Link {
         Session session=live;
         JSONObject packet=obj("kind","mobile","name",label,"ip",ip,"status",status,"selected",selected,"host",display,"alias",nickname(selected),
             "via",session!=null?session.via:joining,"mode",mode,"hosts",hosts,"saved",saved,"code",code,"error",error,
-            "confirmed",confirmLocal,"pcConfirmed",confirmedPC||pcApproved,"manual",manual,"invite",invitation==null?JSONObject.NULL:invitation.view(),"fast",prefs.getBoolean("fast",true),"touchReady",TouchService.available(),"voiceReady",voice,
+            "confirmed",confirmLocal,"pcConfirmed",confirmedPC||pcApproved,"manual",manual,"invite",invitation==null?JSONObject.NULL:invitation.view(),"fast",prefs.getBoolean("fast",true),"voiceReady",voice,
             "remoteEnabled",routes.enabled(selected),"remoteAvailable",routes.available(selected),"remoteHint",routeNote,
             "stats",stats==null?JSONObject.NULL:stats);
         emit.accept(packet.toString());events.accept(packet);
@@ -403,8 +306,13 @@ final class Link {
             catch(DataBudget.Limit limit){emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Chưa gửi. "+DataBudget.STOP).toString());if(budget.paused())s.close();}
             catch(Exception e){s.close();emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Mất đường truyền. Hãy kiểm tra hội thoại trước khi gửi lại.").toString());}});
     }
+    // Do not relay retired controls even when paired with an older PC.
+    private static boolean retired(String name){
+        return name.startsWith("terminal")||name.startsWith("cast")||name.startsWith("screen")||"mirror".equals(name);
+    }
     synchronized void action(JSONObject msg){
         String op=msg.optString("op"),id=msg.optString("id");
+        if(retired(op))return;
         String intended=msg.optString("_pc");msg.remove("_pc");
         if(!intended.isEmpty()&&!intended.equals(selected)&&!"browseHosts".equals(op)){
             if(!msg.optString("rid").isEmpty())emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","PC đã thay đổi. Yêu cầu chưa được gửi.").toString());
@@ -430,13 +338,8 @@ final class Link {
                 if(alias==null){feedback("Tên chỉ dài tối đa 32 ký tự.");return;}
                 prefs.edit().putString("alias."+id,alias).apply();publish();return;
             case "monitorRead":case "audioSet":case "monitorShot":monitor(msg,intended);return;
-            case "screenStart":case "screenPull":case "screenInput":case "screenStop":screen(msg,intended);return;
             case "setupInternet":case "monitorDesign":case "monitorDisplay":return;
-            case "terminalRun":
-                if(uiVisible&&same(live)&&live.terminal&&TerminalService.valid(msg.optString("command")))transmit(msg);
-                else emit.accept(obj("kind","terminalResult","rid",msg.optString("rid"),"message","Kiểm tra lệnh và quyền Terminal trên PC.").toString());
-                return;
-            case "terminalDecision":case "terminalResult":case "terminalPhone":case "accessDecision":case "devicePolicy":return;
+            case "accessDecision":case "devicePolicy":return;
             case "accessChange":
                 if(uiVisible&&same(live)&&!intended.isEmpty()&&intended.equals(live.id))transmit(msg);
                 else emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Hãy mở lại quyền của PC đang kết nối.").toString());
@@ -499,7 +402,7 @@ final class Link {
                 String fallback=trusted?prefs.getString("mode."+id,"auto"):mode;
                 String nextMode=PcChoice.choose(msg.optString("via"),fallback,trusted,routes.available(id));
                 if(nextMode==null){feedback("Máy tính này chưa có kết nối Internet đã xác thực.");return;}
-                if(live!=null&&(live.countdown||confirming!=null||castAccepted)){feedback("Kết thúc phiên chiếu hoặc thao tác nguồn trước khi đổi PC.");return;}
+                if(live!=null&&(live.countdown||confirming!=null)){feedback("Kết thúc thao tác nguồn trước khi đổi PC.");return;}
                 if(live!=null&&selected.equals(id)&&mode.equals(nextMode)){publish();return;}
                 cancelConnections();browseUntil=0;manual=false;selected=id;mode=nextMode;status="connecting";startedAt=now();error="";resetRoute();
                 if("remote".equals(mode))closeDiscovery();
@@ -551,9 +454,8 @@ final class Link {
     private synchronized void cancelConnections(){
         checks.stop();browseUntil=0;
         media.clear(true);
-        CastService.stop("");castEnded(castToken,"Đã ngắt kết nối.");
         generation++;working=false;clearChallenge();invitation=null;manual=false;pcApproved=false;needPairAck=false;
-        Session s=live;live=null;if(s!=null){terminal.accept(s,null);pool.execute(s::close);}
+        Session s=live;live=null;if(s!=null){pool.execute(s::close);}
         s=handshaking;handshaking=null;if(s!=null)pool.execute(s::close);
         joining="";expected="";code="";stats=null;confirmLocal=false;confirmedPC=false;updatePowerMode();
     }
@@ -674,7 +576,7 @@ final class Link {
                 cancelConnections();status="reconnecting";routeNote=DataBudget.STOP;publish();
             }
             if(!paused&&DataBudget.STOP.equals(routeNote)){routeNote="";resetRoute();publish();}
-            if(idleConnection()&&castToken.isEmpty())return;
+            if(idleConnection())return;
             boolean dirty=false;
             String current=wifiIp();if(!current.equals(ip)){ip=current;dirty=true;}
             for(Map.Entry<String,Host> e:seen.entrySet())if(now()-e.getValue().at>6200 && seen.remove(e.getKey(),e.getValue()))dirty=true;
@@ -687,9 +589,8 @@ final class Link {
                     listener!=null&&discovery!=null,this::sendWifiJoin);
             }else checks.stop();
             if(dirty)publish();
-            if(!castAccepted&&!castToken.isEmpty()&&now()>castDeadline)castEnded(castToken,"Hết thời gian xác nhận.");
             if(confirming!=null&&now()>powerDeadline)powerError(powerRid,"Xác nhận đã hết hạn.");
-            if(manual||selected.isEmpty()||working||"error".equals(status)||now()<retryAt||castAccepted||confirming!=null||live!=null&&live.countdown)return;
+            if(manual||selected.isEmpty()||working||"error".equals(status)||now()<retryAt||confirming!=null||live!=null&&live.countdown)return;
             if(!paused&&live==null&&!useRemote()&&"connecting".equals(status)&&now()-startedAt>16000){
                 fail("Không liên lạc được với PC. Kiểm tra ứng dụng trên máy tính hoặc thử đường truyền khác.");return;
             }
@@ -761,7 +662,7 @@ final class Link {
                 if(offer!=null&&(offer!=invitation||!offer.valid(ip)||!uiVisible))return;
                 handshaking=s;selected=s.id;manual=false;confirmLocal=!pin.isEmpty();confirmedPC=false;pcApproved=false;needPairAck=false;
             }
-            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"monitor",true,"screenshot",true,"screen",true,"terminal",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
+            s.send(obj("op","connect","host",s.id,"name",label,"controls",true,"monitor",true,"screenshot",true,"boundInternet",true,"pairAck",true,"invite",offer==null?"":offer.token));
             boolean proven=false;
             s.tls.setSoTimeout(remote?12500:100000);
             while(!closed&&gen==generation){
@@ -791,15 +692,13 @@ final class Link {
                         s.tls.setSoTimeout(12000);
                         commitIfReady();publish();
                     }else if(s==live){
-                        if("terminalRequest".equals(kind)||"terminalCancel".equals(kind)){terminal.accept(s,msg);continue;}
-                        if(kind.startsWith("terminal")&&!"terminalResult".equals(kind))continue;
+                        if(retired(kind))continue;
                         if("mediaInfo".equals(kind)||"mediaError".equals(kind)||"threadPhoto".equals(kind)||
                             "error".equals(kind)&&media.owns(msg.optString("rid"))){media.packet(s,msg);continue;}
                         if(kind.startsWith("media"))continue;
                         // Only native Android code may produce local device, navigation or release state.
                         if("phoneBattery".equals(kind)||"monitorVisibility".equals(kind)||"storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
                             "dataUsage".equals(kind)||"alertSettings".equals(kind)||"focusReply".equals(kind)||"focusJobs".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
-                        if(kind.startsWith("cast")){castCommand(s,msg);continue;}
                         if("routeConfig".equals(kind)){
                             if(!remote){
                                 try{
@@ -809,14 +708,6 @@ final class Link {
                                 }
                                 catch(Exception e){routeNote="Chưa lưu được cấu hình Internet.";}
                                 publish();
-                            }
-                            continue;
-                        }
-                        if(kind.startsWith("screen")){
-                            if(s==live&&s.screen&&screenRoute(s)&&monitorOwner(s.id,msg.optString("scope"))&&
-                                !s.screenRid.isEmpty()&&s.screenRid.equals(msg.optString("rid"))){
-                                if("screenEnded".equals(kind))s.screenRid="";
-                                msg.put("host",s.id);emit.accept(msg.toString());
                             }
                             continue;
                         }
@@ -860,7 +751,7 @@ final class Link {
                         if(offer.valid(ip)&&uiVisible&&!"error".equals(status)){manual=true;selected="";status="scanning";display="";}
                         else{invitation=null;manual=false;}
                     }
-                    if(wasOnline){media.clear(true);live=null;terminal.accept(s,null);stats=null;clearChallenge();resetRoute();if(s==castPeer){CastService.stop("");castEnded(castToken,"Đã mất kết nối.");}if(!working){status="reconnecting";error="";}}
+                    if(wasOnline){media.clear(true);live=null;stats=null;clearChallenge();resetRoute();if(!working){status="reconnecting";error="";}}
                     if(!wasOnline&&(s!=null&&s==handshaking||handshaking==null&&via.equals(joining))){
                         handshaking=null;working=false;joining="";retryAt=now()+(remote?0:1000);
                         if(remote){
@@ -882,7 +773,7 @@ final class Link {
         prefs.edit().putString("pin."+s.id,s.pin).putString("name."+s.id,display).putString("last",s.id).putString("mode."+s.id,mode).putLong("used."+s.id,System.currentTimeMillis()).apply();
         resetRoute();clearChallenge();
         Session old=live;if(old!=null&&old!=s)media.clear(true);live=s;handshaking=null;working=false;stats=null;error="";status="online";code="";joining="";
-        if(old!=null&&old!=live){terminal.accept(old,null);pool.execute(old::close);}
+        if(old!=null&&old!=live){pool.execute(old::close);}
         transmit(obj("op","sync"));
     }
     private static void nap(long ms){try{Thread.sleep(ms);}catch(InterruptedException ignored){}}

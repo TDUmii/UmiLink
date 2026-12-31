@@ -105,8 +105,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     private readonly LiveHistory historyFeed=new();
     private readonly SteerLane steeringLane=new();
     private readonly MediaDeltas mediaDeltas=new();
-    public bool Delivering=>!modeLocks.IsEmpty||steeringLane.Any||timedInputs.Any||wakeups.Any||ThreadBatchBusy||Volatile.Read(ref managing)!=0;
-    private readonly SemaphoreSlim mutations = new(1,1);
+    public bool Delivering=>mutations.Busy||!modeLocks.IsEmpty||steeringLane.Any||timedInputs.Any||wakeups.Any||ThreadBatchBusy||Volatile.Read(ref managing)!=0;
+    private readonly ChatOperations mutations=new();
     private readonly SemaphoreSlim boot = new(1,1);
     private readonly SemaphoreSlim indexing = new(1,1);
     private volatile Folder[] listed=[];
@@ -181,15 +181,13 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     private Folder Project(string id) => Projects().FirstOrDefault(f=>f.Id==id) ?? throw new InvalidOperationException("Dự án chưa được chia sẻ trên PC.");
     public async Task UpdateAccess(Action update)
     {
-        await mutations.WaitAsync();
-        try
+        using(await mutations.Enter())
         {
             update(); RestrictSchedules(); sessionFiles.Clear();activity.Clear();desktopActive=[]; Interlocked.Increment(ref revision);trackedInputs.Clear();choiceConfirmation.Clear();historyFeed.Reset();
             if(!storage.Current.Library){listed=[];libraryReady=false;desktopCard=null;threadTitles.Clear();}
             else listed=listed.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal)).ToArray();
             Refresh();
         }
-        finally { mutations.Release(); }
     }
     private bool Own(string id) => storage.Current.Own.Contains(id);
     private void Remember(string thread, Folder f)
@@ -240,8 +238,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             var page=await rpc.Request("thread/list",new {limit=100,archived,cursor=cursor==""?null:cursor,sourceKinds=Sources,
                 modelProviders=Array.Empty<string>(),sortKey="updated_at",useStateDbOnly=true});
             var view=DesktopLibrary.Build(layout,storage.Current.Folders,page,archived,Own);
-            await mutations.WaitAsync();
-            try
+            using(await mutations.Enter())
             {
                 if(!allowed()||!storage.Current.Library||revision!=before)return;
                 var automatic=view.Folders.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal));
@@ -254,7 +251,6 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 if(dirty)Refresh();
                 send(new {kind="library",rid,archived,append=cursor!="",view.Groups,view.Sections,view.Rows,view.Cursor,revision});
             }
-            finally{mutations.Release();}
         }
         finally{indexing.Release();}
     }
@@ -370,13 +366,19 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 return;
             }
 
-            await mutations.WaitAsync();
-            try
+            if(op is not ("send" or "steer" or "decision" or "stop"))throw new InvalidOperationException("Thao tác không được hỗ trợ.");
+            // A new Desktop thread has a unique request ID, not a native thread ID yet.
+            var lane=id!=""?id:p.Is("desktop")?"new:"+rid:"";
+            using(await mutations.Enter(lane,stopQuestions.Token))
             {
-                if (!allowed()) return;
+                if(actor!=WindowsOwner&&(op is "send" or "steer"))await Task.Yield();
+                if(!allowed()||stopQuestions.IsCancellationRequested)return;
                 f=Project(project);
                 if(changingThreads.ContainsKey(id))throw new InvalidOperationException("PC đang cập nhật hội thoại này. Hãy mở lại khi xong.");
-                if (id!="") await CheckScope(id,f);
+                // Existing Desktop sends validate project, thread identity and
+                // archive status in CheckDesktopThread below. Avoid a duplicate RPC.
+                var direct=(op is "send" or "steer")&&p.Is("desktop")&&!active.ContainsKey(id)&&Authorized(actor,remote);
+                if(id!=""&&!direct)await CheckScope(id,f);
                 if(ScheduledWriter(id)&&!Authorized(actor,remote))throw PermissionRequired();
                 if (op=="stop")
                 {
@@ -391,7 +393,6 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     if(allowed())send(new {kind="decisionAck",rid,ticket=p.Str("ticket",60),accepted=p.Is("accept")});
                     return;
                 }
-                if (op!="send" && op!="steer") throw new InvalidOperationException("Thao tác không được hỗ trợ.");
                 var text=p.Str("text",24001).Trim();
                 if (text.Length is 0 or >24000 || rid.Length<8) throw new InvalidOperationException("Tin nhắn cần từ 1 đến 24.000 ký tự.");
                 if (!Directory.Exists(f.Path)) throw new InvalidOperationException("Không tìm thấy thư mục dự án trên PC.");
@@ -400,7 +401,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 var input=Attachment.Input(p,text);
                 if(p.Is("fork"))throw new InvalidOperationException("Đã bỏ chế độ tạo nhánh. Hãy cập nhật Umi Link trên điện thoại.");
                 bool permit()=>allowed()&&Authorized(actor,remote)&&Projects().Contains(f);
-                if(permit()&&p.Is("desktop")&&!active.ContainsKey(id))
+                if(direct&&permit()&&!active.ContainsKey(id))
                 {
                     if(localWriters.ContainsKey(id)&&!ScheduledWriter(id))throw new InvalidOperationException("Đang trả hội thoại về Codex PC. Hãy gửi lại sau vài giây.");
                     if(op=="steer"&&id=="")throw new InvalidOperationException("Hãy mở hội thoại đang chạy.");
@@ -437,9 +438,9 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                         if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=false,steering=true});
                         _=FinishSteer(id,rid,project,follow,allowed,send);
                     }else{
-                        var key=await EnqueueDesktop(id,rid,input);
-                        if(Authorized(actor,remote)&&Projects().Contains(f))TrackDirect(id,rid,f,actor,remote,key,"",input,false);
-                        if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=true,steering=false});
+                        var key=await SubmitManual(id,rid,input,permit);
+                        if(key!=""&&Authorized(actor,remote)&&Projects().Contains(f))TrackDirect(id,rid,f,actor,remote,key,"",input,false);
+                        if(allowed())send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=key!="",steering=false});
                     }
                     Broadcast?.Invoke(new {kind="changed",project,thread=id});
                     return;
@@ -459,7 +460,6 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 }
                 await StartBasic(p,f,id,rid,text,input,allowed,send);
             }
-            finally { mutations.Release(); }
         }
         catch(Exception ex)
         {

@@ -8,24 +8,27 @@ namespace UmiLink;
 // A separate stdio reader sees Desktop-owned live turns as "interrupted".
 // Recognize only lifecycle rows in paths supplied by Codex. Never return raw
 // events, arguments, reasoning, messages or other session contents to clients.
-internal sealed class DesktopActivity
+internal sealed partial class DesktopActivity
 {
     private sealed record Entry(string Path,long Size,long Modified,string Turn);
     private readonly ConcurrentDictionary<string,Entry> known=new();
-    private readonly object gate=new();
+    private readonly object[] gates=Enumerable.Range(0,32).Select(_=>new object()).ToArray();
     private const int Block=65536,Overlap=2048;
-    private static readonly Regex Marker=new(@"\A\{""timestamp"":""[^""]{10,45}"",(?:""ordinal"":\d+,)?""type"":""event_msg"",""payload"":\{""type"":""(task_started|task_complete|turn_aborted)""",
-        RegexOptions.CultureInvariant|RegexOptions.NonBacktracking);
-    private static readonly Regex Id=new(@"""turn_id"":""([A-Za-z0-9_-]{8,110})""",RegexOptions.CultureInvariant|RegexOptions.NonBacktracking);
+    [GeneratedRegex(@"\A\{""timestamp"":""[^""]{10,45}"",(?:""ordinal"":\d+,)?""type"":""event_msg"",""payload"":\{""type"":""(task_started|task_complete|turn_aborted)""",RegexOptions.CultureInvariant)]
+    private static partial Regex Marker();
+    [GeneratedRegex(@"""turn_id"":""([A-Za-z0-9_-]{8,110})""",RegexOptions.CultureInvariant)]
+    private static partial Regex Id();
 
     internal static string? Lifecycle(ReadOnlySpan<byte> line)
     {
         if(line.Length<50||!line.StartsWith("{\"timestamp\":"u8)||line[..Math.Min(180,line.Length)].IndexOf("\"event_msg\""u8)<0)return null;
-        string prefix=Encoding.UTF8.GetString(line[..Math.Min(Overlap,line.Length)]);
-        var kind=Marker.Match(prefix);
+        var head=line[..Math.Min(Overlap,line.Length)];
+        if(head.IndexOf("\"task_started\""u8)<0&&head.IndexOf("\"task_complete\""u8)<0&&head.IndexOf("\"turn_aborted\""u8)<0)return null;
+        string prefix=Encoding.UTF8.GetString(head);
+        var kind=Marker().Match(prefix);
         if(!kind.Success)return null;
         if(kind.Groups[1].Value!="task_started")return "";
-        var turn=Id.Match(prefix);
+        var turn=Id().Match(prefix);
         return turn.Success?turn.Groups[1].Value:null;
     }
     private static string Tail(FileStream file,long size,Entry? prior)
@@ -64,7 +67,7 @@ internal sealed class DesktopActivity
             var file=new FileInfo(path);
             if(!file.Exists||file.LinkTarget!=null||file.LastWriteTimeUtc<DateTime.UtcNow.AddHours(-36))return "";
             long modified=file.LastWriteTimeUtc.Ticks,size=file.Length;
-            lock(gate){
+            lock(gates[thread.GetHashCode()&(gates.Length-1)]){
                 known.TryGetValue(thread,out var prior);
                 if(prior!=null&&prior.Path==path&&prior.Modified==modified&&prior.Size==size)return prior.Turn;
                 if(prior!=null&&(prior.Path!=path||size<=prior.Size||modified<prior.Modified))prior=null;

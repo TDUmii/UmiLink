@@ -12,9 +12,7 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
     public bool SupportsControls {get;init;}
     public bool SupportsMonitor {get;init;}
     public bool SupportsScreenshot {get;init;}
-    public bool SupportsScreen {get;init;}
     internal readonly MonitorSession Monitor=new();
-    public bool SupportsTerminal {get;init;}
     public bool SupportsBoundInternet {get;init;}
     public string SessionId {get;} = Json.Id();
     internal string AccessRevision {get;set;}=Json.Id();
@@ -39,16 +37,13 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
     private int closed;
     private object? measured;
     private long buffered;
-    public event Action<Wire,JsonElement>? Quick;
-    public event Action<Wire,byte[]>? Video;
-    public bool VideoEnabled {get;set;}
     public bool Open => Volatile.Read(ref closed)==0;
     public event Action? Stats;
     public object View()
     {
         lock (gate)
         {
-            return new {kid=Kid,name=Name,via=Via,boundInternet=SupportsBoundInternet,terminal=SupportsTerminal,ip=Via=="wifi"?Address:"", rtt=recent.Count==0?(double?)null:recent.Last(),
+            return new {kid=Kid,name=Name,via=Via,boundInternet=SupportsBoundInternet,ip=Via=="wifi"?Address:"", rtt=recent.Count==0?(double?)null:recent.Last(),
                 series=recent.ToArray(),testing,count=testing?samples.Count:0,measured};
         }
     }
@@ -102,18 +97,23 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
         });
         var ping=Task.Run(PingLoop);
         int requests=0;
+        async Task Dispatch(JsonElement p,bool ordered)
+        {
+            try{
+                // Register a chat submission in wire order before reading
+                // the next packet. Other work must not stall the ping reader.
+                if(!ordered)await Task.Yield();
+                await handle(p);
+            }catch(Exception){/* A closed peer cannot receive a response. */}
+            finally{Interlocked.Decrement(ref requests);}
+        }
         try
         {
             while (!token.IsCancellationRequested)
             {
-                var raw=await Receive(tls,token,VideoEnabled?2000040:MaximumJson);
-                if(raw[0]==0x55&&raw[1]==0x41)
-                {
-                    if(VideoEnabled&&raw.Length>20&&raw[2]==1)Video?.Invoke(this,raw);
-                    continue;
-                }
-                var p=Parse(raw);
-                switch(p.Str("op",32))
+                var p=await Read(tls,token,MaximumJson);
+                var op=p.Str("op",32);
+                switch(op)
                 {
                     case "pong":
                         lock(gate)
@@ -124,15 +124,21 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
                     // A receipt changes the authorization state used by the next sync.
                     // Keep it in wire order without serializing long Codex operations.
                     case "mediaStart":case "mediaPull":case "mediaStop":
-                    case "screenStart":case "screenPull":case "screenInput":case "screenStop":
                     case "routeSaved": await handle(p);break;
                     case "benchmark": Benchmark(); break;
-                    case "castStatus":
-                        Quick?.Invoke(this,p);break;
                     case "bye": return;
                     default:
-                        if(Interlocked.Increment(ref requests)>12) throw new InvalidDataException();
-                        _=Task.Run(async ()=> { try {await handle(p);} catch { } finally {Interlocked.Decrement(ref requests);} });
+                        var ordered=op is "send" or "steer";
+                        var priority=ordered||op is "stop" or "decision";
+                        // Leave room for messages and answers when opening
+                        // many histories. Reject just the excess operation.
+                        if(Interlocked.Increment(ref requests)>(priority?16:12)){
+                            Interlocked.Decrement(ref requests);
+                            Send(new{kind="error",op,rid=p.Str("rid",80),thread=p.Str("thread",110),
+                                message="PC đang xử lý nhiều yêu cầu. Thao tác này chưa được gửi."});
+                            break;
+                        }
+                        _=Dispatch(p,ordered);
                         break;
                 }
             }

@@ -17,6 +17,24 @@ public sealed class DeliveryTests : IDisposable
         b.Store(owner,folder,thread,"Nội dung tin mẫu",now+60_000,request??Id(),remote);
     private static JsonElement Element(object o)=>JsonSerializer.SerializeToElement(o,Json.Options);
     [Fact]
+    public void LostManualAcknowledgementNeedsASingleExactMatchEvenWithAnImage()
+    {
+        var client=Id();
+        object[] input=[new{type="text",text="example"},new{type="image",url="data:image/jpeg;base64,QUJD"}];
+        object Row(string rid,string key,object[] parts)=>new{id=key,clientUserMessageId=rid,input=parts};
+        var same=Row(client,"key",input);
+        string Find(params object[] rows)=>QueuedInputs.Recover(Element(new{data=rows}),client,input);
+        Assert.Equal("key",Find(same));
+        Assert.Empty(Find());
+        Assert.Empty(Find(Row(Id(),"key",input)));
+        Assert.Empty(Find(same,same));
+        Assert.Empty(Find(Row(client,"key",[input[0]])));
+        Assert.Empty(Find(Row(client,"key",[input[0],new{type="image",url="data:image/jpeg;base64,MDEy"}])));
+        Assert.Empty(Find(Row(client,new string('a',161),input)));
+        Assert.Empty(QueuedInputs.Recover(Element(new{data=new[]{same},nextCursor="more"}),client,input));
+    }
+
+    [Fact]
     public void QueueReceiptMustBelongToTheExactSend()
     {
         var id=Id(); var a=Element(new {queuedSubmission=new {clientUserMessageId=id,id="q",input=new[]{new {type="text",text="a"}}}});
@@ -280,6 +298,74 @@ public sealed class DeliveryTests : IDisposable
         Assert.False(lanes.Any);
         Assert.True(lanes.TryRun("fast",()=>Task.CompletedTask));
     }
+    [Fact]
+    public async Task DifferentChatsRunIndependentlyButTheSameChatIsOrdered()
+    {
+        var gate=new ChatOperations();
+        using var first=await gate.Enter("A");
+        var second=gate.Enter("a");
+        Assert.False(second.IsCompleted);
+        using var other=await gate.Enter("B").WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(gate.Busy);
+        first.Dispose();
+        using var next=await second.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(gate.Busy);
+        other.Dispose();next.Dispose();
+        Assert.False(gate.Busy);
+    }
+
+    [Fact]
+    public async Task ProjectChangesFenceOlderAndNewerChatWritesIncludingCancelledWaiters()
+    {
+        var gate=new ChatOperations();
+        using var a=await gate.Enter("A");using var b=await gate.Enter("B");
+        using var stop=new CancellationTokenSource();
+        var cancelled=gate.Enter("A",stop.Token);
+        var earlier=gate.Enter("A");
+        var update=gate.Enter();
+        var later=gate.Enter("C");
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>cancelled);
+        Assert.False(earlier.IsCompleted);Assert.False(update.IsCompleted);Assert.False(later.IsCompleted);
+        a.Dispose();
+        using(var held=await earlier.WaitAsync(TimeSpan.FromSeconds(2))){
+            b.Dispose();Assert.False(update.IsCompleted);
+        }
+        using(var guard=await update.WaitAsync(TimeSpan.FromSeconds(2)))Assert.False(later.IsCompleted);
+        using(var last=await later.WaitAsync(TimeSpan.FromSeconds(2)))Assert.True(gate.Busy);
+        Assert.False(gate.Busy);
+    }
+
+    [Fact]
+    public async Task ACancelledAccessChangeStillRespectsThePreviousWrite()
+    {
+        var gate=new ChatOperations();
+        using var first=await gate.Enter("A");
+        using var stop=new CancellationTokenSource();
+        var update=gate.Enter("",stop.Token);
+        var after=gate.Enter("other");
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>update);
+        Assert.False(after.IsCompleted);
+        first.Dispose();
+        using var granted=await after.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public void IdleScheduleSleepsUntilSignalledAndChecksNearDeadlinesPrecisely()
+    {
+        var book=Open();
+        Assert.Equal(30000,book.NextCheck());
+        var j=Add(book);
+        Assert.Equal(1000,book.NextCheck());
+        now=j.Due-110;
+        Assert.Equal(110,book.NextCheck());
+        now=j.Due;
+        Assert.Equal(50,book.NextCheck());
+        book.Cancel(owner,j.Id,j.Revision);
+        Assert.Equal(30000,book.NextCheck());
+    }
+
     [Fact]
     public void ValidateTimeAndTextBeforeScheduling()
     {

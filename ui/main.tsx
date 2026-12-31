@@ -6,7 +6,6 @@ import {Mobile} from './Mobile'
 import {Chat} from './Chat'
 import {ReplySheet} from './Replies'
 import './replies.css'
-import {CastConsent} from './Cast'
 import {QuotaBar} from './Quota'
 import type {Alerts,Quota} from './link'
 import {Brand,IconButton} from './Shared'
@@ -20,9 +19,7 @@ import './conversation.css'
 import './media.css'
 import './thread-actions.css'
 import {ThreadJobCenter} from './ThreadJobs'
-import {TerminalConsent} from './Terminal'
 import {AccessConsent} from './PcAccess'
-import './terminal.css'
 import type {Controls} from './link'
 
 function App(){
@@ -99,12 +96,10 @@ function App(){
  </ThreadJobCenter>
  return <div className={'app '+(mobile?'mobile':'desktop')+(light?' light':'')}>
   {mobile&&phone?<Mobile quota={quota} shareQuota={shareQuota} controls={controls} phone={phone} state={state} page={page} go={go} light={light} theme={mode} inChat={detail} back={()=>setDetail(true)} alerts={alerts}>
-    <CastConsent phone={phone}/>
     {chat}
    </Mobile>:pc?<Desktop pc={pc} state={state} page={page} go={go} usbBusy={usbBusy} light={light} theme={mode} choose={choose} openReply={openReply} quota={quota}>{chat}</Desktop>:
     <div className="boot"><Brand/><LoaderCircle className="spin"/></div>}
   <ReplySheet key={host} state={state} online={online} ticket={reply} select={selectReply} close={()=>selectReply('')} notify={notify}/>
-  {!mobile&&<TerminalConsent/>}
   {!mobile&&pc?.accessRequest&&<AccessConsent key={pc.accessRequest.ticket} request={pc.accessRequest}/>}
   {notification&&<div role="status" className={'toast '+(notification.error?'error':'')}>{notification.error?<CircleAlert/>:<CircleCheck/>}<span>{notification.text}</span><IconButton label="Đóng thông báo" onClick={()=>toast(null)}><X/></IconButton></div>}
  </div>

@@ -1,5 +1,4 @@
 import {monitorPreviews} from './preview-monitor.mjs'
-import {screenPreviews} from './preview-screen.mjs'
 import {openBrowser,fixture} from '../tests/surfaces.mjs'
 import {mkdirSync} from 'node:fs'
 const out='.local/previews'
@@ -19,9 +18,10 @@ try{
   if(!mobile){
     await page.evaluate(()=>{
      const qa=window.qa
-     qa.pc.paired=[{kid:'example',name:'Android mẫu',added:Date.now(),internet:true,provisioned:true,power:true,registered:true,desktopChat:true}]
+     qa.pc.paired=[{kid:'example',name:'Android mẫu',added:Date.now(),internet:true,provisioned:true,power:true,registered:true,desktopChat:true,audio:true,screenshot:false}]
      qa.pc.network.links=[{kid:'example',name:'Android mẫu',ip:'',via:'remote',rtt:49.3,series:[58,55,51,52,50,47,53,58,63,59,53,47,49,54,58,50,52,49],testing:false,count:0,measured:null}]
      qa.pc.device.name='Android mẫu'
+     qa.pc.device.yogaConnected=true;qa.pc.yogaBound=true
      qa.message({...qa.pc})
     })
     await page.waitForTimeout(300)
@@ -103,7 +103,7 @@ try{
    await page.locator('.activity-toggle').click()
    await page.getByText('Mã thoát 0').waitFor()
    await page.waitForTimeout(300)
-   await page.screenshot({path:out+'/android-terminal.png'})
+   await page.screenshot({path:out+'/android-command.png'})
    await page.getByRole('button',{name:'Đóng',exact:true}).click()
    await page.locator('.effort-selector').click()
    await page.waitForTimeout(300)
@@ -135,7 +135,7 @@ try{
  }
  {
   const {page:p,faults}=await fixture(browser,393,867,true)
-  await p.evaluate(()=>window.qa.message({kind:'controls',desktopChat:true,terminal:true}))
+  await p.evaluate(()=>window.qa.message({kind:'controls',desktopChat:true}))
   await p.getByRole('button',{name:'Mở thanh bên',exact:true}).click()
   await p.locator('.lib-entry').first().click()
   await p.locator('.message.bot').waitFor()
@@ -174,7 +174,7 @@ try{
     const q=window.qa
     q.message({...q.phone,status:'scanning',via:'',selected:'',host:'',remoteEnabled:false,remoteAvailable:false})
     q.message({kind:'alertSettings',enabled:true,granted:true,background:true,running:false})
-    q.message({kind:'deviceStatus',android:'15',xiaomi:true,battery:true,secure:true,restricted:false,appLock:true,touch:false,casting:false,root:'unknown'})
+    q.message({kind:'deviceStatus',android:'15',xiaomi:true,battery:true,secure:true,restricted:false,appLock:true})
    })
    await p.locator('.mobile-nav').getByText('Cài đặt').click()
    await p.evaluate(()=>{
@@ -201,16 +201,15 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.13.0',latest:'1.13.0'}),mobile)
+  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.14.0',latest:'1.14.0'}),mobile)
   await snap(mobile?'android-updates':'windows-updates')
   if(!mobile){
-    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.9.0',latest:'1.13.0',size:83000000}))
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.9.0',latest:'1.14.0',size:83000000}))
     await snap('windows-available')
   }
   if(faults.length)throw Error(faults.join('\n'))
   await p.close()
  }
  await monitorPreviews(browser,out)
- await screenPreviews(browser,out)
  console.log('Offline preview with sample data in '+out)
 }finally{await browser.close()}

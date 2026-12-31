@@ -40,7 +40,7 @@ internal static class Json
 }
 
 internal record Folder(string Id, string Name, string Path, bool Write);
-internal record Trust(string Kid, string Name, long Added,bool Internet=false,bool Power=false,string Rendezvous="",string PowerKey="",string InternetKey="",bool Provisioned=false,bool DesktopChat=false,bool Terminal=false,int Held=0,bool Audio=false,bool Screenshot=false,bool Screen=false);
+internal record Trust(string Kid, string Name, long Added,bool Internet=false,bool Power=false,string Rendezvous="",string PowerKey="",string InternetKey="",bool Provisioned=false,bool DesktopChat=false,int Held=0,bool Audio=false,bool Screenshot=false);
 internal record Prefs
 {
     public string Name { get; init; } = Environment.MachineName;
@@ -78,8 +78,15 @@ internal sealed class Storage : IDisposable
         Dir = dir;
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, "prefs.dat");
-        if (File.Exists(file))
-            _prefs = JsonSerializer.Deserialize<Prefs>(Load(file), Json.Options) ?? throw new IOException("Không đọc được cài đặt.");
+        if (File.Exists(file)){
+            var bytes=Load(file);
+            try{
+                var saved=JsonSerializer.Deserialize<Prefs>(bytes,Json.Options)??throw new IOException("Không đọc được cài đặt.");
+                // Bits 2 and 64 belonged to controls that no longer exist.
+                // Keep all other grants, including suspended ones, byte-for-byte.
+                _prefs=saved with{Paired=saved.Paired.Select(d=>d with{Held=d.Held&~66}).ToArray()};
+            }finally{CryptographicOperations.ZeroMemory(bytes);}
+        }
         else
         {
             string workspace = Path.Combine(dir, "Workspace");

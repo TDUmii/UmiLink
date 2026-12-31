@@ -53,7 +53,7 @@ export function RemoteGuide({pc,pair,close,advanced,initial}:Props){
    phase==='retry'?problem||'Đang thử lại. Kiểm tra kết nối Internet của PC.':'Đang mở đường hầm…'
  const routeHint=through?'Điện thoại này đang sử dụng Internet.':usable?'Trên điện thoại, mở Kết nối → Internet để thử ngay, kể cả khi đang ở nhà.':
    checking?phaseText:!current?(r.fixedHost?'Giữ nguyên tên miền riêng của máy.':'Umi Link tự mở đường hầm khi chạy. Không cần mở cổng trên router.'):undefined
- return <Sheet title="Dùng từ xa" close={close} icon={<Globe2/>}>
+ return <Sheet title="Dùng Internet" close={close} icon={<Globe2/>}>
   <div className="remote-guide">
    {pc.paired.length>0&&<div className="route-choice" role="group" aria-label="Điện thoại dùng từ xa">
     {pc.paired.map(d=>{

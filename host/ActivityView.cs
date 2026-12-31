@@ -54,7 +54,7 @@ internal static class ActivityView
     }
     internal static Detail Describe(JsonElement item)
     {
-        if(item.Str("type")!="commandExecution")throw new InvalidOperationException("Hoạt động này không phải lệnh terminal.");
+        if(item.Str("type")!="commandExecution")throw new InvalidOperationException("Hoạt động này không có lệnh Codex để xem.");
         var command=Clean(item.Str("command",65536));
         var raw=item.Get("aggregatedOutput");
         var output=raw.ValueKind==JsonValueKind.String?raw.GetString()??"":"";

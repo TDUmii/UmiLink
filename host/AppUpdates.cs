@@ -80,7 +80,7 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
                 else if(action=="check"&&phase!="ready")await Check(false);
                 else if(action=="download"&&phase=="available"&&release?.Code>ReleaseManifest.CurrentCode&&signed!=null)await Download(release,signed);
                 else if(action=="apply"&&phase=="ready"&&release?.Code>ReleaseManifest.CurrentCode&&staging!=""){
-                    if(busy()){State("ready","Hãy đợi tác vụ, lệnh nguồn hoặc phiên chiếu kết thúc.",100);return;}
+                    if(busy()){State("ready","Hãy đợi tác vụ Codex hoặc lệnh nguồn kết thúc.",100);return;}
                     State("installing");
                     await UpdateInstaller.Prepare(staging,busy,stop.Token);
                     quit();

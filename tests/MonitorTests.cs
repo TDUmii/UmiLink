@@ -9,7 +9,7 @@ public sealed class MonitorTests(ITestOutputHelper log)
 {
     [Fact] public void CaptureIsNotAnAudioOrDesktopGrantAndEachClickNeedsAnUnusedLiveTicket()
     {
-        var before=new Trust("device","Phone",0,DesktopChat:true,Audio:true,Terminal:true,Power:true);
+        var before=new Trust("device","Phone",0,DesktopChat:true,Audio:true,Power:true);
         Assert.False(before.Screenshot);
         var allowed=DeviceAccess.Set(before,"screenshot",true);
         Assert.True(allowed.Screenshot);

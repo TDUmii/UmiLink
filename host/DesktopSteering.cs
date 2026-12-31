@@ -291,7 +291,9 @@ internal sealed partial class CodexEngine
         bool eligible=specific&&Current();
         if(!eligible&&!queueIfBusy)return "notSent";
         if(!Valid())return "notSent";
-        try{
+        // Current clients allow a queue. Verify the exact ID and content
+        // after adding it; a second, earlier list cannot make that safer.
+        if(!queueIfBusy)try{
             var existing=await rpc.Request("thread/queue/list",new{threadId=id,limit=1},6);
             if(existing.Get("data").ValueKind!=JsonValueKind.Array)return "notSent";
             eligible=eligible&&!existing.Values("data").Any()&&Current();
@@ -303,8 +305,8 @@ internal sealed partial class CodexEngine
             // Do not add again when an acknowledgement may have been lost.
             try{
                 var list=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},7);
-                queuedId=list.Values("data").Single(q=>q.Str("clientUserMessageId")==client).Str("id",160);
-                if(queuedId=="")return "review";
+                queuedId=QueuedInputs.Recover(list,client,input);
+                if(queuedId=="")throw new IOException();
             }catch(Exception){
                 try{var found=await Receipt(id,client);if(found!="")return found==turn?"steered":"accepted";}
                 catch(Exception){}
@@ -328,6 +330,7 @@ internal sealed partial class CodexEngine
                     try{attempted=SteerOnDesktop(title,text,Current,Reserve,false);}
                     finally{desktopInput.Release();}
                 }
+                if(queueIfBusy&&!attempted&&!invoked){observe(queuedId,true);return "queued";}
                 if(attempted||queueIfBusy||invoked)break;
                 await Task.Delay(i<2?150:300,stopQuestions.Token);
             }

@@ -35,7 +35,12 @@ internal sealed partial class CodexEngine
         schedule?.Revoke(actor,remoteOnly);
         ScheduleChanged();
     }
-    private void ScheduleChanged()=>Broadcast?.Invoke(new {kind="scheduleChanged"});
+    private readonly SemaphoreSlim scheduleChanged=new(0,1);
+    private void ScheduleChanged()
+    {
+        try{scheduleChanged.Release();}catch(SemaphoreFullException){}
+        Broadcast?.Invoke(new {kind="scheduleChanged"});
+    }
     private MessageSchedule Book=>schedule??throw new InvalidOperationException("Không đọc được lịch hẹn trên máy tính. Hãy mở lại Umi Link trên PC.");
     private void ScheduleView(string actor,string rid,Action<object> send,string saved="")
     {
@@ -59,8 +64,7 @@ internal sealed partial class CodexEngine
             if(allowed()&&Authorized(actor,remote))send(new {kind="scheduledDetail",rid,row.Id,row.Revision,row.Text,row.Thread,row.Project});
             return;
         }
-        await mutations.WaitAsync();
-        try
+        using(await mutations.Enter())
         {
             if(!allowed()||!Authorized(actor,remote))return;
             // The local PC may manage phone timers. Recover the authenticated
@@ -86,7 +90,6 @@ internal sealed partial class CodexEngine
             if(!Authorized(owner,needsInternet)){Book.Revoke(owner,needsInternet);throw PermissionRequired();}
             ScheduleView(actor,rid,send,job.Id);ScheduleChanged();
         }
-        finally{mutations.Release();}
     }
     private readonly ScheduleLanes timedInputs=new(8),receiptChecks=new(8),wakeups=new(MessageSchedule.Limit);
     private readonly SemaphoreSlim checkQueue=new(0,1);
@@ -116,7 +119,7 @@ internal sealed partial class CodexEngine
             }
             catch(OperationCanceledException) when(stop.IsCancellationRequested){return;}
             catch(Exception){/* Never log scheduled text or forward it to other devices. */}
-            try{await Task.Delay(timedInputs.Any?80:300,stop);}catch(OperationCanceledException){return;}
+            try{await scheduleChanged.WaitAsync(schedule.NextCheck(),stop);}catch(OperationCanceledException){return;}
         }
     }
     private async Task DeliverReady(MessageSchedule.Job? job,CancellationToken stop)
@@ -269,9 +272,18 @@ internal sealed partial class CodexEngine
     }
     // A short-lived creator saves just the name. It must release its writer
     // before the first prompt is queued for the official Desktop client.
+    private readonly SemaphoreSlim newWriters=new(2,2);
     private async Task<string> NewDesktopChat(Folder f,string title,ModelOptions model,string effort,string tier,Func<bool> allowed)
     {
-        using var seed=new CodexRpc();
+        await newWriters.WaitAsync(stopQuestions.Token);
+        try{
+            if(!allowed())throw PermissionRequired();
+            return await SeedDesktopChat(f,title,model,effort,tier,allowed);
+        }finally{newWriters.Release();}
+    }
+    private async Task<string> SeedDesktopChat(Folder f,string title,ModelOptions model,string effort,string tier,Func<bool> allowed)
+    {
+        await using var seed=new CodexRpc();
         await seed.Start(storage.Dir);
         if(!allowed())throw PermissionRequired();
         var args=new Dictionary<string,object?> {["cwd"]=f.Path,["sandbox"]="danger-full-access",["approvalPolicy"]="never",["approvalsReviewer"]="user"};
@@ -292,6 +304,23 @@ internal sealed partial class CodexEngine
         }
         catch(InvalidOperationException e) when(e.Message.Contains("method",StringComparison.OrdinalIgnoreCase)||e.Message.Contains("experimental",StringComparison.OrdinalIgnoreCase))
         {throw new InvalidOperationException("Hãy cập nhật Codex trên PC để dùng chung cuộc trò chuyện.");}
+    }
+    // An interrupted queue/add may already have committed. Look up the exact
+    // submission once. Never retry the write or match on preview text alone.
+    private async Task<string> SubmitManual(string id,string rid,object[] input,Func<bool> allowed)
+    {
+        try{return await EnqueueDesktop(id,rid,input);}
+        catch(Exception e)when(e is IOException or TimeoutException){
+            if(!allowed())throw;
+            try{
+                var snapshot=await rpc.Request("thread/queue/list",new{threadId=id,limit=100},5);
+                if(!allowed())throw PermissionRequired();
+                var key=QueuedInputs.Recover(snapshot,rid,input);
+                if(key!="")return key;
+                if(await Receipt(id,rid)!=""&&allowed())return ""; // Already consumed.
+            }catch(Exception){/* Keep the original result uncertain. */}
+            throw new IOException("Chưa xác nhận được tin gửi. Hãy kiểm tra chat và hàng đợi trước khi gửi lại.");
+        }
     }
     internal static bool ValidReceipt(JsonElement reply,string rid)=>rid!=""&&reply.Get("queuedSubmission").Str("clientUserMessageId",100)==rid&&reply.Get("queuedSubmission").Str("id")!="";
     internal sealed record QueuedView(string Client,string Text,bool CanSteer=false);

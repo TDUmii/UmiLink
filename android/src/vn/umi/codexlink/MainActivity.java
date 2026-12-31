@@ -8,7 +8,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.media.projection.MediaProjectionManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.*;
@@ -29,20 +28,17 @@ public final class MainActivity extends Activity {
     private int savedDecor,savedBars;
     private Link link;
     private PowerAuth powerAuth;
-    private PhoneTerminal terminal;
     private DeviceTools deviceTools;
     private AppUpdates updates;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService control=Executors.newSingleThreadExecutor();
     private volatile boolean ready,dead;
     private AppStorage storage;
-    private String projecting="",castQuality="";
     private final Runnable pause=this::pauseIfHidden;
     boolean bridgeReady(){return ready&&!dead;}
-    void pauseIfHidden(){if(!visible&&link!=null&&!CastService.active()&&projecting.isEmpty()&&!alerts.holding())link.foreground(false);}
+    void pauseIfHidden(){if(!visible&&link!=null&&!alerts.holding())link.foreground(false);}
     void disconnectLink(){if(link!=null&&!dead)control.execute(()->link.action(Link.obj("op","disconnect")));}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(alerts!=null)alerts.tap(intent);}
-    private boolean castControl;
     private String imageRequest="",voiceRequest="";
     private void askVoice(String rid){
         if(!voiceRequest.isEmpty()||dead||!hasWindowFocus())return;
@@ -61,24 +57,8 @@ public final class MainActivity extends Activity {
         }
     }
     private final ExecutorService photos=Executors.newSingleThreadExecutor();
-    private void askProjection(JSONObject p){
-        if(dead||link==null||CastService.active()||!projecting.isEmpty()||!hasWindowFocus())return;
-        String token=p.optString("session");
-        if(token.isEmpty()||!link.acceptCast(token))return;
-        projecting=token;castQuality=p.optString("quality","balance");castControl=p.optBoolean("control")&&TouchService.available();
-        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},87);
-        else captureConsent();
-    }
-    private void captureConsent(){
-        if(projecting.isEmpty()||!link.castActive(projecting)){projecting="";return;}
-        MediaProjectionManager manager=getSystemService(MediaProjectionManager.class);
-        Intent consent=manager.createScreenCaptureIntent();
-        startActivityForResult(consent,88);
-    }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
         super.onRequestPermissionsResult(requestCode,permissions,results);
-        if(requestCode==87)captureConsent();
         if(alerts!=null)alerts.permission(requestCode);
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -103,13 +83,6 @@ public final class MainActivity extends Activity {
             });
             return;
         }
-        if(request!=88||projecting.isEmpty())return;
-        String token=projecting;projecting="";
-        if(result!=RESULT_OK||data==null||!link.castActive(token)){link.castEnded(token,"Đã hủy chia sẻ màn hình.");return;}
-        CastService.prepare(link);
-        try{startForegroundService(new Intent(this,CastService.class).putExtra("session",token).putExtra("grant",data)
-            .putExtra("profile",castQuality).putExtra("control",castControl));}
-        catch(RuntimeException e){link.castEnded(token,"Không khởi động được dịch vụ chiếu.");}
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -152,10 +125,8 @@ public final class MainActivity extends Activity {
         storage=new AppStorage(this,view);
         alerts=new ReplyAlerts(this);
         powerAuth=new PowerAuth(this);
-        link=new Link(this,this::emit,alerts::packet,(session,msg)->ui.post(()->{if(!dead&&!deviceTools.locked()&&visible)powerAuth.request(link,session,msg);}),
-            (session,msg)->ui.post(()->{if(!dead&&terminal!=null){if(msg==null)terminal.check();else terminal.receive(session,msg);}}));
+        link=new Link(this,this::emit,alerts::packet,(session,msg)->ui.post(()->{if(!dead&&!deviceTools.locked()&&visible)powerAuth.request(link,session,msg);}));
         updates=new AppUpdates(this,link.budget);
-        terminal=new PhoneTerminal(this,link);
         alerts.tap(getIntent());
         view.addJavascriptInterface(new Native(),"UmiAndroid");
         view.loadUrl(ORIGIN);
@@ -176,10 +147,9 @@ public final class MainActivity extends Activity {
                         ui.post(()->{
                             if(dead)return;
                             boolean owner=resumed&&isInteractive()&&link.monitorOwner(p.optString("_pc"),p.optString("scope"));
-                            boolean enable=owner&&p.optBoolean("full"),screen=p.optBoolean("screen");
-                            boolean saving=owner&&!screen&&p.optBoolean("saving");
+                            boolean enable=owner&&p.optBoolean("full");
+                            boolean saving=owner&&p.optBoolean("saving");
                             link.monitorSaving(saving?p.optString("scope"):"");
-                            deviceTools.privateScreen(enable&&screen);
                             deskDisplay(enable,p.optString("rotation"),!saving||p.optBoolean("keepAwake"));
                             if(enable)watchBattery(p.optString("scope"));
                         });
@@ -217,10 +187,6 @@ public final class MainActivity extends Activity {
                             }
                         });return;
                     }
-                    if("castAccept".equals(op)){ui.post(()->askProjection(p));return;}
-                    if("castDecline".equals(op)){link.castEnded(p.optString("session"),"Điện thoại đã từ chối chia sẻ.");return;}
-                    if("castStop".equals(op)){CastService.stop("");return;}
-                    if("touchSettings".equals(op)){ui.post(()->deviceTools.handle(Link.obj("action","touch")));return;}
                     if("back".equals(op)){ui.post(()->moveTaskToBack(true));return;}
                     if("copy".equals(op)){
                         ui.post(()->{
@@ -321,8 +287,7 @@ public final class MainActivity extends Activity {
     void lockChanged(){
         if(deviceTools==null||dead)return;
         boolean interactive=visible&&!deviceTools.locked();
-        if(!interactive&&terminal!=null)terminal.cancel();
-        if(!interactive){deskDisplay(false,"",false);if(link!=null){link.monitorSaving("");link.stopScreen();}}
+        if(!interactive){deskDisplay(false,"",false);if(link!=null){link.monitorSaving("");}}
         if(link!=null)link.monitorForeground=interactive&&resumed;
         if(ready)emit(Link.obj("kind","monitorVisibility","visible",interactive&&resumed).toString());
         if(link!=null)link.visible(interactive);
@@ -337,14 +302,13 @@ public final class MainActivity extends Activity {
         if(deviceTools!=null)deviceTools.resumed();
     }
     @Override public void onPause(){
-        resumed=false;if(link!=null){link.monitorForeground=false;link.stopScreen();}
+        resumed=false;if(link!=null){link.monitorForeground=false;}
         if(link!=null)link.monitorSaving("");
         deskDisplay(false,"",false);
         if(ready)emit(Link.obj("kind","monitorVisibility","visible",false).toString());
         if(view!=null)view.onPause();super.onPause();
     }
     @Override public void onStop(){
-        if(terminal!=null)terminal.cancel();
         visible=false;if(deviceTools!=null)deviceTools.hidden();if(link!=null)link.visible(false);if(alerts!=null)alerts.visible(false);
         super.onStop();ui.postDelayed(pause,20000);
     }
@@ -354,8 +318,7 @@ public final class MainActivity extends Activity {
         if(updates!=null)updates.close();
         if(deviceTools!=null)deviceTools.destroy();
         if(powerAuth!=null)powerAuth.cancel();
-        if(terminal!=null)terminal.cancel();
-        if(alerts!=null)alerts.destroy();CastService.stop("");if(link!=null)link.close();if(view!=null){view.removeJavascriptInterface("UmiAndroid");view.destroy();}
+        if(alerts!=null)alerts.destroy();if(link!=null)link.close();if(view!=null){view.removeJavascriptInterface("UmiAndroid");view.destroy();}
         super.onDestroy();
     }
 }

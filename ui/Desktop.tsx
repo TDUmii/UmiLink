@@ -15,15 +15,14 @@ import {InternetRow,InternetSheet,DeviceName,DeviceRights,PowerBanner} from './C
 import {AndroidDownload,PairComputer} from './Pairing'
 import {Landscape} from './Artwork'
 import {UpdateNotice,UpdateButton,UpdateRow,UpdateSheet,useUpdates} from './Updates'
-import {MirrorPage} from './Mirror'
 import {QuotaBar} from './Quota'
 import type {Quota} from './link'
-import {MonitorSmartphone,MessageCircleQuestion,MessagesSquare as Conversation} from 'lucide-react'
+import {MessageCircleQuestion,MessagesSquare as Conversation} from 'lucide-react'
 import {send,usePackets,date,clock,ms,transport,type PC,type State,type Page,type Project} from './link'
 import {Badge,Brand,Button,Code,CopyLine,Dot,ErrorBox,GroupTitle,IconButton,Latency,PageHeader,ProgressLine,ProjectMode,Row,Sheet,Switch,TitleBar} from './Shared'
 
 interface Props {pc:PC;state:State;page:Page;go:(tab:Page)=>void;children:ReactNode;usbBusy:boolean;light:boolean;theme:()=>void;choose:(id:string)=>void;openReply:(ticket?:string)=>void;quota?:Quota}
-const tabs=[['home','Tổng quan',LayoutDashboard],['mirror','Điện thoại',MonitorSmartphone],['chats','Hội thoại',MessagesSquare],['projects','Dự án',FolderKanban],['devices','Thiết bị',Smartphone]] as const
+const tabs=[['home','Tổng quan',LayoutDashboard],['chats','Hội thoại',MessagesSquare],['projects','Dự án',FolderKanban],['devices','Thiết bị',Smartphone]] as const
 const setting=(key:string,value:unknown)=>send('setting',{key,value})
 
 export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,openReply,quota}:Props){
@@ -38,7 +37,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
  const updateWait=pc.power?{text:'Có lệnh nguồn đang đếm ngược. Chờ lệnh kết thúc hoặc hủy trước khi cài.',label:'Xem lệnh nguồn',show:()=>go('home')}:
    pendingTurn?{text:'Codex đang chờ bạn trả lời. Hãy xử lý yêu cầu trước khi mở lại Umi Link.',label:'Xem yêu cầu',show:()=>openReply(pendingTurn.ticket)}:
    inProgress?{text:'Umi Link đang chạy tác vụ. Chờ đến khi xong để cài bản mới.',label:'Xem hội thoại',show:()=>{choose(inProgress.project);go('chats')}}:
-   pc.cast.state!=='idle'||!['idle','error'].includes(pc.mirror.state)?{text:'Kết thúc phiên chiếu điện thoại trước khi cài bản mới.',label:'Xem phiên chiếu',show:()=>go('mirror')}:undefined
+   undefined
  const [at,setAt]=useState(Date.now())
  const [name,setName]=useState(pc.name)
  const [ip,setIp]=useState('')
@@ -56,8 +55,8 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
  usePackets(m=>{if(m.kind==='showUpdates'&&!waiting&&!overlay)openUpdates()})
  const isUSBon=pc.usb&&!pc.paused,usbReady=device.status==='ready'
  const yogaUSB=usbReady&&/^Lenovo YB1[-_]X90F$/i.test(device.name)
- const usbStatus=!isUSBon?'Đang tắt':yogaUSB?'Yoga Book · '+device.name:usbReady?device.name+(device.installed?' · Đã cài app':' · Chưa cài app'):
-  ({absent:'Chưa cắm điện thoại',unauthorized:'Chờ cho phép gỡ lỗi trên điện thoại',multiple:'Hãy cắm một điện thoại duy nhất',missing:'Cần Android Platform Tools',off:'Đang tắt',error:device.error} as Record<string,string>)[device.status]||'Đang kiểm tra…'
+ const usbStatus=!isUSBon?'Đang tắt':yogaUSB?'Yoga Book · '+device.name:usbReady?device.name+(device.yogaConnected?' · Yoga Book':device.installed?' · Đã cài app':' · Chưa cài app'):
+  ({absent:'Chưa cắm điện thoại',unauthorized:'Chờ cho phép gỡ lỗi trên điện thoại',multiple:'Chỉ cắm một điện thoại bên cạnh Yoga Book',missing:'Cần Android Platform Tools',off:'Đang tắt',error:device.error} as Record<string,string>)[device.status]||'Đang kiểm tra…'
  const lanStatus=!pc.lan||pc.paused?'Đang tắt':network.lanError||network.addresses.map(a=>a.name+' · '+a.ip).join(', ')||'Chưa có mạng nội bộ'
  useEffect(()=>{if(!opened)return;const t=setInterval(()=>setAt(Date.now()),1000);return()=>clearInterval(t)},[opened])
  useEffect(()=>{
@@ -93,7 +92,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    </aside>
  }
  const channels=<div className="panel channels">
-   <GroupTitle extra={pc.remote&&<button type="button" onClick={guide} className="text-link remote-guide-open"><Globe2/>Dùng từ xa<ChevronRight/></button>}>Đường truyền</GroupTitle>
+   <GroupTitle extra={pc.remote&&<button type="button" onClick={guide} className="text-link remote-guide-open"><Globe2/>Dùng Internet<ChevronRight/></button>}>Đường truyền</GroupTitle>
    <Row icon={<Usb/>} title="Cáp USB" sub={usbStatus} color="violet" end={<><IconButton label="Tùy chọn USB" onClick={showUSB}><Ellipsis/></IconButton><Switch label="Kết nối USB" disabled={pc.paused} value={isUSBon} set={v=>setting('usb',v)}/></>}/>
    <Row icon={<Wifi/>} title="Wi-Fi / LAN" sub={lanStatus} color="blue" end={<><IconButton label="Tùy chọn mạng" onClick={()=>modal('wifi')}><Ellipsis/></IconButton><Switch label="Phát hiện trong mạng LAN" disabled={pc.paused} value={pc.lan&&!pc.paused} set={v=>setting('lan',v)}/></>}/>
    <InternetRow pc={pc} open={start=>modal(start?'enableInternet':'internet')}/>
@@ -106,7 +105,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    <div className={'status-tag '+(online?'success':pc.paused?'gray':'')}><Dot pulse={!pc.paused} on={online}/>{online?'Đã kết nối':pc.paused?'Đã tạm dừng':radio||isUSBon||netReady?'Đang chờ kết nối':'Chưa bật kết nối'}</div>
    <h2>{online?link.name:pc.name}</h2>
    <div className="hero-detail">{online?<><span><Monitor/>{pc.name}</span><i/><span>{link.via==='usb'?<Usb/>:link.via==='remote'?<Globe2/>:<Wifi/>}{transport(link.via)}</span></>:pc.paused?'Các kết nối từ điện thoại đang tạm dừng.':radio?<><Network/>{heroIP&&<CopyLine text={heroIP}/>}</>:isUSBon?<><Usb/>USB trực tiếp</>:netReady?<><Globe2/>{pc.remote?.tunnel?.phase==='ready'?'Internet sẵn sàng':'Đang mở Internet'}</>:'Bật kết nối ở mục Đường truyền.'}</div>
-   <div className="hero-actions">{online?<Button className="hero-button" onClick={()=>go('mirror')}><MonitorSmartphone/>Xem điện thoại<ArrowRight/></Button>:pc.paused?<Button className="hero-button" onClick={()=>setting('paused',false)}><CirclePlay/>Bật kết nối</Button>:
+   <div className="hero-actions">{online?<Button className="hero-button" onClick={()=>go('chats')}><MessagesSquare/>Mở hội thoại<ArrowRight/></Button>:pc.paused?<Button className="hero-button" onClick={()=>setting('paused',false)}><CirclePlay/>Bật kết nối</Button>:
    <button type="button" className="text-link" onClick={()=>modal('guide')}><CircleHelp/>Hướng dẫn kết nối<ChevronRight/></button>}</div>
   </div>
  </section>
@@ -175,7 +174,7 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
     return <div key={d.kid} className="trusted-device"><Row title={<DeviceName device={d}/>} icon={<Smartphone/>} color={l?'green':''} sub={l?(l.ip||transport(l.via))+' · '+ms(l.rtt)+' ms':'Đã ghép ngày '+date(d.added)} end={<>
      {l&&network.links.length>1&&<Button className="thin" onClick={()=>setIndex(network.links.indexOf(l))}><Activity/>{transport(l.via)}</Button>}
      <Button className="thin red" onClick={()=>forget(d.kid)}><Unlink/>Hủy ghép</Button></>}/>
-     {pc.remote&&<DeviceRights device={d} terminalOnline={!!l?.terminal}/>}
+     {pc.remote&&<DeviceRights device={d}/>}
     </div>
    })}
   </div>
@@ -208,12 +207,10 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
  </>
  return <div className="desktop-shell">
   {nav()}<main className="desktop-main"><TitleBar><QuotaBar q={quota}/></TitleBar>
-   {pc.cast.state!=='idle'&&page!=='mirror'&&<div className="sharing-banner"><Dot/><span>{pc.cast.name} · {pc.cast.state==='running'?'Đang chiếu điện thoại':'Chờ xác nhận'}</span><button onClick={()=>go('mirror')}>Mở màn hình</button><button onClick={()=>send('castStop')}>Dừng</button></div>}
-   {pc.mirror.state==='running'&&page!=='mirror'&&<div className="sharing-banner"><Dot/><span>Đang chiếu Android qua scrcpy</span><button onClick={()=>send('mirror',{action:'stop'})}>Dừng chiếu</button></div>}
    {pc.power&&<PowerBanner pending={pc.power} desktop/>}
    {!pc.power&&!waiting&&<UpdateNotice update={update} open={openUpdates}/>}
    <div key={page==='chats'?'chat':page} className="scroll body-page" hidden={page==='chats'}><div className="page-width">
-    {page==='home'?home:page==='mirror'?<MirrorPage pc={pc} usb={showUSB} guide={()=>modal('mirrorHelp')}/>:page==='devices'?members:page==='projects'?projects:settings}
+    {page==='home'?home:page==='devices'?members:page==='projects'?projects:settings}
    </div></div>
    {children}
   </main>
@@ -227,9 +224,10 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
    overlay==='remoteGuide'&&pc.remote?<RemoteGuide pc={pc} initial={guidePhone} pair={guidePair} close={close} advanced={()=>modal('internet')}/>:
    overlay==='updates'?<UpdateSheet update={update} close={close} waitingFor={updateWait}/>:(overlay==='internet'||overlay==='enableInternet')&&pc.remote?<InternetSheet pc={pc} enableOnOpen={overlay==='enableInternet'} close={close} devices={()=>{close();go('devices')}}/>:overlay==='pair'?<PairComputer pc={pc} close={close} usb={showUSB} ip={()=>modal('wifi')}/>:overlay==='usb'?<Sheet title="Kết nối USB" close={close} icon={<Usb/>}>
     <Row icon={<Cable/>} title="Dùng cáp trực tiếp" sub={usbStatus} end={<Switch label="Dùng USB" value={pc.usb} set={v=>setting('usb',v)}/>}/>
-    {(pc.yogaBound||yogaUSB)&&<Row icon={<Moon/>} title="Cho Yoga Book ngủ từ xa" color="violet"
+    {(pc.yogaBound||yogaUSB||device.yogaConnected)&&<Row icon={<Moon/>} title="Cho Yoga Book ngủ từ xa" color="violet"
      sub={pc.yogaBound?'Chỉ máy đã liên kết qua USB. Điện thoại cần quyền Nguồn PC và xác thực mỗi lần.':'Liên kết Lenovo YB1-X90F đang cắm. Không cần cài ứng dụng trên máy tính bảng.'}
      end={<Switch label="Cho Yoga Book ngủ từ xa" disabled={usbBusy} value={!!pc.yogaBound} set={v=>usbAction(v?'bindYoga':'forgetYoga')}/>}/>}
+    {device.yogaConnected&&!yogaUSB&&usbReady&&<p>Codex dùng cáp của <b>{device.name}</b>. Yoga Book có kết nối USB riêng. Cài đặt và mở ứng dụng chỉ áp dụng cho điện thoại.</p>}
     {yogaUSB?<p>Giữ Yoga Book cắm USB và để PC hoạt động. Trên điện thoại đã ghép, vào <b>Kết nối → Yoga Book → Cho ngủ</b>. Để dùng khi ra ngoài, bật <b>Internet</b> cho điện thoại. Yoga Book không cần cài Umi Link.</p>:
      <ol><li>Cắm cáp dữ liệu và mở khóa điện thoại.</li><li>Bật gỡ lỗi USB trong Tùy chọn nhà phát triển. Chọn Cho phép khi Android hỏi.</li><li>Mở Umi Link trên điện thoại rồi chọn PC này.</li></ol>}
     {network.usbError&&<ErrorBox text={network.usbError}/>}
@@ -261,10 +259,6 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
     {pc.desktopQuestions&&<p>Thiết bị cũng có thể trả lời biểu mẫu đang mở trong Codex Desktop. Có thể tắt riêng quyền này ở Tổng quan.</p>}
     <p>Điện thoại cơ bản dùng quyền từng thư mục. Với thiết bị đã bật Toàn quyền Codex, các lệnh chạy theo quyền của phiên trên PC.</p>
     <div className="sheet-buttons"><Button onClick={close}>Hủy</Button><Button className="primary" onClick={()=>{setting('library',true);close()}}>Bật đồng bộ</Button></div>
-   </Sheet>:overlay==='mirrorHelp'?<Sheet title="Xem Android trên PC" close={close} icon={<MonitorSmartphone/>}>
-     <p>Dùng cáp USB đã cấp quyền hoặc kết nối gỡ lỗi không dây Android 11 trở lên. Nhấn Mở màn hình để mở cửa sổ scrcpy, sau đó bấm chuột vào điện thoại để thao tác.</p>
-     <p>Trên một số máy Xiaomi, nếu xem được nhưng không chạm được, kiểm tra <b>Gỡ lỗi USB (Cài đặt bảo mật)</b> trong Tùy chọn nhà phát triển. Chỉ bật trên máy tính tin cậy.</p>
-     <p>Đóng cửa sổ Android hoặc bấm Dừng chiếu để ngắt. Có thể tắt Gỡ lỗi không dây trong Android sau khi dùng Wi-Fi.</p>
    </Sheet>:project&&(overlay==='write'||overlay==='remove')?<Sheet title={overlay==='remove'?'Ngừng chia sẻ dự án?':project.write?'Chuyển sang chỉ đọc?':'Cho phép sửa dự án?'} close={close}>
     <b>{project.name}</b><p className="break">{project.path}</p><p>{overlay==='remove'?(pc.library?'Thư mục sẽ mất quyền riêng. Lịch sử trong thanh bên Codex vẫn được đồng bộ ở chế độ chỉ đọc.':'Dự án sẽ biến mất trên điện thoại. Các tệp và hội thoại vẫn được giữ trên PC.'): project.write?'Codex sẽ chạy ở chế độ chỉ đọc cho các lượt tiếp theo.':'Điện thoại đã ghép có thể yêu cầu Codex thay đổi tệp trong thư mục này. Hãy kiểm tra kỹ trước khi chấp nhận yêu cầu chạy lệnh ngoài giới hạn dự án.'}</p>
     <div className="sheet-buttons"><Button onClick={close}>Hủy</Button><Button className={overlay==='remove'?'danger':'primary'} onClick={()=>{send('folder',{action:overlay,project:project.id,value:!project.write});close()}}>Xác nhận</Button></div></Sheet>:null}

@@ -80,7 +80,7 @@ internal sealed partial class LinkServer
 {
     internal NowPlaying Music {get;init;}=new();
     private bool CanShareMusic(Wire w,string revision)=>storage.Current.ShareNowPlaying&&
-        storage.Current.ShareMonitor&&CanAdjust(w,revision)&&ScreenLocal(w);
+        storage.Current.ShareMonitor&&CanAdjust(w,revision)&&DirectRoute(w);
 
     private async Task SendMusic(Wire w,string revision,string rid)
     {

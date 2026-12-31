@@ -41,6 +41,10 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
     {
         foreach(var w in peers.Values)if(Allowed(w))SendOptions(w);
     }
+    internal static bool LocalRoute(string via,IPAddress local,IPAddress other,Adapter[] networks)
+        =>via=="usb"&&IPAddress.IsLoopback(local)&&IPAddress.IsLoopback(other)||
+          via=="wifi"&&networks.Any(a=>a.Ip.Equals(local)&&InviteTarget.OnLan(other,a));
+    private bool DirectRoute(Wire w)=>IPAddress.TryParse(w.Address,out var ip)&&LocalRoute(w.Via,w.LocalAddress,ip,adapters);
     private void SendOptions(Wire wire)
     {
         if(!wire.SupportsControls)return;
@@ -50,9 +54,8 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         var granted=d.Internet&&prefs.Internet;
         if(!CanShareMusic(wire,wire.AccessRevision))wire.Monitor.MusicRequest="";
         wire.Send(new {kind="controls",monitor=wire.SupportsMonitor?new{scope=wire.Monitor.Scope,design=DeskDesign.Safe(prefs.MonitorDesign),metrics=prefs.ShareMonitor,audio=d.Audio,
-            music=CanShareMusic(wire,wire.AccessRevision),musicLocal=ScreenLocal(wire),
-            screen=wire.SupportsScreen?(bool?)d.Screen:null,screenLocal=wire.SupportsScreen&&ScreenLocal(wire),
-            screenshot=wire.SupportsScreenshot?(bool?)d.Screenshot:null}:null,terminal=d.Terminal&&wire.SupportsTerminal,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",
+            music=CanShareMusic(wire,wire.AccessRevision),musicLocal=DirectRoute(wire),
+            screenshot=wire.SupportsScreenshot?(bool?)d.Screenshot:null}:null,desktopChat=d.DesktopChat,power=d.Power,registered=d.PowerKey!="",
             yogaBook=d.Power&&d.PowerKey!=""&&Yoga?.Bound!=null?(bool?)Usb:null,
             pending=Power.View(wire.SessionId),busy=engine.ActiveCount>0||engine.Delivering,remote=granted,access=AccessView(wire)});
         // Never provision or rotate a discovery key through a public route.
@@ -107,15 +110,7 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
     private volatile string lanError="";
     public bool Online=>peers.Values.Any(Allowed);
     public Func<object?>? Quota;
-    private PhoneCast? cast;
-    public PhoneCast Cast=>cast??=new PhoneCast(Allowed);
-    public void StartCast(JsonElement p)
-    {
-        if(!peers.TryGetValue(p.Str("kid",75),out var peer)||!Allowed(peer))
-            throw new IOException("Chọn điện thoại Umi Link đang trực tuyến.");
-        Cast.Request(peer,p);
-    }
-    private object DesktopPolicy()=>new {kind="desktopPolicy",view=false,input=false,shareQuota=storage.Current.ShareQuota};
+    private object DesktopPolicy()=>new {kind="desktopPolicy",shareQuota=storage.Current.ShareQuota};
     public event Action? Changed;
     public event Action<string>? Notify;
     public event Action? Pairing;
@@ -189,7 +184,6 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             if(request!=null && !Enabled(request.Via))request.Deny();
             foreach(var w in peers.Values) if(!Enabled(w.Via)) w.Dispose();
             if(accessAsk is {} a&&!Allowed(a.Wire))CancelDeviceAccessLocked(a.Wire.Kid);
-            CheckScreenLocked();
         }
         engine.StopRestrictedBatches();
         gateway?.Apply();
@@ -199,10 +193,6 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
         Changed?.Invoke();
     }
     public void Benchmark(string kid) { if(peers.TryGetValue(kid,out var w)) w.Benchmark(); }
-    private void Quick(Wire wire,JsonElement p)
-    {
-        if(Allowed(wire)&&p.Str("op")=="castStatus")Cast.Status(wire,p);
-    }
     private bool Enabled(string via) => via switch{"usb"=>Usb,"wifi"=>Lan,"remote"=>gateway?.Enabled==true&&storage.Current.Internet&&!storage.Current.Paused,_=>false};
     private bool Allowed(Wire w) => w.Open && Enabled(w.Via) && peers.TryGetValue(w.Kid,out var current) && current==w
         && storage.Current.Paired.Any(d=>d.Kid==w.Kid&&(w.Via!="remote"||d.Internet&&d.Provisioned));
@@ -502,14 +492,11 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                 var trusted=storage.Current.Paired.FirstOrDefault(d=>d.Kid==kid);
                 if(trusted==null||!Enabled(via)||remote&&(!trusted.Internet||!trusted.Provisioned||trusted.InternetKey!=authenticatedKey))return;
                 wire=new Wire(client,ssl,kid,trusted.Name,via){SupportsControls=intro.Is("controls"),SupportsMonitor=intro.Is("monitor"),
-                    SupportsScreen=intro.Is("controls")&&intro.Is("monitor")&&intro.Is("screen"),
-                    SupportsScreenshot=intro.Is("monitor")&&intro.Is("screenshot"),SupportsTerminal=intro.Is("terminal"),SupportsBoundInternet=intro.Is("boundInternet")};
+                    SupportsScreenshot=intro.Is("monitor")&&intro.Is("screenshot"),SupportsBoundInternet=intro.Is("boundInternet")};
                 if (peers.TryGetValue(kid,out var old)){CancelDeviceAccessLocked(kid);old.Dispose();}
                 peers[kid]=wire;
             }
             occupied=false; limiter.Release();
-            wire.Quick+=Quick;
-            wire.Video+=Cast.Video;
             wire.Stats+=()=>Changed?.Invoke();
             wire.Send(new {kind="welcome",name=storage.Current.Name,id=Id,via});
             wire.Send(engine.State());
@@ -523,12 +510,8 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
                 if(!Allowed(wire))return Task.CompletedTask;
                 if(p.Str("op") is "monitorRead" or "audioSet"){MonitorMessage(wire,p);return Task.CompletedTask;}
                 if(p.Str("op")=="monitorShot"){ScreenshotMessage(wire,p);return Task.CompletedTask;}
-                if(p.Str("op") is "screenStart" or "screenPull" or "screenStop" or "screenInput"){ScreenMessage(wire,p);return Task.CompletedTask;}
                 if(p.Str("op")=="accessChange"){AccessMessage(wire,p);return Task.CompletedTask;}
                 if(p.Str("op") is "accessDecision" or "devicePolicy" or "setupInternet" or "monitorDesign")return Task.CompletedTask;
-                if(p.Str("op")=="terminalRun"){Terminal.Request(wire,p,true);return Task.CompletedTask;}
-                if(p.Str("op")=="terminalResult"){Terminal.Returned(wire,p);return Task.CompletedTask;}
-                if(p.Str("op").StartsWith("terminal",StringComparison.Ordinal))return Task.CompletedTask;
                 if(p.Str("op") is "mediaStart" or "mediaPull" or "mediaStop"){
                     media.Handle(p);return Task.CompletedTask;
                 }
@@ -567,21 +550,18 @@ internal sealed partial class LinkServer(Storage storage, CodexEngine engine, Po
             if(occupied) limiter.Release();
             if(wire!=null)
             {
-                wire.Dispose();Power.Cancel(wire.SessionId);Terminal.Cancel(wire);
+                wire.Dispose();Power.Cancel(wire.SessionId);
                 lock(guard){
                     if(accessAsk?.Wire==wire)CancelDeviceAccessLocked(wire.Kid);
-                    if(screen?.Wire==wire)EndScreenLocked("Đã ngắt kết nối.");
                 }
-                Cast.Disconnected(wire);
                 if (peers.TryRemove(new KeyValuePair<string,Wire>(wire.Kid,wire))) Changed?.Invoke();
             }
         }
     }
     public void Dispose()
     {
-        exit.Cancel();CancelFind();Power.Dispose();terminal?.Dispose();gateway?.Dispose();
-        Cast.Stop();
-        lock(guard){request?.Deny();EndScreenLocked("PC đang thoát.");}
+        exit.Cancel();CancelFind();Power.Dispose();gateway?.Dispose();
+        lock(guard)request?.Deny();
         foreach(var peer in peers.Values) peer.Dispose();
     }
 }

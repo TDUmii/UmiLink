@@ -326,7 +326,7 @@ public sealed partial class PairAndRemoteTests
     {
         using var a=new Scratch();using var b=new Scratch();using var pc=new Storage(a.Path);using var phone=new Storage(b.Path);
         var key=InternetProof.NewKey();var audio=new DeskAudio();
-        pc.Change(s=>s with{Internet=true,Paired=[new Trust(phone.Key,"Phone",1,Internet:true,InternetKey:key,Provisioned:true,DesktopChat:true,Terminal:true,Power:true)]});
+        pc.Change(s=>s with{Internet=true,Paired=[new Trust(phone.Key,"Phone",1,Internet:true,InternetKey:key,Provisioned:true,DesktopChat:true,Power:true)]});
         using var engine=new CodexEngine(pc);using var server=new LinkServer(pc,engine,transport:new Route()){Audio=audio};
         using var wire=new Connection();await wire.Open(server,phone,pc,via);
         await wire.Send(new{op="connect",host=server.Id,controls=true,boundInternet=true,monitor=true});

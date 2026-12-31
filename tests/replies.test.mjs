@@ -196,7 +196,7 @@ test('A read-only approval shows the command and can only be declined. No answer
  await button(p,'Từ chối').click()
  assert.equal((await packets(p))[0].accept,false)
 })
-test('Android reply preference, permission recovery and PC Desktop form switch are accessible, with reverse mirroring intact',async t=>{
+test('Android reply preference, permission recovery and PC Desktop form switch are accessible, without the retired mirror page',async t=>{
  const p=await testPage(t)
  await button(p,'Mở thanh bên').click()
  await p.locator('.drawer-foot button').last().click()
@@ -214,8 +214,7 @@ test('Android reply preference, permission recovery and PC Desktop form switch a
  await pc.getByText('1 yêu cầu chờ phản hồi',{exact:true}).click()
  await pc.getByRole('dialog',{name:'Trả lời Codex'}).waitFor()
  await button(pc,'Đóng').click()
- await pc.locator('.nav-item').filter({hasText:'Điện thoại'}).click()
- await pc.getByText(/scrcpy/i).first().waitFor()
+ assert.equal(await pc.locator('.nav-item').filter({hasText:'Điện thoại'}).count(),0)
  assert.equal(await pc.locator('.screen-shell').count(),0)
 })
 test('Free text stays pending after the editor is filled, and a missing confirmation keeps the exact draft',async t=>{

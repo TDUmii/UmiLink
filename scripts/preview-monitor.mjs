@@ -14,7 +14,7 @@ export async function monitorPreviews(browser,out){
     q.pc.remote={internet:false,fixedHost:'',locate:true,tunnel:{phase:'off',problem:'',directory:'off',domain:''}}
     q.message(structuredClone(q.pc))
   })
-  await p.getByRole('button',{name:'Dùng từ xa',exact:true}).click()
+  await p.getByRole('button',{name:'Dùng Internet',exact:true}).click()
   await snap(p,'windows-remote-guide')
   await p.keyboard.press('Escape')
   await p.getByText('Giao diện Theo dõi',{exact:true}).click()
@@ -27,7 +27,7 @@ export async function monitorPreviews(browser,out){
   await page.evaluate(()=>{
     const q=window.qa
     q.message({...q.phone,stats:{rtt:3.74,via:'usb',series:[]}})
-    q.message({kind:'controls',monitor:{scope:'example',metrics:true,audio:true,screenshot:true,screen:true,music:true,musicLocal:true}})
+    q.message({kind:'controls',monitor:{scope:'example',metrics:true,audio:true,screenshot:true,music:true,musicLocal:true}})
     const send=window.UmiAndroid.send
     let i=0
     window.UmiAndroid.send=json=>{
@@ -61,7 +61,7 @@ export async function monitorPreviews(browser,out){
     ['wave','#061D29','#41CFFF','#75EFC8','Cột nhịp'],['led','#171509','#FFD46B','#DAFF89','Băng cassette'],
     ['type','#F1F6FC','#087665','#6944C0','Chữ lớn'],['clock','#26131F','#FFAE82','#FC88B7','Đĩa than']
   ]){
-    await page.evaluate(design=>window.qa.message({kind:'controls',monitor:{scope:'example',metrics:true,audio:true,screenshot:true,screen:true,music:true,musicLocal:true,design}}),{layout,base,primary,secondary})
+    await page.evaluate(design=>window.qa.message({kind:'controls',monitor:{scope:'example',metrics:true,audio:true,screenshot:true,music:true,musicLocal:true,design}}),{layout,base,primary,secondary})
     await button('Cài đặt Theo dõi PC').click()
     await button(music).click()
     await page.getByRole('dialog',{name:'Theo dõi PC'}).getByRole('button',{name:'Đóng',exact:true}).click()

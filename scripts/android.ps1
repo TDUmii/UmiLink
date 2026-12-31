@@ -77,7 +77,32 @@ Invoke-AndroidBuildTool "$bt\zipalign.exe" @('-c','-p','4',"$root\dist\UmiLink.a
 $cert=& $java -jar "$bt\lib\apksigner.jar" verify --print-certs "$root\dist\UmiLink.apk"
 if($LASTEXITCODE -ne 0 -or ($cert -join [Environment]::NewLine) -notmatch '(?m)^Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})\s*$'){throw 'Missing APK signer'}
 [ordered]@{signer=$Matches[1];sha256=(Get-FileHash -LiteralPath "$root\dist\UmiLink.apk" -Algorithm SHA256).Hash} |ConvertTo-Json| Set-Content -LiteralPath "$working\identity.json" -Encoding ascii
+function Get-UmiInstallPhone([string]$Adb){
+    # Windows omits the USB path from adb devices -l. Ignore wireless
+    # transports and pin the selected cable for both install and launch.
+    $present=@(Get-CimInstance -ClassName Win32_PnPEntity -Filter "Present=TRUE AND PNPDeviceID LIKE 'USB\\VID[_]%'" |
+        ForEach-Object {$_.PNPDeviceID.Split('\')[-1]})
+    $rows=@(& $Adb devices -l)
+    if($LASTEXITCODE){throw 'Không đọc được danh sách thiết bị USB.'}
+    $phones=@(foreach($line in $rows){
+        if($line -notmatch '^([a-zA-Z0-9_.-]{4,80})\s+device\s+.*\btransport_id:([1-9][0-9]{0,17})\s*$'){continue}
+        $id=$Matches[1];$transport=$Matches[2]
+        if($id -notin $present -or $id -match '^emulator-|_adb-tls-|^unknown$' -or $line -match '\bmodel:Lenovo_YB1_X90F\b'){continue}
+        [pscustomobject]@{Serial=$id;Transport=$transport}
+    })
+    if($phones.Count -ne 1){throw 'Cần đúng một điện thoại USB đã cấp phép. Yoga Book có thể tiếp tục cắm.'}
+    $target=$phones[0]
+    $model=& $Adb -t $target.Transport shell getprop ro.product.model
+    if($LASTEXITCODE -or !$model -or $model.Trim() -eq 'Lenovo YB1-X90F'){throw 'Không xác định được điện thoại để cài.'}
+    $serial=& $Adb -t $target.Transport get-serialno
+    if($LASTEXITCODE -or $serial -cne $target.Serial){throw 'Kết nối điện thoại đã thay đổi.'}
+    return $target
+}
 if($Install){
-    Invoke-AndroidBuildTool "$Sdk\platform-tools\adb.exe" @('-d','install','-r',"$root\dist\UmiLink.apk")
-    Invoke-AndroidBuildTool "$Sdk\platform-tools\adb.exe" @('-d','shell','am','start','-n','vn.umi.codexlink/.MainActivity')
+    $adb="$Sdk\platform-tools\adb.exe"
+    $phone=Get-UmiInstallPhone $adb
+    Invoke-AndroidBuildTool $adb @('-t',$phone.Transport,'install','-r',"$root\dist\UmiLink.apk")
+    $serial=& $adb -t $phone.Transport get-serialno
+    if($LASTEXITCODE -or $serial -cne $phone.Serial){throw 'Điện thoại đã ngắt kết nối sau khi cài.'}
+    Invoke-AndroidBuildTool $adb @('-t',$phone.Transport,'shell','am','start','-n','vn.umi.codexlink/.MainActivity')
 }

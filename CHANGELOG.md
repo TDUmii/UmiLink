@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.14.0 · 31/12/2026
+
+- Gỡ điều khiển màn hình cả hai chiều, Terminal và kiểm tra root. Android không còn dịch vụ chiếu hoặc Trợ năng. Giữ phần xem kết quả lệnh của Codex và chụp nhanh chỉ lưu trên PC.
+- Cắm đồng thời một điện thoại và một Yoga Book. Umi Link tách đường USB của Codex khỏi thiết bị chạy Yoga Panel, chỉ cài APK lên điện thoại và kiểm tra lại Yoga Book đã liên kết trước khi cho ngủ.
+- Xử lý đồng thời tin nhắn ở các chat khác nhau. Trong cùng chat, tin nối tiếp vẫn theo thứ tự. Giảm thời gian chờ mở lượt, giữ phiên khi Codex nhận tin trước khi báo bắt đầu và dành chỗ trên đường truyền cho tin gửi, câu trả lời, yêu cầu dừng.
+- Giảm kiểm tra nền khi không có lịch. Khi có lịch mới, PC tính lại thời gian chờ ngay. Tổng quan có nút mở hội thoại và bảng thiết bị có năm quyền.
+
 ## 1.13.0 · 30/12/2026
 
 - Trên điện thoại, mở **Kết nối** hoặc **Nguồn PC** để kiểm tra Yoga Book đang thức hay đã ngủ. Bấm **Cho ngủ** và xác thực trên Android. PC tiếp tục chạy, kể cả khi đang có tác vụ Codex.

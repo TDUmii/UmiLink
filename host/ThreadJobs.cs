@@ -97,11 +97,10 @@ internal sealed partial class CodexEngine
                     if(index>=items.Length)break;
                     var item=items[index];
                     bool reserved=false;
-                    await mutations.WaitAsync(stopQuestions.Token);
-                    try{
+                    using(await mutations.Enter(item.Thread,stopQuestions.Token)){
                         if(!Permit())break;
                         reserved=changingThreads.TryAdd(item.Thread,job.Id);
-                    }finally{mutations.Release();}
+                    }
                     string code="busy";
                     try{
                         if(reserved){

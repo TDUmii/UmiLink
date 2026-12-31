@@ -50,8 +50,6 @@ Mở **Cài đặt → Quyền và kết nối nền**. Các tính năng bổ su
 | Giữ kết nối nền | Muốn chờ câu hỏi khi chuyển sang ứng dụng khác. Cần quyền thông báo để hiện trạng thái kết nối im lặng. Hệ thống vẫn có thể thu hồi tiến trình. |
 | Pin, Tự khởi chạy Xiaomi | Dùng khi thiết bị thường xuyên ngắt kết nối nền. Ứng dụng chỉ mở trang cài đặt. Vị trí có thể khác giữa các phiên bản Android. |
 | Khóa Umi Link | Mở lại bằng xác thực hệ thống khi rời ứng dụng. Chặn ảnh chụp và nội dung đa nhiệm của Umi Link. Cần thiết lập khóa màn hình trước. |
-| Chạm và vuốt | Chỉ cần nếu muốn PC điều khiển khi đang chiếu. Không phải quyền để dùng chat. |
-| Máy đã root | Chỉ đọc trạng thái chạy nền của chính Umi Link sau khi bạn xác nhận. Không có lệnh root từ PC. Dừng chiếu trước khi kiểm tra. |
 
 ### Quyền trên PC
 
@@ -62,18 +60,16 @@ Khi đã kết nối, vào **Cài đặt → Quyền trên PC** trên Android ho
 | Toàn quyền Codex | Quay về chế độ chat cơ bản. Lịch hẹn và tác vụ quản lý chat có thể dừng. |
 | Âm thanh PC | Dừng gửi lệnh loa, mic và nhận tên bài đang phát. Giữ nguyên trạng thái Windows. |
 | Chụp màn hình PC | Ngừng yêu cầu chụp từ điện thoại này. Ảnh đã lưu trên Windows được giữ nguyên. |
-| Màn hình PC | Dừng phiên xem hoặc điều khiển đang mở. Chỉ bật lại qua mạng nội bộ hoặc USB. |
-| Terminal | Hủy lệnh đang chờ hoặc đang chạy của điện thoại. |
 | Nguồn PC | Hủy thao tác nguồn đang chờ của điện thoại. |
 | Internet | Ngắt đường từ xa sau khi xác nhận. Bật lại qua USB hoặc Wi-Fi nội bộ. |
 
-Điện thoại có thể bật lại quyền đã được PC cấp và đang tạm tắt. Với quyền mới hoặc đã bị thu hồi, chạm **Yêu cầu** rồi mở Umi Link từ khay hệ thống Windows để kiểm tra và duyệt trong 90 giây. Không có phản hồi thì yêu cầu hết hạn. Muốn thu hồi hẳn, mở **Thiết bị** trên Windows. Mỗi lệnh Terminal vẫn phải được chấp thuận riêng trên máy nhận.
+Điện thoại có thể bật lại quyền đã được PC cấp và đang tạm tắt. Với quyền mới hoặc đã bị thu hồi, chạm **Yêu cầu** rồi mở Umi Link từ khay hệ thống Windows để kiểm tra và duyệt trong 90 giây. Không có phản hồi thì yêu cầu hết hạn. Muốn thu hồi hẳn, mở **Thiết bị** trên Windows.
 
 ### Cập nhật phiên bản
 
 Trong **Tổng quan** trên Windows chọn **Cập nhật**, hoặc vào **Cài đặt → Cập nhật ứng dụng** trên Android. Chọn **Kiểm tra bản mới**. Trên Windows, tùy chọn **Tự kiểm tra bản mới** bật sẵn cho lần cài đầu, giữ nguyên lựa chọn cũ khi nâng cấp. Ứng dụng đang mở cũng kiểm tra theo chu kỳ 12 giờ. Nếu có bản mới, Windows hiện một thanh thông báo hoặc thông báo khay hệ thống khi cửa sổ không hoạt động. Android chỉ gửi thông báo khi cần bạn phản hồi.
 
-- **Windows** — Nhấn **Tải bản cập nhật**, đợi kiểm tra tệp và bấm **Cài và mở lại**. Đợi tác vụ, lệnh Terminal, thao tác nguồn và phiên chiếu kết thúc trước khi cài. Nếu nút cài được thay bằng **Xem yêu cầu**, chạm để mở đúng câu hỏi cần trả lời. Khi đang chạy tác vụ, đang chiếu hoặc chờ lệnh nguồn, bảng cập nhật cũng có nút đưa đến mục tương ứng. Umi Link không tự trả lời hay dừng thay bạn. Nếu thư mục không cho phép ghi, thoát Umi Link rồi dùng bộ cài tại thư mục bạn có quyền ghi.
+- **Windows** — Nhấn **Tải bản cập nhật**, đợi kiểm tra tệp và bấm **Cài và mở lại**. Đợi tác vụ và thao tác nguồn kết thúc trước khi cài. Nếu nút cài được thay bằng **Xem yêu cầu**, chạm để mở đúng câu hỏi cần trả lời. Khi đang chạy tác vụ hoặc chờ lệnh nguồn, bảng cập nhật cũng có nút đưa đến mục tương ứng. Umi Link không tự trả lời hay dừng thay bạn. Nếu thư mục không cho phép ghi, thoát Umi Link rồi dùng bộ cài tại thư mục bạn có quyền ghi.
 - **Để sau** đóng lời nhắc lần này. **Bỏ qua bản này** tắt thông báo riêng cho phiên bản đó. Khi có bản tiếp theo, ứng dụng vẫn báo nếu bật tự kiểm tra. Muốn tải lại bản đã bỏ qua, mở **Cập nhật**, chọn **Kiểm tra bản mới** nếu cần, rồi chọn **Tải bản cập nhật** hoặc **Nhận lại thông báo**.
 - **Android** — Bấm **Tải APK đã ký**. Mở tệp trong **Tải xuống** và chọn **Cập nhật**. Android 8 và 9 có thể hỏi nơi lưu. Khi gặp lỗi chữ ký, hãy dừng lại, kiểm tra nguồn cài và tránh gỡ ứng dụng đang dùng vì gỡ sẽ mất danh tính ghép.
 - **Lần nâng cấp từ 1.3** — Cài bản mới ở cả hai đầu rồi kết nối USB hoặc Wi-Fi một lần. Điện thoại đã được cấp Internet sẽ nhận khóa mới qua kết nối này. Không cần xóa cặp máy cũ.
@@ -147,7 +143,7 @@ Trong chat, thẻ tệp hiển thị tên, loại và kích thước. Chạm và
 
 - Giới hạn ảnh là 50 MB. Video phải nhỏ hơn 200.000.000 byte. Ứng dụng chỉ đọc tệp hợp lệ trong phạm vi PC cho phép và các tệp đính kèm hợp lệ của chat. Liên kết web bên ngoài không tự tải. Nếu chỉ thấy thẻ báo lỗi, kiểm tra tệp gốc còn trên PC và dự án được chia sẻ.
 - **Cài đặt → Ảnh và video** có hai quyền riêng, mặc định tắt cho mạng di động, VPN, mạng tính phí hoặc chưa xác định. Khi bật quyền video, mỗi lần tải trên các mạng đó vẫn phải xác nhận kích thước. Chuyển mạng khi đang tải sẽ dừng lượt tải để bạn quyết định lại. Cáp USB trực tiếp không tiêu tốn dữ liệu di động cho tệp.
-- Bản xem tạm được giải phóng khi đóng trình xem, chuyển PC, rời ứng dụng hoặc mất kết nối. Tệp gốc trên PC không bị xóa. Quyền này áp dụng cho ảnh và video trong chat. Tin nhắn, chiếu màn hình và tải bản cập nhật vẫn dùng đường truyền riêng.
+- Bản xem tạm được giải phóng khi đóng trình xem, chuyển PC, rời ứng dụng hoặc mất kết nối. Tệp gốc trên PC không bị xóa. Quyền này áp dụng cho ảnh và video trong chat. Tin nhắn và tải bản cập nhật vẫn dùng đường truyền riêng.
 
 | Quản lý chat | Xem sản phẩm |
 | --- | --- |
@@ -160,7 +156,7 @@ Mở **Cài đặt → Dữ liệu di động** kể cả khi PC không kết n�
 
 ![Giới hạn theo tháng](preview/android-budget.png)
 
-- **Đã dùng** ước tính tổng lưu lượng của Umi Link gửi và nhận trên 4G/5G, VPN, mạng Android đánh dấu tính phí và mạng chưa xác định. Bao gồm hội thoại, ảnh và video, chiếu màn hình, kiểm tra máy, đường hầm và tải cập nhật trong app. Tất cả PC dùng chung bộ đếm trên điện thoại. USB trực tiếp và Wi-Fi không tính phí không bị trừ.
+- **Đã dùng** ước tính tổng lưu lượng của Umi Link gửi và nhận trên 4G/5G, VPN, mạng Android đánh dấu tính phí và mạng chưa xác định. Bao gồm hội thoại, ảnh và video, kiểm tra máy, đường hầm và tải cập nhật trong app. Tất cả PC dùng chung bộ đếm trên điện thoại. USB trực tiếp và Wi-Fi không tính phí không bị trừ.
 - **Từ mức 80%**, ứng dụng hiện cảnh báo khi dùng đường truyền tính phí. Có thể ẩn cảnh báo sớm. Ứng dụng không phát thêm thông báo hệ thống. Khi gần hết, Umi Link ngắt phiên tính phí, giữ lại thông tin ghép máy và chờ đổi mạng, đổi mức hoặc sang tháng mới.
 - **Tệp vượt ngân sách** bị từ chối trước khi yêu cầu truyền nếu đã biết kích thước. App chừa phần trống cho điều khiển và giao thức. Khi đổi mạng, app dừng tải tệp. Nếu đã có lệnh hẹn trên PC thì PC vẫn xử lý. Mở lại để xem biên nhận.
 - **Đổi giới hạn** không xóa phần đã dùng. Để bỏ mức trần, tắt công tắc rồi chọn **Bỏ giới hạn**. Bộ đếm đặt lại ngày 1 hằng tháng theo giờ điện thoại, bắt đầu tính từ phiên bản hỗ trợ tính năng này.
@@ -183,7 +179,9 @@ Với chat do Codex Desktop giữ, cần **Toàn quyền Codex**, phiên Windows
 
 ## Xem lệnh trong chat
 
-- Khi Codex chạy lệnh, một dòng terminal nhỏ hiện ngay tại vị trí tương ứng. Chạm dòng này để xem lệnh, đường dẫn làm việc, thời gian, mã thoát và đầu ra nếu Codex cung cấp. Hai nút sao chép chỉ đưa văn bản vào bộ nhớ tạm, không thực thi lại lệnh.
+Từ bản 1.14.0, Umi Link đã bỏ Terminal và điều khiển màn hình hai chiều. Kết quả công việc do Codex thực hiện vẫn xuất hiện trong hội thoại. Cập nhật cả Android và Windows để dùng cùng bộ tính năng.
+
+- Khi Codex chạy lệnh, một dòng hoạt động hiện ngay tại vị trí tương ứng. Chạm dòng này để xem lệnh, đường dẫn làm việc, thời gian, mã thoát và đầu ra nếu Codex cung cấp. Hai nút sao chép chỉ đưa văn bản vào bộ nhớ tạm, không thực thi lại lệnh.
 - Nhiều hoạt động liên tiếp được gom thành một dòng. Chạm để mở danh sách, cuộn tới hoạt động muốn đọc rồi chạm lần nữa. Có thể xem tên tệp thay đổi, công cụ và từ khóa tìm kiếm. Bước đang xử lý hiện khi Codex gửi tiến độ.
 - Lệnh và kết quả được lấy qua kết nối đã ghép. Umi Link chỉ yêu cầu phần kết quả đầy đủ khi bạn bấm vào một lệnh. Với lệnh đang chạy, có thể cần đợi Codex lưu đầu ra hoặc bấm tải lại. Ứng dụng đã giới hạn độ dài và che một số chuỗi bí mật phổ biến. Đầu ra vẫn có thể chứa dữ liệu riêng tư.
 - Để giảm chi tiết, vào **⋯ → Hiện lệnh và hoạt động**. Nếu tắt mục này, các lệnh đang chạy vẫn hiện. Dùng **Tải tin nhắn cũ hơn** để xem các đợt hoạt động trước.
@@ -195,20 +193,11 @@ Nếu đang ở cuối chat, bạn thấy các thay đổi mới ngay khi ứng 
 
 Umi Link chỉ theo dõi cuộc chat hiện tại. Khi mở thanh bên, chuyển sang ứng dụng khác hoặc ngắt kết nối, điện thoại ngừng theo dõi. Nếu tín hiệu bị bỏ lỡ, ứng dụng tự kiểm tra lại. Khi dữ liệu không còn khớp, ứng dụng tải lại trang tin mới nhất. Nâng cấp cả hai máy để dùng cơ chế này.
 
-## Chạy lệnh giữa hai thiết bị
-
-Trong **Thiết bị** trên Windows, bật **Terminal** cho đúng điện thoại. Quyền này mặc định tắt và độc lập với **Toàn quyền Codex**. Mỗi yêu cầu chỉ áp dụng cho một dòng lệnh, tối đa 1.200 ký tự, hết thời hạn nếu không được duyệt.
-
-- Android gửi tới Windows qua **Kết nối → Terminal**. Nhập lệnh, chẳng hạn `Get-Date`, rồi bấm **Gửi để duyệt**. Trên PC xem tên thiết bị, đường truyền và lệnh, rồi bấm **Chạy một lần** hoặc **Từ chối**. PowerShell chạy trong tài khoản người dùng thường và có thể thay đổi dữ liệu mà tài khoản được phép sửa.
-- Windows gửi tới Android qua **Thiết bị → Chạy trên Android**. Mở khóa điện thoại, mở Umi Link và dừng chiếu màn hình trước khi duyệt. Dùng `uname -m` để kiểm tra. Tiến trình Android cách ly không có quyền root, ADB hoặc dữ liệu riêng của ứng dụng.
-- Với lệnh dài, phải cuộn đến cuối để duyệt. Lệnh chạy tối đa 30 giây, kết quả trả về tối đa 32.000 ký tự. Hãy đọc toàn bộ lệnh và tránh nhập mật khẩu, khóa hoặc mã truy cập. Thu hồi quyền hoặc ngắt kết nối sẽ hủy yêu cầu đang chờ, không hoàn tác thay đổi đã xảy ra.
-
-
 ## Truy cập qua Internet
 
 ### Thiết lập một lần gần PC
 
-1. Mở **Umi Link → Tổng quan → Đường truyền → Dùng từ xa**. Nếu chưa cài Android, chọn **Tải app Android** trên PC và quét mã tải.
+1. Mở **Umi Link → Tổng quan → Đường truyền → Dùng Internet**. Nếu chưa cài Android, chọn **Tải app Android** trên PC và quét mã tải.
 2. Ghép khi hai máy cùng mạng nội bộ. PC có thể dùng dây Ethernet và điện thoại dùng Wi-Fi. Trên điện thoại chọn **Mã ghép và QR**. Trên PC quét QR hoặc nhập 6 số. Chỉ đồng ý khi hai mã kiểm tra khớp nhau. Có thể dùng USB nếu đã cho phép gỡ lỗi.
 3. Chọn đúng điện thoại đang kết nối cục bộ, bấm **Bật Internet cho máy này**. Nếu PC từng có thiết bị khác được cấp Internet, xem danh sách các thiết bị cũng sẽ được kích hoạt lại. Nếu không còn dùng, hãy tắt quyền ở **Thiết bị** trước.
 4. Giữ kết nối đến khi thấy **Đã lưu khóa trên điện thoại**. Trên PC mới, ứng dụng tự tải chương trình đường hầm, kiểm tra SHA-256 và mở kết nối đi ra. Đợi **Đường truyền đã xác minh**. Khi DNS chưa cập nhật, vẫn có thể dùng USB hoặc Wi-Fi. Tránh bấm tạo lại liên tục vì địa chỉ mới cần được kiểm tra từ đầu.
@@ -245,33 +234,9 @@ Trong chế độ này, Umi Link chỉ mở bộ nhận trên địa chỉ vòng
 ### Đường đi của dữ liệu
 
 - PC chạy kết nối đi ra. Mọi lượt ghép ban đầu, cấp khóa tự tìm và đăng ký khóa nguồn đều cần USB hoặc Wi-Fi nội bộ. Một điện thoại mới không thể ghép qua địa chỉ Internet.
-- Bên trong WebSocket bảo mật, PC và điện thoại thiết lập TLS có xác thực hai chiều. Cả hai đối chiếu chứng chỉ với lần ghép cục bộ. PC còn yêu cầu điện thoại chứng minh có khóa Internet riêng bằng thử thách mới cho từng phiên. Địa chỉ Internet không phải thông tin đủ để đăng nhập. Nội dung trò chuyện, ảnh và phiên chiếu đi trong lớp TLS này. Các dịch vụ mạng vẫn có thể thấy địa chỉ kết nối, thời điểm và lưu lượng.
+- Bên trong WebSocket bảo mật, PC và điện thoại thiết lập TLS có xác thực hai chiều. Cả hai đối chiếu chứng chỉ với lần ghép cục bộ. PC còn yêu cầu điện thoại chứng minh có khóa Internet riêng bằng thử thách mới cho từng phiên. Địa chỉ Internet không phải thông tin đủ để đăng nhập. Nội dung trò chuyện, ảnh và video đi trong lớp TLS này. Các dịch vụ mạng vẫn có thể thấy địa chỉ kết nối, thời điểm và lưu lượng.
 - Với địa chỉ nhanh và tự tìm, mỗi điện thoại có một kênh ngẫu nhiên và khóa riêng. PC mã hóa địa chỉ cùng thời gian phát hành, hết hạn bằng AES-256-GCM trước khi gửi tới [ntfy.sh](https://docs.ntfy.sh/subscribe/api/). Bản tin có hiệu lực 6 giờ và được làm mới định kỳ khi ứng dụng chạy. Khóa nhận không gửi cho bên trung gian. Ứng dụng không đưa nội dung Codex, mã ghép, câu hỏi hoặc thông báo trò chuyện lên dịch vụ tìm địa chỉ.
 - [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) là dịch vụ dùng thử. Kết nối phụ thuộc nhà mạng, DNS và khả năng cung cấp dịch vụ của bên trung gian. Ứng dụng chỉ báo sẵn sàng khi kiểm tra được đường truyền hoặc đang có phiên Internet đã xác thực.
-
-## Màn hình PC
-
-1. Cập nhật cả hai máy lên 1.11.0 hoặc mới hơn. Kết nối điện thoại và PC vào cùng mạng nội bộ. PC có thể dùng cáp Ethernet. Nếu dùng cáp USB, Umi Link cũng có thể xem qua cáp. Chọn **Kết nối → Wi-Fi** để ưu tiên Wi-Fi khi đang cắm cáp. Chế độ này không dùng đường Internet hoặc mạng có tính phí.
-2. Trên Windows, vào **Thiết bị**, bật **Màn hình PC** dưới đúng điện thoại và xác nhận. Hoặc mở **Quyền trên PC** bên Android, chạm **Yêu cầu** ở dòng **Màn hình PC** rồi duyệt trên Windows. Quyền này cho phép xem và điều khiển các ứng dụng khác. Tắt công tắc trên Windows để thu hồi.
-3. Trên Android, mở **Kết nối → Màn hình PC** hoặc chạm biểu tượng màn hình có tam giác ở đầu trang **Theo dõi PC**. Mặc định là **Chỉ xem**. Chọn **Điều khiển** nếu cần thao tác rồi bấm nút bắt đầu. Không cần bật dịch vụ Trợ năng trên Android để điều khiển PC.
-
-![Chọn chế độ màn hình](preview/android-screen.png)
-
-| Bạn muốn | Thao tác trên điện thoại |
-| --- | --- |
-| Bấm chuột | Chọn **Chạm**, nhấp một lần, nhấp nhanh hai lần hoặc nhấn giữ rồi thả để nhấp phải. |
-| Cuộn hoặc kéo thả | Vuốt lên xuống khi đang ở **Chạm**. Để di chuyển đối tượng, chọn **Kéo thả**, kéo đến đích và thả tay. |
-| Đọc chữ nhỏ | Dùng hai ngón hoặc nút cộng, trừ để thu phóng. Chọn **Dời ảnh** để kéo vùng đang xem. Chạm phần trăm để vừa màn hình. |
-| Nhập chữ | Chọn ô nhập trên PC, chạm **Bàn phím**, gõ tối đa 160 ký tự và bấm mũi tên lên. Nút **Enter** gửi phím Enter riêng. |
-| Xem rõ hơn | Chạm **Nhẹ** để chuyển sang **Nét**. Cạnh dài tối đa lần lượt là 960 và 1440 px. Ảnh tĩnh được cập nhật chậm hơn. |
-| Đổi màn hình | Dùng nút số thứ tự nếu có nhiều màn hình. Nút xoay chuyển giữa dọc và ngang. |
-| Dừng | Chạm **Dừng** trên điện thoại, trên bảng chia sẻ của Windows hoặc chọn **Dừng chia sẻ màn hình PC** trong khay hệ thống. |
-
-![Ví dụ chế độ điều khiển ngang với dữ liệu mẫu](preview/android-screen-live.png)
-
-PC hiển thị tên điện thoại và trạng thái xem hoặc điều khiển. Có thể kéo bảng này bằng phần tên trên PC. Mỗi phiên tối đa 15 phút, tự dừng khi rời ứng dụng, khóa máy, đổi kết nối hoặc mất phản hồi. Phiên không tự mở lại. Umi Link không ghi ảnh ra đĩa khi xem. Nút **Chụp** ở trang Theo dõi là tính năng lưu ảnh riêng.
-
-Khi hình chưa cập nhật, chờ ảnh mới trước khi chạm. Windows có thể chặn thao tác với cửa sổ quyền quản trị hoặc nội dung được bảo vệ. Các cửa sổ của chính Umi Link trên PC cần thao tác trực tiếp để bảo vệ hộp thoại cấp quyền.
 
 ## Theo dõi PC
 
@@ -326,7 +291,7 @@ Từ Umi Link 1.13.0, điện thoại có thể cho **Lenovo Yoga Book YB1-X90F*
 
 **Thiết lập một lần tại nhà**
 
-1. Cập nhật Umi Link trên Windows và điện thoại. Cắm Yoga Book bằng cáp dữ liệu, bật gỡ lỗi USB và cho phép đúng PC này. Chỉ kết nối một thiết bị Android qua USB khi dùng tính năng.
+1. Cập nhật Umi Link trên Windows và điện thoại. Cắm Yoga Book bằng cáp dữ liệu, bật gỡ lỗi USB và cho phép đúng PC này. Từ bản 1.14.0, có thể cắm thêm điện thoại qua USB cùng lúc. Mục **Cáp USB** hiển thị tên điện thoại và Yoga Book. Các nút cài APK và mở Umi Link chỉ áp dụng cho điện thoại.
 2. Trong **Tổng quan → Cáp USB**, mở nút **…** và bật **Cho Yoga Book ngủ từ xa**. Để đổi máy tính bảng, tắt liên kết cũ rồi bật lại với máy mới.
 3. Trong **Thiết bị**, bật **Nguồn PC** cho điện thoại tin cậy và kết nối nội bộ một lần cho đến khi thấy **Đã đăng ký**. Quyền này cũng cho phép điều khiển nguồn Windows. Để dùng khi đi xa, thiết lập [truy cập qua Internet](#truy-cập-qua-internet) cho điện thoại đó trước khi rời nhà.
 
@@ -358,7 +323,7 @@ Nếu thay đổi khóa màn hình làm khóa ký không còn dùng được, h�
 
 Khi đã ghép máy, chạy tệp chương trình trực tiếp sẽ khởi động dịch vụ ở khay hệ thống. Trình cập nhật cũng khởi động lại ở khay. Khi cần mở cửa sổ, nhấp đúp biểu tượng khay, chọn **Mở Umi Link** hoặc dùng lối tắt của bộ cài. Lần cài mới chưa ghép máy sẽ hiện giao diện để thiết lập. Tham số `--background` luôn khởi động nền, còn `--show` dùng để chủ động mở giao diện.
 
-Yêu cầu ghép, duyệt quyền, Terminal, thao tác nguồn và bản cập nhật chỉ thay đổi trạng thái trên khay khi Umi Link ở nền. Di chuột lên biểu tượng để đọc trạng thái. Mở cửa sổ để xử lý các yêu cầu còn hiệu lực. Chọn **Thoát** ở khay để ngắt hẳn kết nối.
+Yêu cầu ghép, duyệt quyền, thao tác nguồn và bản cập nhật chỉ thay đổi trạng thái trên khay khi Umi Link ở nền. Di chuột lên biểu tượng để đọc trạng thái. Mở cửa sổ để xử lý các yêu cầu còn hiệu lực. Chọn **Thoát** ở khay để ngắt hẳn kết nối.
 
 ## Khi PC khởi động lại
 
@@ -400,7 +365,7 @@ Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im 
 
 Nếu PC đang hiển thị đúng chat sau một ứng dụng khác, chạm **Chuyển hướng** cạnh tin đầu hàng đợi, kiểm tra nội dung rồi chọn **Chuyển hướng ngay**. Thao tác có thể đưa Codex lên trước. Cần PC mở khóa, cửa sổ không bị thu nhỏ và nút trực tiếp **Chuyển hướng** hoặc **Steer** khả dụng. Nếu thiếu điều kiện, hãy để tin chờ. Nút chỉ dành cho tin của thiết bị gửi, còn khớp với lượt ban đầu và được Umi Link theo dõi. Không cần gõ lại tin.
 
-Với tin gửi tay, **Đã bổ sung vào lượt đang chạy** nghĩa là lịch sử cho thấy đúng mã tin trong đúng lượt. **Tin đang chờ trong đúng hội thoại trên PC** nghĩa là Codex đã lưu tin vào hàng đợi của chat gốc. Nếu còn chờ, hãy mở đúng chat trên PC và tránh gửi lặp. Nếu mất cả xác nhận, kiểm tra hàng đợi và lịch sử trước khi thử lại. Lịch hẹn có quy tắc riêng ở phần dưới. Chat đã lưu trữ cần khôi phục trước khi gửi.
+Với tin gửi tay, **Đã bổ sung vào lượt đang chạy** nghĩa là lịch sử cho thấy đúng mã tin trong đúng lượt. **Tin đang chờ trong đúng hội thoại trên PC** nghĩa là Codex đã lưu tin vào hàng đợi của chat gốc. Umi Link tự mở lượt cho chat rảnh. Khi còn câu hỏi trong chat, hãy trả lời trên thẻ của Codex. Các chat khác có thể chạy ngay. Không gửi lặp. Nếu mất cả xác nhận, kiểm tra hàng đợi và lịch sử trước khi thử lại. Lịch hẹn có quy tắc riêng ở phần dưới. Chat đã lưu trữ cần khôi phục trước khi gửi.
 
 Chưa bật quyền này, điện thoại vẫn có thể đọc nội dung được chia sẻ và dùng chế độ cơ bản để tạo chat, tiếp tục các chat do Umi Link quản lý. Chế độ cơ bản tuân theo quyền thư mục. Trong lúc lượt cơ bản đang chạy, chờ nó kết thúc trước khi nhập ở Codex Desktop. Umi Link đóng tiến trình giữ quyền ghi khi xử lý xong. Cả hai chế độ chat đều dùng được qua Wi-Fi mà không cần root, gỡ lỗi USB hoặc Trợ năng.
 
@@ -433,26 +398,6 @@ Khi không có số liệu Cockpit, app hỏi Codex đang đăng nhập trên PC
 - **Kết nối → Đo tốc độ** đo 60 lượt đi và về của bản tin nhỏ.
 - PC nối Ethernet và điện thoại dùng cùng Wi-Fi có thể hoạt động không cần cáp. **Tự động** ưu tiên USB. **Ưu tiên độ trễ thấp** chỉ giữ chế độ Wi-Fi hiệu năng cao trong lúc dùng ứng dụng.
 
-## Xem và điều khiển Android từ Windows
-
-### Qua cáp USB
-
-Kết nối cáp dữ liệu, mở khóa điện thoại và cho phép gỡ lỗi USB với đúng PC. Trên PC vào **Điện thoại → USB → Mở màn hình**. Lần đầu cần tải scrcpy từ bản phát hành chính thức. Máy khác có thể cần tải Android Platform Tools ở **Tổng quan → Cáp USB → ⋯**. Chỉ dùng các công cụ này trên thiết bị bạn được phép quản lý.
-
-Trong cửa sổ Android, nhấn chuột trái để chạm, kéo để vuốt, lăn để cuộn, chuột phải để quay lại. Dùng bàn phím khi đã trỏ đúng ô nhập. **Chỉ xem điện thoại** tắt điều khiển trong phiên. Có thể chọn trước chất lượng, bấm **Dừng chiếu** hoặc đóng cửa sổ Android để kết thúc.
-
-### Qua Umi Link trên cùng mạng
-
-Để thử Wi-Fi khi vẫn cắm dây, chọn **Wi-Fi** trong Đường truyền trên điện thoại. Mở **Điện thoại → Umi Link → Yêu cầu chiếu** trên PC. Trên điện thoại chọn quyền, đọc thông báo chia sẻ của Android rồi xác nhận. Bạn có thể chia sẻ chỉ hình.
-
-Muốn chạm và vuốt, trên điện thoại mở thanh bên → biểu tượng cài đặt → **Điều khiển từ PC → Mở cài đặt Trợ năng**. Chọn **Umi Link · Điều khiển khi đang chiếu** và kiểm tra quyền trước khi bật. Khi bắt đầu phiên mới, bật **Cho phép chạm và vuốt**. Android có thể giới hạn dịch vụ của ứng dụng cài từ APK. Nếu máy chặn, dùng chế độ USB. Umi Link không tự bật Trợ năng.
-
-Trong chế độ này có thể bấm, giữ, vuốt, quay lại, về màn hình chính và mở đa nhiệm khi đã cấp quyền. Không có bàn phím PC trực tiếp trong chế độ chiếu này. Nhấn **Dừng** trong ứng dụng, thông báo Android hoặc **Dừng chiếu** trên PC. Khóa màn hình cũng kết thúc phiên. Các ứng dụng được Android bảo vệ có thể hiện đen.
-
-### ADB Wi-Fi tùy chọn
-
-Với Android hỗ trợ gỡ lỗi không dây, chọn **ADB Wi-Fi** và làm theo hộp ghép đôi. Dùng địa chỉ và mã riêng do điện thoại hiển thị. Cổng ghép và cổng kết nối thường khác nhau. Chỉ dùng mạng tin cậy, tắt gỡ lỗi không dây khi xong. Umi Link không bật ADB TCP 5555.
-
 ## Xử lý nhanh
 
 | Hiện tượng | Kiểm tra |
@@ -462,11 +407,10 @@ Với Android hỗ trợ gỡ lỗi không dây, chọn **ADB Wi-Fi** và làm t
 | Không thể xác thực nguồn | Kiểm tra khóa màn hình Android, trạng thái Đã đăng ký trên PC và phiên đang hoạt động. Một yêu cầu hết hạn cần được xác thực lại |
 | Không tìm thấy PC | Umi Link phải chạy trên cả hai thiết bị. Kiểm tra Wi-Fi khách, cách ly thiết bị, VPN và mạng con. Dùng **Kết nối bằng IP** trên Android rồi nhập IP của điện thoại ở **Thiết bị** trên PC trong 2 phút |
 | Mã ghép không khớp | Hủy ở cả hai đầu. Kiểm tra đúng tên máy, mở lại cửa sổ ghép và chỉ đồng ý khi mã trùng |
-| Mất USB | Cắm một điện thoại, dùng cáp dữ liệu, kiểm tra thông báo cấp quyền trên điện thoại. Đổi tạm sang Wi-Fi nếu cần |
+| Mất USB | Giữ một điện thoại và tối đa một Yoga Book, dùng cáp dữ liệu, kiểm tra thông báo cấp quyền trên điện thoại. Đổi tạm sang Wi-Fi nếu cần |
 | Không có danh sách dự án | Mở **Dự án** trên PC và bật đồng bộ hoặc chia sẻ riêng một thư mục. Dùng nút làm mới trong thanh bên |
 | Không thấy câu hỏi | Kiểm tra hai công tắc trên PC, giữ đúng biểu mẫu Desktop đang mở hoặc kiểm tra thẻ trong chat chạy bằng Umi Link |
 | Không hiện thông báo | Kiểm tra quyền Android và kênh **Codex cần phản hồi**. Xem điện thoại còn kết nối, ứng dụng có bị dừng nền hay không |
-| Xem điện thoại nhưng không chạm được | Kiểm tra chế độ chỉ xem của scrcpy hoặc quyền Trợ năng và quyền chạm của phiên chiếu Android |
 | Chưa tìm thấy Codex hoặc không kết nối được | Mở Codex trong ChatGPT trên Windows, kiểm tra đăng nhập, cập nhật ChatGPT rồi chọn Kết nối lại. Nếu gói ứng dụng không chứa bộ xử lý Codex, có thể dùng bản Codex cài riêng |
 | Thiếu hạn mức | Xem nhãn tổng hoặc Cá nhân, kiểm tra chia sẻ hạn mức trên PC. Hạn mức không được cung cấp sẽ để trống |
 | Cần dừng hẳn | Vào **Cài đặt → Thoát ứng dụng** trên PC. Nút X có thể thu xuống khay. Để thu hồi thiết bị, vào **Thiết bị** và hủy ghép |
@@ -477,4 +421,4 @@ Chỉ ghép điện thoại bạn tin cậy. Mã ghép bắt nguồn từ chứn
 
 Trên LAN, PC thông báo mã nhận diện cục bộ qua UDP 42762. Khi cửa sổ ghép đóng, máy lạ chỉ thấy tên rút gọn. Trong lúc ghép, PC quảng bá tên hiển thị. Tên nên ngắn và không chứa thông tin nhạy cảm. Khi bạn chọn kết nối, PC kết nối tới cổng TCP 42763 của điện thoại. USB dùng ADB reverse tới cổng cục bộ 42761. Không chuyển tiếp các cổng này ra Internet.
 
-Công tắc đồng bộ cho phép máy đã ghép đọc các hội thoại cục bộ hiện có, gồm cả kho lưu trữ. Để giới hạn phạm vi, tắt đồng bộ, kiểm tra quyền câu hỏi và chỉ chia sẻ những thư mục cần dùng. Khi bạn chiếu Android lên PC, thông tin trên phần màn hình đã cho phép sẽ hiển thị ở máy tính. Không mở nội dung riêng trong lúc chia sẻ.
+Công tắc đồng bộ cho phép máy đã ghép đọc các hội thoại cục bộ hiện có, gồm cả kho lưu trữ. Để giới hạn phạm vi, tắt đồng bộ, kiểm tra quyền câu hỏi và chỉ chia sẻ những thư mục cần dùng.

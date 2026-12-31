@@ -25,7 +25,8 @@ internal sealed partial class CodexEngine
     private readonly ConcurrentDictionary<string,(string QueueId,long After)> nextWake=new();
     // Bound process startup separately from generation. A long first batch
     // must not occupy every start slot while the other alarms are waiting.
-    private readonly SemaphoreSlim startingWriters=new(4,4);
+    private static readonly int StartupLimit=Math.Clamp(Environment.ProcessorCount/2,2,6);
+    private readonly SemaphoreSlim startingWriters=new(StartupLimit,StartupLimit);
 
     // Resuming a stored thread may start its queue immediately. Never wake
     // an incomplete page, an unknown manual input, or an untrusted job.
@@ -80,7 +81,12 @@ internal sealed partial class CodexEngine
         var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var ended=new SemaphoreSlim(0);
         string running="";
-        bool registered=false;
+        bool registered=false,resumeSent=false;
+        int slot=0;
+        void ReleaseStartup()
+        {
+            if(Interlocked.Exchange(ref slot,0)==1)startingWriters.Release();
+        }
         writer.Disconnected+=()=>ended.Release();
         writer.Event+=(method,data,request)=>{
             if(data.Str("threadId")!=id||!localWriters.TryGetValue(id,out var bound)||bound.Rpc!=writer){
@@ -90,6 +96,9 @@ internal sealed partial class CodexEngine
             if(method=="turn/started"){
                 Volatile.Write(ref running,data.Get("turn").Str("id"));
                 started.TrySetResult();
+                // A running turn can precede the resume reply by seconds. It
+                // no longer needs a startup slot, even while awaiting input.
+                ReleaseStartup();
             }
             try{OnEvent(writer,method,data,request);}
             finally{
@@ -101,6 +110,7 @@ internal sealed partial class CodexEngine
             }
         };
         await startingWriters.WaitAsync(stop);
+        Volatile.Write(ref slot,1);
         try{
             if(!Valid()||localWriters.ContainsKey(id))return;
             await writer.Start(storage.Dir);
@@ -109,8 +119,7 @@ internal sealed partial class CodexEngine
             var target=(await writer.Request("thread/read",new{threadId=id,includeTurns=false},10)).Get("thread");
             if(!DesktopTarget(target,id,folder,DesktopLibrary.Home))return;
             TrackFile(target);
-            await mutations.WaitAsync(stop);
-            try{
+            using(await mutations.Enter(Projects().Any(f=>f.Id==job.Project)?id:"",stop)){
                 if(!Valid()||RecentlyActive(job)||active.ContainsKey(id)||
                     !localWriters.TryAdd(id,new(writer,Scheduled:true)))return;
                 registered=true;
@@ -119,13 +128,14 @@ internal sealed partial class CodexEngine
                 // after boot. Make its already authorized project available.
                 if(!Projects().Any(f=>f.Id==job.Project)&&storage.Current.Library)
                     listed=[..listed,folder with{Name=Json.SafeName(Path.GetFileName(folder.Path))}];
-            }finally{mutations.Release();}
+            }
             // Do not use the queue snapshot from before waiting for other
             // mutations. The user may have reordered, removed or added input.
             var queue=await writer.Request("thread/queue/list",new{threadId=id,limit=100},8);
             if(!Valid()||LiveHead(id,queue)!=job)return;
             // Preserve the original thread's saved model, permissions and
             // workspace. No fork, prompt replay, foreground switch or click.
+            resumeSent=true;
             var resumed=await writer.Request("thread/resume",new{threadId=id,excludeTurns=true},20);
             if(!DesktopTarget(resumed.Get("thread"),id,folder,DesktopLibrary.Home))return;
             var model=resumed.Str("model",100);
@@ -133,7 +143,7 @@ internal sealed partial class CodexEngine
 
             // Some builds drain on resume. Only start the exact existing
             // submission on a build where it is still the verified idle head.
-            await Task.WhenAny(started.Task,Task.Delay(1000,stop));
+            await Task.WhenAny(started.Task,Task.Delay(140,stop));
             if(!started.Task.IsCompleted&&Valid()){
                 var state=await writer.Request("thread/read",new{threadId=id,includeTurns=false},8);
                 queue=await writer.Request("thread/queue/list",new{threadId=id,limit=100},8);
@@ -143,14 +153,16 @@ internal sealed partial class CodexEngine
             }
         }
         finally{
-            startingWriters.Release();
+            ReleaseStartup();
             if(registered){
                 try{
                     // An acknowledgement can race turn/started, or be lost.
                     // Keep the process alive through the whole turn including
                     // approvals and the handoff to a second scheduled input.
-                    if(writer.Alive&&!started.Task.IsCompleted&&Valid())
-                        await Task.WhenAny(started.Task,Task.Delay(800,stop));
+                    // A consumed queue entry can disappear before turn/started
+                    // arrives. Its absence must never shut down a starting writer.
+                    if(resumeSent&&writer.Alive&&!started.Task.IsCompleted)
+                        await Task.WhenAny(started.Task,Task.Delay(5000,stop));
                     while(writer.Alive&&started.Task.IsCompleted&&!stop.IsCancellationRequested){
                         if(Volatile.Read(ref running)!="")await ended.WaitAsync(stop);
                         await Task.Delay(250,stop);

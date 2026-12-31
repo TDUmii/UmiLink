@@ -236,7 +236,7 @@ test('Metered monitor is opt-in, respects network changes, and exits fullscreen 
 test('Fresh PC setup gates activation on pairing and never marks a DNS check as a verified public route',async t=>{
  const {page:p,faults}=await fixture(browser,1110,725,false);t.after(()=>p.close())
  await p.evaluate(()=>{const q=window.qa;q.pc.remote.internet=false;q.pc.remote.tunnel.phase='off';q.message(structuredClone(q.pc))})
- await button(p,'Dùng từ xa').click()
+ await button(p,'Dùng Internet').click()
  await button(p,'Ghép điện thoại').waitFor()
  assert.deepEqual(await tasks(p,'setupInternet'),[])
  await p.evaluate(()=>{const q=window.qa;q.pc.paired=[{name:'A17',kid:'sample',internet:false,provisioned:false}];q.message(structuredClone(q.pc))})

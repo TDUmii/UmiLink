@@ -35,7 +35,6 @@
  .desk-full .desk-host:has(~.desk-attention) strong{font-size:13px}
 }
 @container desk (max-width:355px){
- .desk-head:has(.desk-screen) time{display:none}
  .desk-full .desk-head>.icon-btn{width:36px}
  .desk-full .desk-head>.icon-btn svg.lucide{width:18px;height:18px}
 }

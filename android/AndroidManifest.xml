@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.umi.codexlink"
-    android:versionCode="11300" android:versionName="1.13.0">
+    android:versionCode="11400" android:versionName="1.14.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
@@ -10,7 +10,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
@@ -26,12 +25,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:name=".TerminalService" android:process=":terminal" android:isolatedProcess="true" android:exported="false" android:stopWithTask="true"/>
         <service android:name=".ConnectedService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="connectedDevice"/>
-        <service android:name=".CastService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="mediaProjection"/>
-        <service android:name=".TouchService" android:label="@string/input_title" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/input_service"/>
-        </service>
     </application>
 </manifest>

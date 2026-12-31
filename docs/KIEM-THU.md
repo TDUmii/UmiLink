@@ -1,4 +1,13 @@
-# Kiểm thử Umi Link 1.13.0
+# Kiểm thử Umi Link 1.14.0
+
+## Phiên bản 1.14.0
+
+- **Gửi đồng thời**. Chạy `node tests/schedule-codex.mjs 6 burst` ba lần trước và sau khi sửa bộ điều phối. Lấy mốc chậm nhất của từng lượt rồi tính trung vị ba lượt. Thời gian xác nhận sáu tin giảm từ 100 xuống 86 ms. Thời gian đến khi chat cuối bắt đầu giảm từ 1.801 xuống 431 ms. Các mốc sau khi sửa lần lượt là 376, 706 và 431 ms. Khi lặp lại năm lượt để kiểm tra việc nhận tin, cả 30 lượt gửi đều hoàn tất đúng một lần.
+- **Hẹn nhiều chat**. Thử với `12 barrier` và `24 barrier` trên cùng chương trình. Trong mỗi lần, máy chủ nhận đủ các yêu cầu trước khi trả kết quả đầu tiên. Với 24 chat, mốc xác nhận đầu tiên của từng chat nằm trong khoảng 51–151 ms sau giờ hẹn. Thu đủ 24 kết quả, không còn tin chờ. Các kịch bản `4 same` và `4 mixed` kiểm tra thứ tự và hội thoại đang chạy.
+- **Đang có câu hỏi**. Với `4 question`, ba chat khác đã xong trước khi trả lời câu hỏi của chat thứ tư. Hai tin nhắn trong chat đang hỏi được xử lý đúng thứ tự sau khi trả lời. Với `3 owned`, lượt do Umi Link quản lý nhận tin bổ sung ngay và vẫn giữ câu hỏi.
+- Các phép đo trên dùng Codex app-server cài trên Windows, dữ liệu thử riêng và phản hồi mô hình giả lập trên máy cục bộ. Đây là thời gian điều phối trên PC, không bao gồm độ trễ Internet hay thời gian suy luận của dịch vụ.
+- **USB và quyền**. Cắm đồng thời một điện thoại Android và Lenovo Yoga Book YB1-X90F. Đọc được trạng thái thật của máy tính bảng qua USB và qua phiên TLS thử nghiệm đã xác thực. Không phát lệnh nguồn khi kiểm tra thiết bị thật. Bộ thử mô phỏng kiểm tra việc đổi cáp, chọn đích cài APK, quyền cũ lúc nâng cấp và từ chối yêu cầu khôi phục màn hình hoặc Terminal.
+- **Kết nối**. Thử bằng hai đầu TLS cục bộ. Khi các yêu cầu tải lịch sử chiếm hết chỗ thông thường, hai tin nhắn và câu trả lời vẫn được nhận trên cùng kết nối. Giao diện và ảnh minh họa dùng dữ liệu mẫu.
 
 ## Phiên bản 1.13.0
 

@@ -1,6 +1,6 @@
 # Umi Link for Codex
 
-**Dùng chung cuộc trò chuyện Codex trên Windows và Android qua USB, Wi-Fi hoặc Internet.** Mở dự án trên điện thoại, gửi tiếp vào đúng chat trên PC, xem lệnh và trả lời câu hỏi của Codex. Trên Windows, mục **Điện thoại** cho phép xem và điều khiển Android.
+**Dùng chung cuộc trò chuyện Codex trên Windows và Android qua USB, Wi-Fi hoặc Internet.** Mở dự án trên điện thoại, gửi tiếp vào đúng chat trên PC, xem lệnh và trả lời câu hỏi của Codex. Nếu dùng Yoga Panel, bạn có thể để Yoga Book cắm USB song song với điện thoại và cho máy tính bảng ngủ từ xa.
 
 | Chat mới | Thanh bên | Đọc hội thoại |
 | --- | --- | --- |
@@ -39,19 +39,17 @@ Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.
 - **Đổi cấu hình khi đang chạy** bằng cách chạm tên model phía trên hoặc kéo thanh suy luận bên cạnh ô nhập. Chạm ⚡ để bật Fast, ∞ để bật Liên tục. Thả tay để lưu, chạm ra ngoài để đóng. Mức hỗ trợ tùy mô hình và phiên Codex trên PC.
 - **[Tác vụ nền](docs/HUONG-DAN.md#xóa-lưu-trữ-và-khôi-phục-dưới-nền)** xử lý tối đa 50 chat mỗi nhóm. Sau khi PC nhận việc, bạn có thể rời app. Xem tiến độ, dừng phần còn lại hoặc kiểm tra các mục chưa rõ. Xóa cần xác nhận, tác động đến chat gốc và có thể bao gồm cả chat con.
 - **Ảnh và video** chỉ tải khi chạm. Xem video dưới 200 MB, tua hoặc xoay ngang. Bản xem tạm được giải phóng khi đóng hoặc rời app. Trong **Cài đặt → Ảnh và video**, quyền tải qua mạng tính phí mặc định tắt riêng cho ảnh và video.
-- **Terminal** cần bật riêng trong **Thiết bị** trên PC. Mỗi dòng lệnh phải được duyệt trên máy nhận. Windows chạy PowerShell bằng tài khoản thường, Android chạy trong tiến trình cách ly.
 - **Hạn mức** hiển thị tổng Cockpit khi có dữ liệu. Chạm tổng để xem phần trăm, giờ hồi và thời gian còn lại của từng tài khoản cho cả 5 giờ và tuần. Nếu thiếu, app hỏi phiên Codex hiện tại và gắn nhãn **Cá nhân** khi nhận được hạn mức.
 
 | Chọn PC | Ghim theo máy | Ngân sách hằng tháng |
 | --- | --- | --- |
 | ![Đã xác minh PC trên Wi-Fi khi dùng Internet](docs/preview/android-computers.png) | ![Chat ghim theo máy](docs/preview/android-pins.png) | ![Ngân sách di động](docs/preview/android-budget.png) |
 
-## Một ứng dụng cho cả hai kiểu điện thoại
+## Thiết lập điện thoại
 
 - **Chỉ cần chat** — Cài APK, ghép qua Wi-Fi và dùng Codex. Không cần root, gỡ lỗi USB, Trợ năng, camera điện thoại, thông báo hay quyền đọc toàn bộ tệp. [Android](https://support.google.com/android/answer/9457058?hl=vi) vẫn yêu cầu xác nhận khi cài APK ngoài cửa hàng. Nếu thiết bị áp dụng [Tự động chặn của Samsung](https://www.samsung.com/vn/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/), chính sách đó có thể chặn cài APK.
-- **Muốn giữ kết nối** — Mở **Cài đặt → Quyền và kết nối nền**. Mục này cho biết tình trạng pin, thông báo và khóa ứng dụng, có lối vào phần tự khởi chạy trên các máy Xiaomi tương thích. Kiểm tra root chỉ chạy sau khi bạn bấm và xác nhận trên điện thoại.
+- **Muốn giữ kết nối** — Mở **Cài đặt → Quyền và kết nối nền**. Mục này cho biết tình trạng pin, thông báo và khóa ứng dụng, có lối vào phần tự khởi chạy trên các máy Xiaomi tương thích.
 - **Quản lý dung lượng** — Chọn [Cài đặt → Bộ nhớ tạm](docs/HUONG-DAN.md#bộ-nhớ-android). Umi Link kiểm tra khi mở và mỗi 6 giờ trong phiên. Tệp tạm vượt 24 MB sẽ được dọn. Lịch sử chat nằm trên PC. Android 10 trở lên còn dọn được các APK cũ do bộ cập nhật của ứng dụng tạo.
-- **Muốn xem điện thoại trên PC** — Chọn **Điện thoại → Umi Link** và xác nhận trên Android mỗi lần chiếu. Để điều khiển, bật thêm Trợ năng và cho phép chạm trong phiên. Có thể dùng scrcpy nếu đã cấp quyền ADB.
 
 | Tìm PC | Mã ghép trên Android | Quản lý quyền |
 | --- | --- | --- |
@@ -59,13 +57,13 @@ Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.
 
 ![Quét QR bằng PC](docs/preview/windows-qr.png)
 
-## Xem và điều khiển PC từ Android
+## Codex và Yoga Book dùng USB cùng lúc
 
-Từ bản 1.11.0, bật **Thiết bị → Màn hình PC** cho đúng điện thoại trên Windows. Trên Android, mở **Kết nối → Màn hình PC** hoặc chạm biểu tượng màn hình ở đầu trang **Theo dõi PC**. Chọn **Chỉ xem** hoặc **Điều khiển** rồi chạm **Bắt đầu**. Cần cùng mạng nội bộ hoặc cáp USB. PC có thể dùng Ethernet.
+Bản 1.14.0 nhận diện riêng điện thoại và Lenovo Yoga Book YB1-X90F. Cắm cả hai vào PC. Chọn **Tự động** trên điện thoại để ưu tiên USB. Trên Windows, **Mở hội thoại** đưa bạn đến Codex, còn **Cáp USB → …** cho biết thiết bị nào sẽ nhận APK.
 
-![Ví dụ điều khiển PC từ điện thoại nằm ngang](docs/preview/android-screen-live.png)
+Từ **Kết nối** trên điện thoại, bạn có thể kiểm tra Yoga Book hoặc cho máy ngủ sau khi xác thực. [Hướng dẫn liên kết Yoga Book](docs/HUONG-DAN.md#cho-yoga-book-ngủ-từ-xa).
 
-Chạm để nhấp, giữ để nhấp phải, vuốt dọc để cuộn và dùng hai ngón để thu phóng. Có nút kéo thả, nhập chữ, đổi màn hình và chỉnh độ nét. Chạm **Dừng** trên một trong hai máy để kết thúc. [Hướng dẫn thao tác và giới hạn](docs/HUONG-DAN.md#màn-hình-pc)
+![Kiểm tra Yoga Book qua điện thoại](docs/preview/android-yoga.png)
 
 ## Theo dõi PC trên Android
 
@@ -86,13 +84,13 @@ Sau khi kết nối, vuốt mở thanh bên Codex rồi chạm **Theo dõi PC**,
 
 ## Kết nối khi ở xa
 
-1. Trên PC mới, mở **Tổng quan → Đường truyền → Dùng từ xa**. Ghép điện thoại qua USB hoặc Wi-Fi và đối chiếu mã trên cả hai máy.
+1. Trên PC mới, mở **Tổng quan → Đường truyền → Dùng Internet**. Ghép điện thoại qua USB hoặc Wi-Fi và đối chiếu mã trên cả hai máy.
 2. Chọn đúng điện thoại đang kết nối, bấm **Bật Internet cho máy này**. Đợi **Đã lưu khóa trên điện thoại**, sau đó **Đường truyền đã xác minh**. Không cần cấu hình NAT hoặc mở cổng đến trên router.
 3. Trên Android thử **Kết nối → Internet** trước khi ra ngoài. Chuyển lại **Tự động** để ưu tiên USB, Wi-Fi rồi đến Internet.
 4. Muốn khóa, ngủ, khởi động lại hoặc tắt PC, bật thêm **Nguồn PC** trong **Thiết bị**. Trên điện thoại, mở thanh bên, chạm biểu tượng nguồn và xác thực trên Android.
 5. Nếu để **Lenovo Yoga Book YB1-X90F** cắm USB ở nhà, bật **Cho Yoga Book ngủ từ xa** trong tùy chọn USB của Umi Link trên PC. Từ điện thoại đã có quyền nguồn, chọn **Kết nối → Yoga Book → Cho ngủ**. PC vẫn hoạt động. [Xem cách liên kết và kiểm tra trạng thái](docs/HUONG-DAN.md#cho-yoga-book-ngủ-từ-xa).
 
-![Đăng ký điện thoại để dùng từ xa](docs/preview/windows-remote-guide.png)
+![Đăng ký điện thoại để dùng qua Internet](docs/preview/windows-remote-guide.png)
 
 Đường hầm tự mở cùng ứng dụng PC. Nút **X** giữ đường hầm nếu bật thu nhỏ xuống khay. **Cài đặt → Thoát ứng dụng** ngắt đường hầm. PC phải đang bật và có mạng. Không thể đánh thức hoặc bật lại PC qua đường hầm đã ngắt.
 
@@ -122,14 +120,13 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 | Đặt giờ, đổi nội dung hoặc hủy | Chạm **Hẹn gửi** trên ô nhập. Biểu tượng đồng hồ ở thanh bên mở tất cả lịch của điện thoại |
 | Đổi mô hình và mức suy luận | Chạm tên model ở đầu chat. Kéo thanh mức hoặc chạm **∞ Liên tục** bên cạnh ô nhập |
 | Bật hoặc tắt Fast | Bấm tia sét cạnh mức suy luận. Chọn **Fast** hoặc **Tiêu chuẩn** |
-| Đọc lệnh, thời gian và kết quả | Bấm dòng terminal trong chat. Mở nhóm hoạt động nếu có nhiều lệnh |
+| Đọc lệnh, thời gian và kết quả | Bấm dòng lệnh trong chat. Mở nhóm hoạt động nếu có nhiều lệnh |
 | Chọn ảnh, nhập bằng giọng nói | Nút **+** hoặc mic nếu Android có trình nhận giọng nói |
 | Chỉnh cỡ chữ, tìm tin đã tải, ẩn hoặc hiện lệnh | Nút **⋯** trong chat |
 | Xem tổng 5 giờ, tuần và tok/s | Chạm thanh **Tổng nhóm** |
 | Trả lời Codex | Chạm thẻ phía trên ô nhập, **Cần phản hồi** ở thanh bên hoặc thông báo Android. Chọn đáp án hoặc tự viết rồi bấm **Gửi trả lời** |
 | Bật hoặc tắt thông báo câu hỏi | Thanh bên → **Cài đặt → Báo khi cần phản hồi** |
 | Chuyển USB, Wi-Fi và Internet | Mở thanh bên → tên PC ở dưới cùng → **Đường truyền** |
-| Xem và điều khiển điện thoại trên Windows | **Điện thoại → USB → Mở màn hình**, hoặc chọn **Umi Link** qua mạng |
 | Ngừng cho phép | Tắt từng quyền, tạm dừng kết nối hoặc hủy ghép trong **Thiết bị** trên Windows |
 
 | Câu hỏi trong chat | Chọn hoặc gõ đáp án | Liên tục và Fast |
@@ -138,7 +135,7 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 
 | Hẹn gửi | Hoạt động trong chat | Chi tiết lệnh |
 | --- | --- | --- |
-| ![Hẹn gửi vào cuộc trò chuyện](docs/preview/android-schedule.png) | ![Hoạt động](docs/preview/android-activity.png) | ![Kết quả lệnh](docs/preview/android-terminal.png) |
+| ![Hẹn gửi vào cuộc trò chuyện](docs/preview/android-schedule.png) | ![Hoạt động](docs/preview/android-activity.png) | ![Kết quả lệnh](docs/preview/android-command.png) |
 
 [Hướng dẫn đầy đủ và cách xử lý lỗi](docs/HUONG-DAN.md) · [Kết quả kiểm thử](docs/KIEM-THU.md) · [Thay đổi](CHANGELOG.md) · [Thành phần sử dụng](THIRD-PARTY.md)
 
@@ -149,7 +146,7 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 - [Hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi) cần PC thức và Umi Link đang chạy. Từ bản Windows 1.10.1, bạn không cần mở từng chat rảnh khi đến giờ. Nếu Desktop đang bận và không thể chuyển hướng, tin vẫn chờ đến lượt. Khi mở lại Umi Link sau giờ hẹn, tin chưa chuyển được đánh dấu **Lỡ hẹn**. Khi Codex xác nhận đã nhận tin, lịch tự biến mất trên cả PC và điện thoại.
 - Android báo câu hỏi và yêu cầu xác nhận khi được bật. Không báo mỗi khi Codex trả lời xong. Với thao tác xóa có thể chọn riêng **Báo khi xong**. Dòng trạng thái kết nối nền có nút **Ngắt kết nối**.
 - Điện thoại và PC xác thực chứng chỉ của nhau qua TLS. Khi bật Internet, lớp TLS bên trong đi qua kết nối WebSocket bảo mật và Cloudflare Tunnel. Nếu bật tự tìm, ntfy.sh nhận một bản tin mã hóa chứa địa chỉ cùng mốc thời gian. Các dịch vụ trung gian vẫn có thể thấy thông tin kết nối như địa chỉ IP và thời điểm kết nối. Việc gửi yêu cầu, ảnh và sử dụng công cụ của Codex vẫn theo tài khoản, nhà cung cấp và thiết lập trên PC. Trình nhận giọng nói do Android cung cấp có thể dùng mạng.
-- Chỉ ghép máy mình tin cậy. Ở chế độ cơ bản, lượt do Umi Link xử lý tuân theo quyền thư mục. Khi cấp Toàn quyền Codex, hãy kiểm tra riêng quyền của phiên Desktop. Quyền **Màn hình PC** có thể để lộ mọi nội dung trên màn hình được chọn và cho phép thao tác trong các ứng dụng khác. Chỉ bật cho điện thoại cá nhân.
+- Chỉ ghép máy mình tin cậy. Ở chế độ cơ bản, lượt do Umi Link xử lý tuân theo quyền thư mục. Khi cấp Toàn quyền Codex, hãy kiểm tra riêng quyền của phiên Desktop.
 - Umi Link là ứng dụng độc lập. Không sửa bộ cài Codex, tài khoản Cockpit, thiết lập tự khởi động Windows hay quy tắc tường lửa.
 
 ## Dành cho người phát triển

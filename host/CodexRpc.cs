@@ -11,7 +11,7 @@ internal sealed class CodexRpc : IDisposable,IAsyncDisposable
     private readonly SemaphoreSlim _writer = new(1,1);
     private int _next;
     private Process? _process;
-    private bool _closed;
+    private volatile bool _closed;
     public event Action<string, JsonElement, JsonElement>? Event;
     public event Action? Disconnected;
     public bool Alive => !_closed && _process is { HasExited: false };
@@ -52,19 +52,27 @@ internal sealed class CodexRpc : IDisposable,IAsyncDisposable
         foreach (var key in info.Environment.Keys.Where(k=>k.StartsWith("CODEX_",StringComparison.OrdinalIgnoreCase)
             && k!="CODEX_HOME" && k!="CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY").ToArray()) info.Environment.Remove(key);
         var launched = _process = Process.Start(info) ?? throw new IOException("Không mở được Codex.");
-        _ = _process.StandardError.BaseStream.CopyToAsync(Stream.Null).ContinueWith(_=>{});
-        _ = Task.Run(()=>Pump(launched));
+        // Process redirection uses synchronous anonymous pipes on Windows.
+        // Blocking a pool worker per stream starves the phone writer, pings
+        // and other chats when several Codex sessions start together.
+        _=Task.Factory.StartNew(()=>DrainErrors(launched),CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+        _=Task.Factory.StartNew(()=>Pump(launched),CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
         await Request("initialize", new { clientInfo = new { name = "umi_link", title = "Umi Link", version = ReleaseManifest.Current },
             capabilities = new { experimentalApi = true } },15);
         await Send(new { method = "initialized" });
     }
 
-    private async Task Pump(Process process)
+    private static void DrainErrors(Process process)
+    {
+        try{process.StandardError.BaseStream.CopyTo(Stream.Null,4096);}
+        catch(Exception e)when(e is IOException or InvalidOperationException){/* Process exited during startup or shutdown. */}
+    }
+    private void Pump(Process process)
     {
         try
         {
             var reader = process.StandardOutput;
-            while (!_closed && await reader.ReadLineAsync() is string line)
+            while (!_closed && reader.ReadLine() is string line)
             {
                 if(!ReferenceEquals(process,_process))break;
                 if (string.IsNullOrWhiteSpace(line)) continue;

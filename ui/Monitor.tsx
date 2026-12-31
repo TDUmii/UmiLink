@@ -1,7 +1,7 @@
 import {createContext,memo,useMemo,useContext,useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react'
 import {ArrowDown,ArrowUp,BatteryCharging,BatteryMedium,Camera,Check,ChevronRight,HardDrive,LoaderCircle,LockKeyhole,Maximize,MessageCircleQuestion,Mic,MicOff,Minimize,MonitorDot,RefreshCw,RotateCw,ShieldCheck,Signal,Volume2,VolumeX,Zap} from 'lucide-react'
 import {Button,IconButton} from './Shared'
-import {Clock3,LayoutGrid,Leaf,MonitorPlay} from 'lucide-react'
+import {Clock3,LayoutGrid,Leaf} from 'lucide-react'
 import {cleanTrack,MusicCard,type Track} from './MusicCard'
 import {GridEditor,MonitorGrid} from './MonitorGrid'
 import {defaultTiles,type Orientation,type Board,type Widget} from './deskGrid'
@@ -19,7 +19,7 @@ type Sample={vitals?:Vitals;audio?:Audio;shotTicket?:string}
 type BatteryState={level:number;charging:boolean}
 type Point={time:number;cpu:Maybe;ram:Maybe}
 type Command={target:'speaker'|'mic';value:boolean;ticket:string}
-type Props={phone:Phone;quota?:Quota;shareQuota:boolean;options?:MonitorOptions;full:boolean;expand:(v:boolean)=>void;access:()=>void;pending:number;chats:()=>void;screen?:()=>void;board:Board;save:(b:Board)=>boolean;editing:boolean;cancel:()=>void;settings:()=>void}
+type Props={phone:Phone;quota?:Quota;shareQuota:boolean;options?:MonitorOptions;full:boolean;expand:(v:boolean)=>void;access:()=>void;pending:number;chats:()=>void;board:Board;save:(b:Board)=>boolean;editing:boolean;cancel:()=>void;settings:()=>void}
 const pct=(n?:Maybe)=>n==null?'—':Math.max(0,Math.round(n))
 const decimal=(n:number)=>n.toLocaleString('vi-VN',{maximumFractionDigits:n<10?1:0})
 const ram=(v?:Vitals)=>v?.memory&&v.available!=null?Math.round(100*(1-v.available/v.memory)):null
@@ -218,7 +218,7 @@ function useOrientation():Orientation{
  return useSyncExternalStore(watchOrientation,()=>viewQuery.matches?'landscape':'portrait')
 }
 
-export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,pending,chats,screen,board,save,editing,cancel,settings}:Props){
+export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,pending,chats,board,save,editing,cancel,settings}:Props){
  const usage=useContext(DataAllowance)
  const [paid,accept]=useState(-1)
  const [visible,setVisible]=useState(!document.hidden)
@@ -364,7 +364,6 @@ export function MonitorPage({phone,options,quota,shareQuota,full,expand,access,p
      <span>{board.saving&&<Leaf aria-label="Tiết kiệm pin"/>}{late?'Chậm cập nhật':transport(phone.via)+(rtt!=null?' · '+ms(rtt)+' ms':'')}{metered&&approved?' · 5 s':''}</span></div>
     {!tiles.some(t=>t.id==='clock')&&<time>{board.saving?time(now).slice(0,5):time(now)}</time>}
     {pending>0&&<IconButton label="Codex cần phản hồi" className="desk-attention" onClick={chats}><MessageCircleQuestion/></IconButton>}
-    {screen&&typeof options?.screen==='boolean'&&<IconButton label="Màn hình PC" className="desk-screen" onClick={screen}><MonitorPlay/></IconButton>}
     <IconButton label="Cài đặt Theo dõi PC" onClick={settings}><LayoutGrid/></IconButton>
     {full&&<IconButton label="Xoay màn hình" onClick={flip}><RotateCw/></IconButton>}
     {canExpand&&<IconButton label={full?'Thoát toàn màn hình':'Toàn màn hình'} onClick={()=>expand(!full)}>{full?<Minimize/>:<Maximize/>}</IconButton>}

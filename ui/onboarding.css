@@ -43,8 +43,8 @@
 .address-gate .copy-line{width:100%}
 @media(max-height:600px){.mobile .phone-hero{height:118px}.mobile .phone-intro{margin-bottom:13px}.mobile .phone-intro p{margin-top:4px}.mobile .invite-qr{width:155px}.mobile .phone-invite p{margin-bottom:9px}.mobile .six-digits{margin:9px auto}.mobile .invite-expiry button{min-height:44px}}
 @media(max-width:345px){.invite-expiry{padding:0 9px}.invite-expiry button{font-size:12px}}
-.access-panel .access-summary,.access-summary>span,.access-flag,.advanced-info summary,.access-facts span{display:flex;align-items:center;gap:8px}
-.access-summary,.access-facts span{justify-content:space-between}
+.access-panel .access-summary,.access-summary>span,.access-flag{display:flex;align-items:center;gap:8px}
+.access-summary{justify-content:space-between}
 .access-summary{border-radius:15px;background:var(--surface2);padding:15px 13px;font-size:13px;font-weight:600}
 .access-flag{color:var(--muted);font-size:11.5px;font-weight:500;gap:5px}
 .access-flag.good{color:var(--mint)}
@@ -57,15 +57,6 @@
 .mobile .access-panel .group-title h3{font-size:13px;color:var(--primary)}
 .mobile .access-panel .group-title button{font-size:12px;min-height:35px}
 .mobile .access-panel .group-title button svg{height:14px;width:14px}
-.advanced-info{margin-top:14px;padding:2px 14px;background:var(--surface2);border-radius:14px}
-.advanced-info summary{min-height:48px;font-weight:500;cursor:pointer}
-.advanced-info summary::-webkit-details-marker{display:none}
-.advanced-info summary svg{width:18px;height:18px}
-.advanced-info summary svg:last-child{margin-left:auto}
-.advanced-info[open] summary svg:last-child{transform:rotate(90deg)}
-.advanced-info .btn{margin:12px 0}
-.access-facts{font-size:12px;color:var(--muted);line-height:2}
-.access-facts b{font-weight:500;color:var(--text)}
 @media(max-width:360px){.mobile .access-panel .row-text strong{font-size:13px}.mobile .access-flag{font-size:11px}.mobile .access-panel .row-icon{width:30px;height:30px}.access-flag svg{display:none}}
 .desktop-actions,.update-end,.release-status,.release-progress,.update-verification{display:flex;align-items:center;gap:10px}
 .android-download{text-align:center}

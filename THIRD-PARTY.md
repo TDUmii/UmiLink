@@ -24,8 +24,7 @@ Bộ cài dùng [Inno Setup](https://jrsoftware.org/isinfo.php) của Jordan Rus
 
 - [Codex App Server](https://developers.openai.com/codex/app-server/) chạy qua stdio với Codex trên PC. [Cockpit Tools](https://github.com/jlcodes99/cockpit-tools) là nguồn hạn mức tùy chọn. Umi Link không phân phối hai ứng dụng này.
 - [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) được dùng nếu có sẵn hoặc tải theo yêu cầu từ Google. Xem [điều khoản Android SDK](https://developer.android.com/studio/terms).
-- [scrcpy 5.2](https://github.com/Genymobile/scrcpy/releases/tag/v5.2) được tải theo yêu cầu từ dự án chính thức. Xem [giấy phép scrcpy](https://github.com/Genymobile/scrcpy/blob/v5.2/LICENSE). Gói tải ngoài được giữ riêng trong thư mục người dùng.
-- [Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) phải có trên Windows. Android dùng WebView và hộp thoại chia sẻ màn hình của hệ điều hành.
+- [Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) phải có trên Windows. Android dùng WebView của hệ điều hành.
 
 ## Rust và windows-rs
 

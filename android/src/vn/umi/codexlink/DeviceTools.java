@@ -8,26 +8,22 @@ import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 import android.graphics.Color;
-import java.io.*;
 import java.util.Locale;
-import java.util.concurrent.*;
 import org.json.JSONObject;
 
 // Device-specific actions originate only in the local Activity. The network
-// protocol has no route to request a root command or change a permission.
+// protocol cannot change an Android permission.
 final class DeviceTools {
     private static final int UNLOCK=1574;
     private final MainActivity activity;
     private final SharedPreferences prefs;
     private final KeyguardManager lockScreen;
     private final Handler main=new Handler(Looper.getMainLooper());
-    private final ExecutorService checks=Executors.newSingleThreadExecutor();
     private final View web;
     private final LinearLayout cover;
     private final boolean xiaomi;
-    private volatile boolean closed,checking,blocking;
+    private volatile boolean closed,blocking;
     private boolean prompt;
-    private volatile String rootState="unknown",backgroundPolicy="",idle="";
     private boolean verifying;
     private String purpose="";
     private final BroadcastReceiver sleeping=new BroadcastReceiver(){
@@ -51,10 +47,6 @@ final class DeviceTools {
         else owner.registerReceiver(sleeping,new IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
     boolean locked(){return blocking;}
-    void privateScreen(boolean active){
-        if(active||protect()||blocking)activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-    }
     private boolean secure(){return lockScreen!=null&&lockScreen.isDeviceSecure();}
     private boolean protect(){return prefs.getBoolean("protect-app",false);}
     private void seal(){
@@ -110,15 +102,14 @@ final class DeviceTools {
             boolean unrestricted=activity.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(activity.getPackageName());
             boolean restricted=Build.VERSION.SDK_INT>=28&&activity.getSystemService(ActivityManager.class).isBackgroundRestricted();
             activity.emit(Link.obj("kind","deviceStatus","android",Build.VERSION.RELEASE,"xiaomi",xiaomi,"secure",secure(),
-                "battery",unrestricted,"restricted",restricted,"touch",TouchService.available(),"casting",CastService.active(),
-                "appLock",protect(),"root",checking?"checking":rootState,"backgroundPolicy",backgroundPolicy,"idle",idle).toString());
+                "battery",unrestricted,"restricted",restricted,
+                "appLock",protect()).toString());
         }catch(RuntimeException ignored){}
     }
     private Intent details(){return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+activity.getPackageName()));}
     private void open(String target){
         Intent intent;
         switch(target){
-            case "touch":intent=new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);break;
             case "battery":intent=new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);break;
             case "details":intent=details();break;
             case "lock":intent=new Intent(Settings.ACTION_SECURITY_SETTINGS);break;
@@ -136,53 +127,14 @@ final class DeviceTools {
     }
     void handle(JSONObject msg){
         if(closed||locked()||!activity.hasWindowFocus())return;
-        if(CastService.active()&&!"status".equals(msg.optString("action"))){
-            toast("Dừng chiếu màn hình trước khi thay đổi quyền hoặc kiểm tra root.");return;
-        }
         switch(msg.optString("action")){
             case "appLock":verify(protect()?"disable":"enable");break;
             case "status":state();break;
-            case "checkRoot":
-                if(checking)return;
-                new AlertDialog.Builder(activity).setTitle("Đọc trạng thái nền bằng root?")
-                    .setMessage("Chỉ kiểm tra quyền root, giới hạn nền của Umi Link và chế độ ngủ. Không sửa cài đặt. Trình quản lý root có thể hỏi bạn một lần nữa.")
-                    .setPositiveButton("Kiểm tra",(d,w)->checkRoot()).setNegativeButton("Hủy",null).show();
-                break;
             default:open(msg.optString("action"));
         }
     }
-    private void checkRoot(){
-        if(closed||checking||locked()||CastService.active()||!activity.isInteractive())return;
-        checking=true;state();
-        checks.execute(()->{
-            // Fixed read-only queries, no input from a message, URL, or PC.
-            java.lang.Process task=null;
-            try{
-                task=new ProcessBuilder("su","-c","id -u; cmd appops get vn.umi.codexlink RUN_ANY_IN_BACKGROUND; dumpsys deviceidle get deep")
-                    .redirectErrorStream(true).start();
-                if(!task.waitFor(20,TimeUnit.SECONDS))throw new IOException();
-                try(BufferedReader in=new BufferedReader(new InputStreamReader(task.getInputStream()))){
-                    boolean root=false;String policy="default",sleep="unknown";
-                    for(int n=0;n<24;n++){
-                        String line=in.readLine();if(line==null)break;line=line.trim();
-                        if("0".equals(line))root=true;
-                        if(line.contains("RUN_ANY_IN_BACKGROUND:")){
-                            if(line.contains("allow"))policy="allow";
-                            else if(line.contains("ignore")||line.contains("deny"))policy="restricted";
-                        }
-                        if(line.matches("ACTIVE|INACTIVE|IDLE|IDLE_MAINTENANCE|IDLE_PENDING|SENSING|LOCATING"))sleep=line;
-                    }
-                    rootState=root?"granted":"denied";backgroundPolicy=root?policy:"";idle=root?sleep:"";
-                }
-            }catch(Exception e){rootState="unavailable";backgroundPolicy="";idle="";}
-            finally{
-                if(task!=null&&task.isAlive())task.destroyForcibly();
-                checking=false;if(!closed)main.post(this::state);
-            }
-        });
-    }
     void destroy(){
-        closed=true;main.removeCallbacksAndMessages(null);checks.shutdownNow();
+        closed=true;main.removeCallbacksAndMessages(null);
         try{activity.unregisterReceiver(sleeping);}catch(RuntimeException ignored){}
     }
 }

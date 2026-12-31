@@ -53,7 +53,6 @@ internal sealed class HostWindow : Window
     private readonly Storage store;
     private bool exit,ready,closed;
     private bool booting;
-    private int framesWaiting;
     public HostWindow(Storage storage)
     {
         store=storage;
@@ -74,13 +73,6 @@ internal sealed class HostWindow : Window
         tray=new Forms.NotifyIcon {Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),Text="Umi Link · Codex",Visible=true,ContextMenuStrip=menu};
         tray.DoubleClick+=(_,_)=>ShowApp();
         bridge=new Shell(store,Post,action=>Dispatcher.BeginInvoke(()=>WindowAction(action)));
-        bridge.ScreenIndicator(notice=>Dispatcher.InvokeAsync<IDisposable?>(()=>{
-            if(closed)return null;
-            var indicator=new ScreenIndicator(notice);indicator.Show();
-            return indicator.IsVisible?indicator:null;
-        }).Task);
-        menu.Items.Insert(1,new Forms.ToolStripMenuItem("Dừng chia sẻ màn hình PC",null,(_,_)=>bridge.StopScreen()));
-        bridge.Video+=SendVideo;
         bridge.UpdateAvailable+=version=>Dispatcher.BeginInvoke(()=>{
             if(closed||IsActive&&IsVisible&&WindowState!=WindowState.Minimized)return;
             tray.Text=Json.Limit("Umi Link · Đã có phiên bản "+version,62);
@@ -88,7 +80,7 @@ internal sealed class HostWindow : Window
         Loaded+=async (_,_)=>{if(!booting){booting=true;await Boot();}};
         Closing+=(_,e)=>
         {
-            if(!exit && bridge.Tray) {e.Cancel=true;bridge.HideScreen();Hide();return;}
+            if(!exit && bridge.Tray) {e.Cancel=true;bridge.HideMedia();Hide();return;}
             if(bridge.Active && MessageBox.Show(this,"Thoát Umi Link sẽ dừng tác vụ Codex do ứng dụng này chạy. Bạn vẫn muốn thoát?",
                 "Tác vụ đang chạy",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)
             {exit=false;e.Cancel=true;}
@@ -123,7 +115,6 @@ internal sealed class HostWindow : Window
             // Never pop a foreground window over other applications. Pending
             // requests are visible after the user explicitly opens the tray.
             case "pairing":tray.Text="Umi Link · Có yêu cầu ghép thiết bị";break;
-            case "terminal":tray.Text="Umi Link · Có yêu cầu Terminal";break;
             case "access":tray.Text="Umi Link · Có yêu cầu cấp quyền";break;
             case "power":tray.Text="Umi Link · Có thao tác nguồn đang chờ";break;
         }
@@ -199,24 +190,6 @@ internal sealed class HostWindow : Window
         Dispatcher.BeginInvoke(()=>
         {
             if(!closed && ready) view.CoreWebView2?.PostWebMessageAsJson(json);
-        });
-    }
-    private void SendVideo(byte[] bytes)
-    {
-        if(!ready||closed)return;
-        if(Interlocked.Increment(ref framesWaiting)>7){Interlocked.Decrement(ref framesWaiting);return;}
-        Dispatcher.BeginInvoke(()=>
-        {
-            try
-            {
-                if(closed||!ready||view.CoreWebView2==null)return;
-                var web=view.CoreWebView2;
-                using var buffer=web.Environment.CreateSharedBuffer((ulong)bytes.Length);
-                using(var output=buffer.OpenStream())output.Write(bytes);
-                web.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadOnly,"{\"type\":\"android\"}");
-            }
-            catch(Exception){ }
-            finally{Interlocked.Decrement(ref framesWaiting);}
         });
     }
 }

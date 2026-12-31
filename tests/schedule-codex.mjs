@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 const count=Number(process.argv[2]||3)
 assert.ok(Number.isInteger(count)&&count>=3&&count<=24)
 const scenario=process.argv[3]||'idle'
-assert.ok(['idle','mixed','same','barrier','manual','question','owned'].includes(scenario))
+assert.ok(['idle','mixed','same','barrier','burst','manual','question','owned'].includes(scenario))
 const scratch=resolve('.local')
 mkdirSync(scratch,{recursive:true})
 assert.equal(realpathSync(scratch),scratch)

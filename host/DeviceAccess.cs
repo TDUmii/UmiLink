@@ -4,13 +4,14 @@ namespace UmiLink;
 // remembers only grants suspended by their owner. A PC revocation clears both.
 internal static class DeviceAccess
 {
-    internal static readonly string[] Keys=["desktopChat","terminal","power","internet","audio","screenshot","screen"];
+    internal static readonly string[] Keys=["desktopChat","power","internet","audio","screenshot"];
+    // Preserve bit assignments from previous releases. Retired grants stay unused.
     private static int Bit(string key)=>key switch{
-        "desktopChat"=>1,"terminal"=>2,"power"=>4,"internet"=>8,"audio"=>16,"screenshot"=>32,"screen"=>64,
+        "desktopChat"=>1,"power"=>4,"internet"=>8,"audio"=>16,"screenshot"=>32,
         _=>throw new InvalidOperationException("Quyền không hợp lệ.")
     };
     internal static bool Active(Trust d,string key)=>key switch{
-        "desktopChat"=>d.DesktopChat,"terminal"=>d.Terminal,"power"=>d.Power,"internet"=>d.Internet,"audio"=>d.Audio,"screenshot"=>d.Screenshot,"screen"=>d.Screen,
+        "desktopChat"=>d.DesktopChat,"power"=>d.Power,"internet"=>d.Internet,"audio"=>d.Audio,"screenshot"=>d.Screenshot,
         _=>throw new InvalidOperationException("Quyền không hợp lệ.")
     };
     internal static bool Suspended(Trust d,string key)=>!Active(d,key)&&(d.Held&Bit(key))!=0;
@@ -22,10 +23,8 @@ internal static class DeviceAccess
         var next=d with{Held=hold?d.Held|bit:d.Held&~bit};
         return key switch{
             "desktopChat"=>next with{DesktopChat=enabled},
-            "terminal"=>next with{Terminal=enabled},
             "audio"=>next with{Audio=enabled},
             "screenshot"=>next with{Screenshot=enabled},
-            "screen"=>next with{Screen=enabled},
             "power"=>next with{Power=enabled,PowerKey=enabled||hold?d.PowerKey:""},
             _=>next with{Internet=enabled,Provisioned=enabled&&d.Internet&&d.Provisioned,
                 InternetKey=enabled?(InternetProof.ValidKey(d.InternetKey)?d.InternetKey:InternetProof.NewKey()):"",
@@ -42,8 +41,6 @@ internal static class DeviceAccess
         }
         if(key=="internet"&&via=="remote")
             throw new InvalidOperationException("Bật lại Internet qua USB hoặc Wi-Fi.");
-        if(key=="screen"&&via is not ("wifi" or "usb"))
-            throw new InvalidOperationException("Chỉ bật điều khiển màn hình khi cùng mạng nội bộ hoặc dùng USB.");
         if(action=="resume"&&held||action=="request"&&!active&&!held)return;
         throw new InvalidOperationException("Quyền đã thay đổi. Hãy kiểm tra lại trên điện thoại.");
     }
@@ -71,7 +68,7 @@ internal sealed partial class LinkServer
             var d=prefs.Paired.FirstOrDefault(x=>x.Kid==w.Kid);
             if(d==null||!Allowed(w))return null;
             var pending=accessAsk?.Wire==w&&accessAsk.Expires>Json.Now?accessAsk:null;
-            bool Supported(string key)=>key switch{"screenshot"=>w.SupportsScreenshot,"screen"=>w.SupportsScreen,_=>true};
+            bool Supported(string key)=>key!="screenshot"||w.SupportsScreenshot;
             return new{revision=w.AccessRevision,enabled=DeviceAccess.Keys.Where(k=>Supported(k)&&DeviceAccess.Active(d,k)).ToArray(),
                 held=DeviceAccess.Held(d).Where(Supported).ToArray(),internetOn=prefs.Internet,waiting=pending?.Key??"",expires=pending?.Expires??0};
         }
@@ -89,7 +86,6 @@ internal sealed partial class LinkServer
         current.AccessRevision=Json.Id();
         if(value)return;
         if(key=="power"||key=="internet"&&current.Via=="remote")Power.Cancel(current.SessionId);
-        if(key=="terminal"||key=="internet"&&current.Via=="remote")Terminal.Cancel(current);
         if(key=="internet"&&current.Via=="remote")current.Dispose();
     }
     private void AfterPolicy(string kid,string key,bool enabled)
@@ -172,8 +168,7 @@ internal sealed partial class LinkServer
                     msg.Str("revision",75)!=w.AccessRevision||!DeviceAccess.Keys.Contains(key))
                     throw new InvalidOperationException("Phiên hoặc quyền đã thay đổi. Hãy mở lại bảng quyền.");
                 if(msg.TryGetProperty("kid",out _)||msg.TryGetProperty("ticket",out _)||
-                    key=="screen"&&(!w.SupportsScreen||action is "request" or "resume"&&!ScreenLocal(w))||
-                    key=="screenshot"&&!w.SupportsScreenshot||key=="audio"&&!w.SupportsMonitor||key=="terminal"&&!w.SupportsTerminal||key=="internet"&&!w.SupportsBoundInternet)
+                    key=="screenshot"&&!w.SupportsScreenshot||key=="audio"&&!w.SupportsMonitor||key=="internet"&&!w.SupportsBoundInternet)
                     throw new InvalidOperationException("Quyền này không khả dụng trong phiên hiện tại.");
                 var now=Json.Now;
                 if(action=="cancel"){

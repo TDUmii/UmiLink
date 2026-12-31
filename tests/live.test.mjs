@@ -112,7 +112,7 @@ test('PC update points to its blocking request and never approves or interrupts 
  await p.getByRole('dialog',{name:'Trả lời Codex'}).getByText('Bạn chọn bản nào?',{exact:true}).waitFor()
  assert.equal(await p.evaluate(()=>window.qa.tasks.some(i=>i.op==='stop'||i.op==='decision'||i.action==='apply')),false)
 })
-test('The ready update reappears as soon as mirroring stops',async t=>{
+test('An outdated mirror state cannot block an update',async t=>{
  const {page:p,faults}=await fixture(browser,970,650,false)
  t.after(async()=>{await p.close();assert.deepEqual(faults,[])})
  await button(p,'Cập nhật').click()
@@ -121,9 +121,7 @@ test('The ready update reappears as soon as mirroring stops',async t=>{
    qa.message({...qa.pc,mirror:{...qa.pc.mirror,state:'running'}})
    qa.message({kind:'appUpdate',phase:'ready',current:'1.5.0',latest:'1.5.1',size:80000000})
  })
- await button(p,'Xem phiên chiếu').waitFor()
- assert.equal(await button(p,'Cài và mở lại').count(),0)
- await p.evaluate(()=>window.qa.message(window.qa.pc))
+ assert.equal(await button(p,'Xem phiên chiếu').count(),0)
  await button(p,'Cài và mở lại').waitFor()
  assert.equal(await p.evaluate(()=>window.qa.tasks.some(i=>i.action==='apply')),false)
 })

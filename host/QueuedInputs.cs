@@ -39,6 +39,15 @@ internal sealed class QueuedInputs
         try{return Convert.ToHexString(SHA256.HashData(bytes));}
         finally{Array.Clear(bytes);}
     }
+    internal static string Recover(JsonElement queue,string client,object[] input)
+    {
+        if(!Guid.TryParseExact(client,"D",out _)||queue.Get("nextCursor").ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))return "";
+        var matches=queue.Values("data").Where(row=>row.Str("clientUserMessageId",100)==client).Take(2).ToArray();
+        if(matches.Length!=1)return "";
+        var key=matches[0].Str("id",161);
+        var digest=Fingerprint(matches[0].Get("input"));
+        return key.Length is >0 and <=160&&digest!=""&&digest==Fingerprint(JsonSerializer.SerializeToElement(input,Json.Options))?key:"";
+    }
     internal static MessageSchedule.Job Direct(string id,string owner,Folder folder,string thread,bool remote,
         string queueId,string turn,long now)=>new(id,owner,folder.Id,folder.Path,thread,"",now,Json.Id(),remote,
             "queued",now,now,queueId,turn);

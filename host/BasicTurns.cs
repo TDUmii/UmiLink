@@ -30,14 +30,12 @@ internal sealed partial class CodexEngine
         await Task.Yield();
         bool scheduled=ScheduledWriter(id);
         if(scheduled)await writer.DisposeAsync();
-        await mutations.WaitAsync();
-        try{
+        using(await mutations.Enter(id)){
             // Basic sends wait for the turn/start acknowledgement under
             // this lock, even if turn/completed arrived exceptionally early.
             if(!scheduled)writer.Dispose();
             CloseWriter(id,writer,disconnected);
         }
-        finally{mutations.Release();}
     }
     // The writer for a basic turn is already local. Target that exact turn,
     // never resume a thread or silently start a replacement when it ended.
@@ -57,8 +55,7 @@ internal sealed partial class CodexEngine
     {
         string id=p.Str("thread",110),rid=p.Str("rid",80);
         if(!Guid.TryParseExact(rid,"D",out _)||!Guid.TryParseExact(id,"D",out _))throw new InvalidOperationException("Không nhận diện được lượt này.");
-        await mutations.WaitAsync(stopQuestions.Token);
-        try{
+        using(await mutations.Enter(id,stopQuestions.Token)){
             if(!allowed()||storage.Current.Paused||!Projects().Contains(folder)||!(Own(id)||ScheduledWriter(id))||scopes.GetValueOrDefault(id)!=folder.Id||
                 changingThreads.ContainsKey(id)||!active.TryGetValue(id,out var current)||current.Project!=folder.Id)
                 throw new InvalidOperationException("Lượt này đã kết thúc hoặc quyền đã thay đổi. Chưa đổi cài đặt.");
@@ -85,7 +82,7 @@ internal sealed partial class CodexEngine
             if(allowed()&&Projects().Contains(folder))send(new{kind="desktopModeResult",rid,project=folder.Id,thread=id,
                 turn=current.Turn,model=model.Id,effort,serviceTier=tier,applied=true});
             Broadcast?.Invoke(new{kind="modeChanged",thread=id,project=folder.Id,model=model.Id,effort,serviceTier=tier});
-        }finally{mutations.Release();}
+        }
     }
     internal static Dictionary<string,object?> BasicThreadParameters(Folder f,string id,ModelOptions model,string effort,string tier)
     {
@@ -95,7 +92,15 @@ internal sealed partial class CodexEngine
         model.Apply(config,effort,tier,turn:false,liveUpdates:true);
         return config;
     }
+    private readonly SemaphoreSlim basicStartup=new(1,1);
     private async Task StartBasic(JsonElement p,Folder f,string id,string rid,string text,object[] input,Func<bool> allowed,Action<object> send)
+    {
+        // Check the per-host basic-writer cap atomically across different chats.
+        await basicStartup.WaitAsync(stopQuestions.Token);
+        try{if(allowed())await StartBasicCore(p,f,id,rid,text,input,allowed,send);}
+        finally{basicStartup.Release();}
+    }
+    private async Task StartBasicCore(JsonElement p,Folder f,string id,string rid,string text,object[] input,Func<bool> allowed,Action<object> send)
     {
         var project=f.Id;
         var modelId=p.Str("model",100);

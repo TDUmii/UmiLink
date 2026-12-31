@@ -147,6 +147,16 @@ internal sealed class MessageSchedule
                 Commit(jobs.Select(j=>j.State=="waiting"&&!allowed(j)?Status(j,"blocked"):j));
         }
     }
+    internal int NextCheck()
+    {
+        lock(gate){
+            var now=time();
+            var due=long.MaxValue;
+            foreach(var job in jobs)if(job.State=="waiting")due=Math.Min(due,job.Due);
+            // Recheck the wall clock after suspend or a clock adjustment.
+            return due==long.MaxValue?30000:(int)Math.Clamp(due-now,50,1000);
+        }
+    }
     // Select at most one input per chat in a pass. OrderBy is stable, so
     // equal deadlines in the same chat retain their creation order.
     internal Job[] Ready()
