@@ -205,13 +205,15 @@ internal sealed partial class CodexEngine
         var history=await rpc.Request("thread/turns/list",new{threadId=id,limit=4,itemsView="full",sortDirection="desc"},12);
         return ReceiptTurn(history,client);
     }
-    private async Task FinishSteer(string id,string rid,string project,Task<string> pendingInput,Func<bool> permit,Action<object> send)
+    private async Task FinishSteer(string id,string rid,string project,Task<string> pendingInput,Action<object> send)
     {
         try{
             var result=await pendingInput;
-            if(permit())send(new{kind="steerResult",thread=id,project,rid,result});
+            send(new{kind="steerResult",thread=id,project,rid,result});
             Broadcast?.Invoke(new{kind="changed",project,thread=id});
-        }catch(Exception){/* A disconnected peer can confirm from history on reconnect. */}
+        }catch(Exception){
+            send(new{kind="deliveryState",rid,state="unknown"});
+        }
     }
     internal static bool AllowQueue(JsonElement p)=>p.Is("queueIfBusy")&&p.Is("followUp")&&p.Is("desktop");
     private bool OriginalTurn(QueuedInputs.Entry entry,string title)

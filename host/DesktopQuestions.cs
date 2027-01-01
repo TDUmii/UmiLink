@@ -27,6 +27,7 @@ internal sealed class ChoiceConfirmation
     internal void Clear()=>offers.Clear();
 }
 
+internal sealed class AnswerUnconfirmed():InvalidOperationException("PC chưa xác nhận kết quả của lần trả lời này.");
 internal sealed class VisibleChoiceRequired():InvalidOperationException("Codex đang ở nền. Gửi lựa chọn này có thể đưa cửa sổ Codex lên trước trên PC.");
 
 // The installed Desktop app owns its own app-server connection. Only a question
@@ -205,7 +206,7 @@ internal static class DesktopQuestions
             !choice.Secret&&choice.Id=="reply"&&payload.Is("accept")&&!payload.Get("custom").Is("reply")&&
             choice.Options.Count(o=>o==payload.Get("answers").Str("reply",4097))==1;
     internal static void Respond(ReplyCard expected,JsonElement payload,Func<bool> allowed,Func<Form?> read,Action<string>? progress=null,
-        Func<bool>? confirmedChoice=null)
+        Func<bool>? confirmedChoice=null,Func<bool>? canObserve=null)
     {
         _=QuestionForms.Result(payload,expected,false);
         // A phone tap can invoke just the exact visible radio and its own
@@ -226,12 +227,16 @@ internal static class DesktopQuestions
         bool typed=accept&&selected<0;
         if(typed&&(answer.Length==0||answer.Any(c=>char.IsControl(c)&&c!='\n'&&c!='\t')))
             throw new InvalidOperationException("Câu trả lời trống hoặc có ký tự không được hỗ trợ.");
+        void Submit(AutomationElement button,Func<bool>? direct=null){
+            try{Invoke(form,button,allowed,direct);}
+            catch(Exception e)when(e is ElementNotAvailableException or COMException){throw new AnswerUnconfirmed();}
+        }
         var draft=InputValue(form.Input);
         if(!CanUseDraft(draft,answer,typed))throw new InvalidOperationException("PC có bản nháp khác. Umi Link giữ nguyên bản nháp đó.");
         if(!accept)
         {
             if(form.Skip==null)throw new InvalidOperationException("Không tìm thấy nút bỏ qua.");
-            Invoke(form,form.Skip,allowed);
+            Submit(form.Skip);
         }
         else
         {
@@ -283,20 +288,22 @@ internal static class DesktopQuestions
             form=Same();
             if(!Matches(form)||!form.Submit.Current.IsEnabled||!allowed())
                 throw new InvalidOperationException("Câu trả lời trên PC vừa thay đổi. Chưa gửi.");
-            Invoke(form,form.Submit,allowed,buttonOnly);
+            Submit(form.Submit,buttonOnly);
         }
         progress?.Invoke("checking");
         int confirmed=0;
         var watch=System.Diagnostics.Stopwatch.StartNew();
-        while(watch.ElapsedMilliseconds<4800){
-            Thread.Sleep(105);
-            if(!allowed())throw new InvalidOperationException("Quyền vừa thay đổi. Chưa xác nhận được kết quả trên PC.");
+        // The only operation left is observing this exact page. A brief
+        // network loss after Invoke must not cause a second click or a false error.
+        while(watch.ElapsedMilliseconds<8500){
+            Thread.Sleep(watch.ElapsedMilliseconds<2000?105:235);
+            if(!(canObserve??allowed)())throw new AnswerUnconfirmed();
             try{
                 var after=read();
                 confirmed=Advanced(form,after)?confirmed+1:0;
                 if(confirmed>=3)return;
             }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException){confirmed=0;}
         }
-        throw new InvalidOperationException(typed?"PC chưa xác nhận gửi. Nếu câu hỏi còn mở, bạn có thể gửi lại đúng nội dung đã nhập.":"PC chưa xác nhận. Hãy kiểm tra câu hỏi trước khi gửi lại.");
+        throw new AnswerUnconfirmed();
     }
 }

@@ -17,6 +17,35 @@ public final class MediaDataTest {
         try{w.consume(frame);throw new AssertionError("Unexpected payload");}catch(IOException expected){check(w.received==n);}
     }
     public static void main(String[] args)throws Exception{
+        // A silent connection must recover even if no IOException arrives.
+        Reconnect.Pulse pulse=new Reconnect.Pulse(200);
+        check(!pulse.stale(9699));check(pulse.stale(9700));
+        pulse.frame(12000);pulse.changed(12200);
+        check(!pulse.stale(15799));check(pulse.stale(15800));
+        pulse.frame(15801);pulse.changed(16200);pulse.frame(17800);
+        check(!pulse.stale(20000));
+        pulse.changed(21000);pulse.changed(22000);
+        check(pulse.stale(24600)); // repeated callbacks cannot extend the deadline
+        check(Reconnect.backoff(1,true)==800&&Reconnect.backoff(2,true)==1600);
+        check(Reconnect.backoff(100,true)==12000&&Reconnect.backoff(7,false)==30000);
+        Reconnect.Attempt dial=new Reconnect.Attempt(500,true);
+        check(!dial.expired(18499)&&dial.expired(18500));
+        Reconnect.Attempt local=new Reconnect.Attempt(600,false);
+        check(local.expired(11600)&&!local.expired(11599));
+        try(java.net.ServerSocket listener=new java.net.ServerSocket(0,1,java.net.InetAddress.getLoopbackAddress());
+            java.net.Socket tcp=new java.net.Socket(listener.getInetAddress(),listener.getLocalPort());
+            java.net.Socket peer=listener.accept()){
+            java.util.concurrent.FutureTask<Integer> read=new java.util.concurrent.FutureTask<>(()->tcp.getInputStream().read());
+            Thread reader=new Thread(read);reader.setDaemon(true);reader.start();
+            dial.watch(()->{throw new AssertionError("cancelled previous transport");});
+            dial.watch(()->{try{tcp.close();}catch(IOException e){throw new AssertionError(e);}});
+            dial.cancel().run();check(dial.cancel()==null&&dial.stopped());
+            check(!local.stopped()&&tcp.isClosed());
+            try{read.get(2,java.util.concurrent.TimeUnit.SECONDS);throw new AssertionError("blocked socket was not closed");}
+            catch(java.util.concurrent.ExecutionException e){check(e.getCause() instanceof IOException);}
+            try{dial.watch(()->{});throw new AssertionError("stale dial resumed");}
+            catch(InterruptedIOException expected){check(!local.stopped());}
+        }
         PcChoice.Delivery wire=new PcChoice.Delivery();
         wire.sending("read","","read",0);
         wire.sending("schedule","list","list",0);

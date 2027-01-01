@@ -34,7 +34,8 @@ Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.
 - **Trạng thái máy** cho biết PC đang dùng và PC nào đã xác minh trực tuyến. Kiểm tra chạy trong bảng chọn máy. Nếu mạng tính phí, chạm **Kiểm tra Internet** để kiểm tra một lần.
 - **Ghim trên điện thoại** bằng cách nhấn giữ chat. Mục **Đã ghim** tách theo PC. Mục **Ghim từ Codex** giữ các ghim đọc từ Desktop.
 - **Dữ liệu di động** trong Cài đặt cho biết dung lượng ước tính dùng chung cho các PC. Chọn mức MB hoặc GB để cảnh báo ở 80% và tạm dừng trước khi hết ngân sách. Không cần quyền hệ thống mới.
-- **Gửi thêm yêu cầu** khi chat đang chạy. Umi Link kiểm tra lại tin chờ sau khi câu hỏi đóng và tự đánh thức các chat rảnh. Nếu có nút **Chuyển hướng** bên cạnh tin đầu, bạn cũng có thể yêu cầu xử lý tin đó từ điện thoại.
+- **Chat song song** trên Android cho phép làm việc khác ngay khi chat gốc vẫn bận hoặc còn câu hỏi. Chọn **Bổ sung** để tiếp tục trong cùng chat. Với lịch đã hẹn, Umi Link giữ đúng chat ban đầu.
+- **Tự kết nối lại** khi đổi mạng. Nếu mất tín hiệu sau khi gửi, điện thoại kiểm tra kết quả với PC theo mã lần gửi. Ứng dụng không tự lặp lại nội dung.
 - **Hẹn nhiều chat cùng giờ** từ điện thoại hoặc PC. Windows tự chuyển từng tin vào đúng chat và đánh thức chat rảnh dưới nền. Bạn có thể tiếp tục làm việc ở cửa sổ khác. [Xem cách hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi).
 - **Đổi cấu hình khi đang chạy** bằng cách chạm tên model phía trên hoặc kéo thanh suy luận bên cạnh ô nhập. Chạm ⚡ để bật Fast, ∞ để bật Liên tục. Thả tay để lưu, chạm ra ngoài để đóng. Mức hỗ trợ tùy mô hình và phiên Codex trên PC.
 - **[Tác vụ nền](docs/HUONG-DAN.md#xóa-lưu-trữ-và-khôi-phục-dưới-nền)** xử lý tối đa 50 chat mỗi nhóm. Sau khi PC nhận việc, bạn có thể rời app. Xem tiến độ, dừng phần còn lại hoặc kiểm tra các mục chưa rõ. Xóa cần xác nhận, tác động đến chat gốc và có thể bao gồm cả chat con.

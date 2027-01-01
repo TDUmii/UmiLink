@@ -28,6 +28,7 @@ android/src/vn/umi/codexlink/PcChoice.java
 android/src/vn/umi/codexlink/Photo.java
 android/src/vn/umi/codexlink/PowerAuth.java
 android/src/vn/umi/codexlink/ReleaseManifest.java
+android/src/vn/umi/codexlink/Reconnect.java
 android/src/vn/umi/codexlink/RemoteRoutes.java
 android/src/vn/umi/codexlink/RemoteSocket.java
 android/src/vn/umi/codexlink/ReplyAlerts.java
@@ -94,6 +95,7 @@ host/CodexEngine.cs
 host/CodexInstall.cs
 host/CodexRpc.cs
 host/CodexWindow.cs
+host/DeliveryReceipts.cs
 host/DesktopActivity.cs
 host/DesktopDelivery.cs
 host/DesktopLibrary.cs
@@ -114,6 +116,7 @@ host/ModelOptions.cs
 host/NowPlaying.cs
 host/packages.lock.json
 host/PairInvites.cs
+host/ParallelChat.cs
 host/PcMonitor.cs
 host/PcSensors.cs
 host/PersonalQuota.cs
@@ -244,6 +247,7 @@ ui/PhoneChat.tsx
 ui/photo.ts
 ui/pins.ts
 ui/Quota.tsx
+ui/receipts.ts
 ui/RemoteGuide.tsx
 ui/replies.css
 ui/Replies.tsx

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Check,ChevronDown,ChevronRight,LoaderCircle,MessageCircleQuestion,ShieldCheck,SendHorizontal} from 'lucide-react'
 import {send,uid,usePackets,type Approval,type State} from './link'
+import {useReceiptChecks} from './receipts'
 import {Button,ErrorBox,Sheet} from './Shared'
 
 function topic(a:Approval){
@@ -23,7 +24,7 @@ export function ReplyStrip({state,current,open}:{state:State;current:string;open
  </button>
 }
 type Answer={values:Record<string,string>;custom:Record<string,boolean>}
-interface Props {state:State;online:boolean;ticket:string;select:(key:string)=>void;close:()=>void;notify:(s:string,error?:boolean)=>void}
+interface Props {host:string;connection?:string;state:State;online:boolean;ticket:string;select:(key:string)=>void;close:()=>void;notify:(s:string,error?:boolean)=>void}
 // Keep unsent answers in memory, scoped to this PC and the live request.
 export function ReplySheet(props:Props){
  const [drafts,save]=useState<Map<string,Answer>>(()=>new Map())
@@ -45,7 +46,7 @@ function keepInputVisible(){
    field.scrollIntoView({block:'nearest',inline:'nearest'})
  })
 }
-function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{model:Answer;save:(value:Answer)=>void}){
+function ReplyForm({host,connection,state,online,ticket,select,close,notify,model,save}:Props&{model:Answer;save:(value:Answer)=>void}){
  const body=useRef<HTMLDivElement>(null)
  const [picking,pick]=useState(false)
  const [error,warn]=useState('')
@@ -53,6 +54,13 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
  const [busy,loading]=useState(false),[skip,confirmSkip]=useState(false)
  const [phase,stage]=useState('')
  const waiting=useRef(''),timer=useRef(0)
+ const checks=useReceiptChecks(host,connection,online,!!state.deliveryReceipts)
+ const [notice,inform]=useState('')
+ function stopChecking(){
+   clearTimeout(timer.current)
+   checks.finish(waiting.current)
+   waiting.current='';loading(false);stage('');inform('')
+ }
  const current=state.pending.find(p=>p.ticket===ticket)
  const snapshot=useRef<Approval>(undefined)
  if(current)snapshot.current=current
@@ -67,51 +75,64 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
   window.visualViewport?.addEventListener('resize',keepInputVisible)
   return()=>{window.clearTimeout(timer.current);window.removeEventListener('resize',keepInputVisible);window.visualViewport?.removeEventListener('resize',keepInputVisible)}
  },[])
- useEffect(()=>{if(error||skip||choiceToken)body.current?.querySelector('.error-box,[role="alert"]')?.scrollIntoView({block:'nearest'})},[error,skip,choiceToken])
+ useEffect(()=>{if(error||skip||choiceToken||notice||phase)body.current?.querySelector('.error-box,[role="alert"],[role="status"]')?.scrollIntoView({block:'nearest'})},[error,skip,choiceToken,notice,phase])
  useEffect(()=>{
   offer('')
-  if(!online){waiting.current='';clearTimeout(timer.current);loading(false);warn('Đang kết nối lại. Kiểm tra câu hỏi rồi gửi khi PC trực tuyến.')}
-  else warn('')
+  if(!online){
+    warn('')
+    if(waiting.current)stage('Đang kết nối lại để kiểm tra lần trả lời vừa rồi…')
+  }else if(waiting.current)stage('Đang kiểm tra xác nhận từ PC…')
  },[online])
  function set(key:string,value:string,custom:boolean){
    if(busy)return
+   if(waiting.current)stopChecking()
    save({values:{...model.values,[key]:value},custom:{...model.custom,[key]:custom}})
    if(custom)keepInputVisible()
    warn('');offer('');confirmSkip(false)
  }
  const finish=()=>{
-   clearTimeout(timer.current);waiting.current='';loading(false);confirmSkip(false)
+   stopChecking();confirmSkip(false)
    save({values:{},custom:{}})
    if(next.length){select(next[0].ticket);pick(false);warn('')}else close()
  }
  usePackets(p=>{
    if(!waiting.current||p.rid!==waiting.current)return
-   if(p.kind==='decisionProgress'&&p.ticket===ticket){
+   if(p.ticket&&p.ticket!==ticket)return
+   if(p.kind==='deliveryState'){
+     if(p.state==='unknown'){
+       clearTimeout(timer.current);loading(false);confirmSkip(false)
+       inform('Chưa có xác nhận cho lần trả lời này. Hãy kiểm tra câu hỏi trên PC trước khi gửi lại.')
+     }else if(busy)stage(p.state==='pending'?'PC đã nhận yêu cầu. Đang kiểm tra kết quả…':'Đang kiểm tra xác nhận từ PC…')
+   }else if(p.kind==='decisionProgress'&&p.ticket===ticket){
      stage(p.phase==='filled'?'PC đã nhập câu trả lời. Đang kiểm tra nút Gửi…':'Đang chờ Codex PC xác nhận…')
    }else if(p.kind==='decisionAck'&&p.ticket===ticket){
     notify(p.accepted?(a?.next?'Đã chọn. Đang chờ câu tiếp theo.':question?'Đã gửi câu trả lời cho Codex.':'Đã cho phép một lần.'):question?'Đã bỏ qua câu hỏi.':'Đã từ chối.')
     finish()
    }else if(p.kind==='error'&&p.ticket===ticket&&a?.source==='desktop'&&question&&!model.custom.reply&&
        typeof p.choiceToken==='string'&&/^[0-9a-f]{24}$/.test(p.choiceToken)){
-    clearTimeout(timer.current);waiting.current='';loading(false);offer(p.choiceToken)
+    stopChecking();offer(p.choiceToken)
    }else if(p.kind==='error'){
-    clearTimeout(timer.current);waiting.current='';loading(false);warn(p.message||'Không gửi được. Hãy kiểm tra trên PC.')
+    stopChecking();warn(p.message||'Không gửi được. Hãy kiểm tra trên PC.')
    }
  })
  function submit(accept:boolean,visibleToken=''){
-   if(!current||!a||!online||busy||waiting.current||accept&&!ready)return
+   if(!current||!a||!online||busy||waiting.current&&!notice||accept&&!ready)return
    if(!accept&&question&&!skip){confirmSkip(true);return}
+   if(waiting.current)stopChecking()
    const rid=waiting.current=uid();loading(true);warn('');stage('');offer('')
+   checks.begin({operation:'decision',client:rid,ticket,project:a.project,thread:a.thread})
    send('decision',{rid,ticket,project:a.project,thread:a.thread,accept,answers:accept&&question?model.values:{},
      ...(accept&&a.source==='desktop'&&question&&!model.custom.reply&&a.questions[0]?.options.includes(model.values.reply)
         ?{confirmVisibleChoice:true,...(visibleToken?{choiceToken:visibleToken}:{})}:{}),
      ...(accept&&a.source==='desktop'&&model.custom.reply?{custom:{reply:true}}:{})})
    timer.current=window.setTimeout(()=>{
     if(waiting.current!==rid)return
-    waiting.current='';loading(false);warn('Chưa nhận xác nhận từ PC. Hãy kiểm tra trước khi gửi lại.')
+    loading(false);confirmSkip(false)
+    inform('Chưa có xác nhận cho lần trả lời này. Hãy kiểm tra câu hỏi trên PC trước khi gửi lại.')
    },a.source==='desktop'?18000:12000)
  }
  if(!a||(!current&&!busy&&online))return <Sheet title="Cần phản hồi" close={close} icon={<Check/>}>
+   {notice&&<p className="reply-note" role="status">{notice}</p>}
    {error?<><ErrorBox text={error}/>{model.values.reply&&<textarea className="reply-input" readOnly rows={3} aria-label="Câu trả lời chưa xác nhận" value={model.values.reply}/>}</>:<p>Yêu cầu này đã được xử lý hoặc không còn mở trên PC.</p>}
    {next.length>0&&<Button className="primary full" onClick={()=>choose(next[0].ticket)}>Yêu cầu tiếp theo<ChevronRight/></Button>}
  </Sheet>
@@ -148,7 +169,8 @@ function ReplyForm({state,online,ticket,select,close,notify,model,save}:Props&{m
       <p>Gửi “{model.values.reply}” có thể đưa cửa sổ Codex lên trước.</p>
       <Button className="primary full" onClick={()=>submit(true,choiceToken)} disabled={!ready||!online||busy}>Vẫn gửi lựa chọn</Button>
     </div>}
-    {busy&&phase&&<p className="reply-note" role="status">{phase}</p>}
+    {!busy&&!online&&<p className="reply-note" role="status">Đang kết nối lại. Kiểm tra câu hỏi rồi gửi khi PC trực tuyến.</p>}
+    {(busy&&phase||notice)&&<p className="reply-note" role="status">{notice||phase}</p>}
     {skip&&<p className="reply-note" role="alert">Bỏ qua sẽ đóng câu hỏi này mà không gửi câu trả lời.</p>}
    </>}
   </div>

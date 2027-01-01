@@ -44,8 +44,46 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
         using var reader=new CodexRpc();
         await reader.Start(dir);
         Assert.Empty((await reader.Request("thread/queue/list",new{threadId=id})).Values("data"));
-        var received=await Request(new{op="decision",thread=id,project=f.Id,ticket,rid=Id(),accept=true,answers=new{choice="Tím"}});
-        Assert.Equal("decisionAck",received.Str("kind"));
+        var replyId=Id();
+        var decision=new{op="decision",thread=id,project=f.Id,ticket,rid=replyId,accept=true,answers=new{choice="Tím"}};
+        // Use two real, independently authenticated TLS sessions on loopback.
+        // Discard the original reply by dropping the first socket after commit.
+        using var handset=new Storage(Path.Combine(storage.Dir,"handset"));
+        string secret=InternetProof.NewKey();
+        storage.Change(p=>p with{Internet=true,Paired=[..p.Paired,new Trust(handset.Key,"Receiver",Json.Now,
+            Internet:true,Provisioned:true,InternetKey:secret,DesktopChat:true)]});
+        using var server=new LinkServer(storage,engine,transport:new PairAndRemoteTests.Route());
+        async Task Connect(PairAndRemoteTests.Connection link){
+            await link.Open(server,handset,storage,"remote");
+            await link.Send(new{op="connect",host=server.Id,controls=true,boundInternet=true});
+            string nonce=(await link.Next("remoteProof")).Str("nonce");
+            await link.Send(new{op="remoteProof",proof=PairAndRemoteTests.Proof(secret,storage.Key,handset.Key,nonce)});
+            Assert.Equal("remote",(await link.Next("welcome")).Str("via"));
+            Assert.True((await link.Next("state")).Is("deliveryReceipts"));
+            await link.Next("controls");
+        }
+        var committed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.Broadcast+=packet=>{
+            var state=El(packet);
+            if(state.Str("kind")=="state"&&!state.Values("pending").Any(q=>q.Str("ticket")==ticket))committed.TrySetResult();
+        };
+        using(var original=new PairAndRemoteTests.Connection()){
+            await Connect(original);await original.Send(decision);
+            await committed.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        }
+        using(var replacement=new PairAndRemoteTests.Connection()){
+            await Connect(replacement);
+            var status=new{op="deliveryStatus",rid=Id(),operation="decision",client=replyId,thread=id,project=f.Id,ticket};
+            await replacement.Send(status);
+            var received=await replacement.Next("decisionAck");
+            Assert.Equal(replyId,received.Str("rid"));Assert.Equal(ticket,received.Str("ticket"));Assert.True(received.Is("accepted"));
+            await replacement.Send(decision);
+            Assert.Equal(replyId,(await replacement.Next("decisionAck")).Str("rid"));
+            Assert.Equal("unknown",(await Request(status)).Str("state")); // other paired device
+            await replacement.Send(new{op="deliveryStatus",rid=Id(),operation="decision",client=replyId,thread=id,project=f.Id,ticket=Id()});
+            Assert.Equal("unknown",(await replacement.Next("deliveryState")).Str("state"));
+        }
+        log.WriteLine("Reauthenticated after a lost answer receipt. Only the same device and question recovered it.");
         for(int i=0;i<250&&(engine.ActiveCount!=0||engine.Delivering);i++)await Task.Delay(110);
         Assert.False(engine.Delivering);Assert.Equal(0,engine.ActiveCount);
         var history=await reader.Request("thread/turns/list",new{threadId=id,limit=10,itemsView="full",sortDirection="asc"});
@@ -53,6 +91,69 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
         Assert.Equal(turn,CodexEngine.ReceiptTurn(history,second));
         Assert.Empty((await reader.Request("thread/queue/list",new{threadId=id})).Values("data"));
         log.WriteLine("Extra input accepted before answering, same original turn, question preserved and queue empty.");
+    }
+
+    private async Task ParallelInputs(Storage storage,Folder folder,string phone,string source,string dir,bool firstTurn)
+    {
+        int clicks=0,finished=0,ownerDone=0;
+        using var engine=new CodexEngine(storage){SteerOnDesktop=(_,_,_,_,_)=>{Interlocked.Increment(ref clicks);return false;}};
+        engine.DesktopMonitoring=()=>false;
+        engine.Broadcast+=o=>{var packet=El(o);if(packet.Str("kind")=="done"&&packet.Str("status")=="completed")Interlocked.Increment(ref finished);};
+        await engine.Start();
+        Assert.True(El(engine.State()).Is("parallelChats"));
+        using var owner=new CodexRpc();
+        var question=new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        owner.Event+=(method,data,request)=>{
+            if(method=="item/tool/requestUserInput")question.TrySetResult(request.Clone());
+            if(method=="turn/completed")Interlocked.Increment(ref ownerDone);
+        };
+        await owner.Start(dir);
+        if(firstTurn){
+            var fresh=await owner.Request("thread/start",new{cwd=dir,sandbox="read-only",approvalPolicy="on-request"});
+            source=fresh.Get("thread").Str("id");
+        }else await owner.Request("thread/resume",new{threadId=source,excludeTurns=true,config=new Dictionary<string,bool>{{"features.default_mode_request_user_input",true}}});
+        await owner.Request("turn/start",new{threadId=source,clientUserMessageId=Id(),input=Attachment.Input(default,"fixture-question")});
+        await question.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        async Task<JsonElement> Request(object command,string? device=null){
+            JsonElement answer=default;
+            await engine.Handle(El(command),o=>answer=El(o),()=>true,device??phone);
+            return answer;
+        }
+        var project=folder.Id;
+        var bad=await Request(new{op="send",rid=Id(),thread=source,project,desktop=true,parallel=true,text="no-access"},Id());
+        Assert.Equal("error",bad.Str("kind"));
+        async Task<string> Launch(int i){
+            var rid=Id();
+            var command=new{op="send",rid,thread=source,project,desktop=true,parallel=i==0,parallelIfBusy=true,text="independent-"+i};
+            var reply=await Request(command);
+            if(reply.Str("kind")=="error")log.WriteLine("Unexpected failure {0}",reply.Str("message"));
+            Assert.Equal("accepted",reply.Str("kind"));
+            Assert.True(reply.Is("parallel"));Assert.Equal(!firstTurn,reply.Is("inherited"));
+            Assert.False(reply.Is("queued"));Assert.NotEqual(source,reply.Str("thread"));
+            Assert.NotEmpty(reply.Str("thread"));
+            var lookup=new{op="deliveryStatus",rid=Id(),operation="send",client=rid,thread=source,project};
+            var ack=await Request(lookup);
+            Assert.Equal("accepted",ack.Str("kind"));Assert.True(ack.Is("parallel"));
+            Assert.Equal(reply.Str("thread"),ack.Str("thread"));
+            Assert.Equal("unknown",(await Request(lookup,Id())).Str("state"));
+            Assert.Equal(reply.Str("thread"),(await Request(command)).Str("thread"));
+            return reply.Str("thread");
+        }
+        var ids=await Task.WhenAll(Launch(0),Launch(1));
+        Assert.NotEqual(ids[0],ids[1]);
+        for(int i=0;i<230&&(Volatile.Read(ref finished)<2||engine.ActiveCount!=0);i++)await Task.Delay(90);
+        Assert.Equal(2,Volatile.Read(ref finished));Assert.Equal(0,Volatile.Read(ref ownerDone));Assert.Equal(0,Volatile.Read(ref clicks));
+        Assert.Empty((await owner.Request("thread/queue/list",new{threadId=source})).Values("data"));
+        foreach(var id in ids){
+            var turns=await owner.Request("thread/turns/list",new{threadId=id,limit=6,itemsView="full"});
+            Assert.Equal(firstTurn?1:2,turns.Values("data").Count());
+            Assert.All(turns.Values("data"),turn=>Assert.Equal("completed",turn.Str("status")));
+        }
+        await owner.Reply(await question.Task,new{answers=new{choice=new{answers=new[]{"Tím"}}}});
+        for(int i=0;i<150&&Volatile.Read(ref ownerDone)==0;i++)await Task.Delay(100);
+        Assert.Equal(1,Volatile.Read(ref ownerDone));
+        Assert.Empty(storage.Current.Own);
+        log.WriteLine("Two independent inputs completed before answering. Inherited prior turns: {0}. No retries or Desktop clicks. Original queue empty.",!firstTurn);
     }
 
     private async Task DirectInputs(Storage storage,Folder folder,string phone,List<string> ids,string dir,bool ask,bool burst)
@@ -199,6 +300,9 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
             }
             for(int i=0;i<300&&Volatile.Read(ref done)<count;i++)await Task.Delay(100);
             Assert.Equal(count,done);
+        }
+        if(scenario is "parallel" or "parallel-first"){
+            await ParallelInputs(storage,folder,phone,ids[0],dir,scenario=="parallel-first");return;
         }
         if(scenario=="owned"){
             await OwnedQuestion(storage,folder,phone,ids[0],dir);return;

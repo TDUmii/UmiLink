@@ -1,4 +1,11 @@
-# Kiểm thử Umi Link 1.14.1
+# Kiểm thử Umi Link 1.15.0
+
+## Phiên bản 1.15.0
+
+- Chạy `node tests/schedule-codex.mjs 3 parallel` và `node tests/schedule-codex.mjs 3 parallel-first` với Codex có sẵn trên Windows, thư mục thử mới và dịch vụ mô hình mô phỏng cục bộ. Hai yêu cầu phải đến trước khi dịch vụ trả lời yêu cầu đầu. Cả hai kết thúc trước khi trả lời câu hỏi của chat gốc. Kiểm tra lịch sử đã hoàn tất, lượt đầu chưa xong, hàng đợi gốc, mã tin trùng và quyền thiết bị.
+- Kịch bản `3 owned` kiểm tra bổ sung ngay khi còn câu hỏi, ngắt một phiên TLS sau khi trả lời và xác thực phiên thứ hai để khôi phục kết quả. Kiểm tra thiết bị hoặc mã câu hỏi khác không lấy được kết quả. Dùng `4 question` để kiểm tra thứ tự khi chủ động giữ tin trong chat bận.
+- Kiểm tra bằng giao diện Android mô phỏng trên Chromium ở chiều rộng 320, 393 và 430 px. Các bài trong `tests/replies.test.mjs`, `tests/reconnect.test.mjs` và `tests/schedule.test.mjs` bao gồm phản hồi muộn, giữ bản nháp, đổi PC, tìm chat được tạo khi mất gói, xác nhận theo đúng mã trong lịch sử và chuyển giữa hai cách gửi.
+- Kiểm thử Java theo thời gian đơn điệu với kết nối bị ngắt, hội thoại đã nhận tin và tác vụ đang chờ. Trong phép thử bổ sung với WebSocket bảo mật và TLS trên máy cục bộ, dùng mã kết nối Android với môi trường hệ thống mô phỏng. Sáu lần kết nối chỉ ghi nhận một lần gửi, không tự phát lại sau khi ngắt dữ liệu, kẹt bước bắt tay, treo tra cứu địa chỉ, hết ngân sách hoặc hủy kết nối. Phép thử này không đo độ trễ thực tế của nhà mạng.
 
 ## Phiên bản 1.14.1
 

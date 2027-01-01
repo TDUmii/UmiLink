@@ -25,7 +25,8 @@ final class DataBudget {
     private final ConnectivityManager.NetworkCallback watch;
     private boolean restricted=true,closed,dirty;
     private Network active;
-    private long revision;
+    private long revision,routeRevision;
+    private boolean validated,networkKnown;
     private long saved,lastSave,lastView,lastCheck,nextMonth;
     private String previous="";
     DataBudget(Context app,Consumer<String> output){
@@ -56,10 +57,20 @@ final class DataBudget {
     private synchronized void refresh(){
         if(closed)return;
         Network next=null;
-        try{if(manager!=null)next=manager.getActiveNetwork();}catch(RuntimeException ignored){}
+        boolean ready=false;
+        try{
+            if(manager!=null){
+                next=manager.getActiveNetwork();
+                NetworkCapabilities caps=next==null?null:manager.getNetworkCapabilities(next);
+                ready=caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                networkKnown=true;
+            }
+        }catch(RuntimeException ignored){networkKnown=false;}
         boolean paid=metered(manager,next);
-        if(paid!=restricted||!java.util.Objects.equals(active,next))revision++;
-        active=next;restricted=paid;
+        boolean changed=!java.util.Objects.equals(active,next);
+        if(paid!=restricted||changed)revision++;
+        if(changed||ready&&!validated)routeRevision++;
+        active=next;restricted=paid;validated=ready;
     }
     private synchronized void networkChanged(){
         if(closed)return;
@@ -110,6 +121,8 @@ final class DataBudget {
         return !closed&&(!restricted||consent==revision&&!usage.paused()&&usage.fits(2048));
     }
     synchronized boolean metered(){return restricted;}
+    synchronized long routeRevision(){return routeRevision;}
+    synchronized boolean offline(){return networkKnown&&active==null;}
     synchronized long networkRevision(){return revision;}
     synchronized boolean paused(){roll();return restricted&&usage.paused();}
     synchronized boolean fits(long size){roll();return !restricted||usage.fits(size);}

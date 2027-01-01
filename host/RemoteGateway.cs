@@ -77,6 +77,7 @@ internal sealed class RemoteGateway(Storage data,Func<TcpClient,CancellationToke
             using var instance=CancellationTokenSource.CreateLinkedTokenSource(token);
             var stop=instance.Token;
             TcpListener? service=null;TunnelProcess? connector=null;
+            long launched=Environment.TickCount64;
             try{
                 string path="";
                 if(!managed){
@@ -114,7 +115,9 @@ internal sealed class RemoteGateway(Storage data,Func<TcpClient,CancellationToke
                     connector?.Dispose();service?.Stop();
                 }
             }
-            await Task.Delay(TimeSpan.FromSeconds(backoff),token);backoff=Math.Min(90,backoff*2);
+            // Failures hours apart should not inherit the startup penalty.
+            if(Environment.TickCount64-launched>120_000)backoff=4;
+            await Task.Delay(TimeSpan.FromSeconds(backoff),token);backoff=Math.Min(45,backoff*2);
         }
     }
     // Only local, actionable hints. Raw connector logs and exception details
@@ -145,8 +148,15 @@ internal sealed class RemoteGateway(Storage data,Func<TcpClient,CancellationToke
             }
             Changed?.Invoke();
             failures=ok?0:Math.Min(5,failures+1);
-            await republish.WaitAsync(TimeSpan.FromSeconds(ok?7200:Math.Min(600,15*(1<<failures))),stop);
+            await republish.WaitAsync(TimeSpan.FromSeconds(ok?7200:Math.Min(180,6*(1<<failures))),stop);
         }
+    }
+    internal static bool RenewTunnel(bool managed,bool canAnnounce,bool connected,bool verified,int failures,long elapsed)
+    {
+        if(managed||connected||failures<3)return false;
+        // Allow initial DNS propagation. Shorten recovery only when phones
+        // can discover the replacement through the encrypted directory.
+        return elapsed>=(canAnnounce?(verified?90_000:300_000):(verified?300_000:1_500_000));
     }
     // A successful connector log is not sufficient. The public WSS route must
     // deliver an unpredictable loopback test payload to this exact listener.
@@ -156,6 +166,11 @@ internal sealed class RemoteGateway(Storage data,Func<TcpClient,CancellationToke
         long lastOk=Environment.TickCount64;
         bool verified=false;
         while(!stop.IsCancellationRequested){
+            // The authenticated wire already checks liveness every 1.8 s.
+            if(connected?.Invoke()==true){
+                failures=0;verified=true;lastOk=Environment.TickCount64;Status(token,"ready");
+                await Task.Delay(15_000,stop);continue;
+            }
             var health=new Probe(RandomNumberGenerator.GetBytes(33),new(TaskCreationOptions.RunContinuationsAsynchronously));
             health.Payload[0]=0;
             try{
@@ -176,13 +191,15 @@ internal sealed class RemoteGateway(Storage data,Func<TcpClient,CancellationToke
                     failures++;
                     // Allow the initial DNS record to propagate. A previously healthy
                     // endpoint that disappears is replaced earlier, but only if idle.
-                    if(!managed&&Environment.TickCount64-lastOk>(verified?300000L:1500000L))throw new IOException();
+                    bool discoverable=data.Current.Locate&&directory=="synced";
+                    if(RenewTunnel(managed,discoverable,connected?.Invoke()==true,verified,failures,Environment.TickCount64-lastOk))
+                        throw new IOException();
                     Status(token,"checking",managed?"Kiểm tra tuyến TCP của tên miền.":failures>2?
                         (verified?"Đang kết nối lại.":"Đang chờ tên miền hoạt động."):"");
                 }
             }
             finally{Interlocked.CompareExchange(ref probe,null,health);}
-            await Task.Delay(TimeSpan.FromSeconds(failures==0?150:failures<=3?9:25),stop);
+            await Task.Delay(TimeSpan.FromSeconds(failures==0?60:failures<=3?9:20),stop);
         }
     }
     private async Task Accept(TcpListener server,CancellationToken stop)

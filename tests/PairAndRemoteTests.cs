@@ -46,7 +46,7 @@ public sealed partial class PairAndRemoteTests
         string payload=$"UMILINK2|{ip}|{new string('A',64)}|{Time+offset}";
         Assert.Throws<InvalidOperationException>(()=>InviteTarget.ParseQr(payload,[Local],Time));
     }
-    private sealed class Route : IRemoteGateway
+    internal sealed class Route : IRemoteGateway
     {
         public bool Enabled=>true;
         public string Host=>"example.org";
@@ -55,7 +55,7 @@ public sealed partial class PairAndRemoteTests
         public object View()=>new {phase="ready"};
         public void Dispose(){}
     }
-    private sealed class Connection : IDisposable
+    internal sealed class Connection : IDisposable
     {
         private readonly CancellationTokenSource limit=new(11000);
         private readonly TcpClient socket=new();
@@ -139,7 +139,7 @@ public sealed partial class PairAndRemoteTests
             Assert.Empty(pc.Current.Paired);Assert.False(server.Online);
         }
     }
-    private static string Proof(string key,string pc,string phone,string nonce)=>Convert.ToBase64String(
+    internal static string Proof(string key,string pc,string phone,string nonce)=>Convert.ToBase64String(
         HMACSHA256.HashData(Convert.FromBase64String(key),InternetProof.Input(pc,phone,nonce)));
     [Theory]
     [InlineData("wifi")]

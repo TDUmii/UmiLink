@@ -5,6 +5,7 @@ import {useThreadActions} from './ThreadActions'
 import {assemblePage,type LastPage} from './LiveReader'
 import {ScheduleSheet,useSchedules,momentLabel} from './Schedule'
 import {ReplyStrip} from './Replies'
+import {useReceiptChecks} from './receipts'
 import {TurnControls,TurnSheet,useTurnOptions} from './TurnOptions'
 import {ActivitySheet,timeline} from './Activity'
 import {PhoneDrawer,MobileBar,FolderChip,ProjectChooser} from './PhoneChat'
@@ -19,7 +20,7 @@ import {Button,ErrorBox,GroupTitle,IconButton,Loader,ProjectMode,Row,Sheet} from
 
 interface Props {desktopChat:boolean;state:State;visible:boolean;project:string;choose:(id:string)=>void;phone?:Phone;detail:boolean;setDetail:(v:boolean)=>void;online:boolean;manage:()=>void;connection:()=>void;openReply:(ticket?:string)=>void;settings:()=>void;quota?:ReactNode}
 type QueueRow={client:string;text:string;canSteer?:boolean}
-type Draft={rid:string;text:string;prev:string;project:string;time:number;image?:string}
+type Draft={rid:string;text:string;prev:string;project:string;time:number;image?:string;parallel?:boolean;opened?:string}
 const newThread:Thread={id:'',title:'Hội thoại mới',updated:0,model:'',own:true}
 const prompts=[
  {title:'Tìm hiểu dự án',text:'Đọc cấu trúc dự án hiện tại và giải thích các thành phần chính. Chưa thay đổi tệp.',icon:Layers3},
@@ -55,6 +56,7 @@ function ClockQueue({count,text,question}:{count:number;text:string;question:boo
 }
 export function Chat({state,desktopChat,visible,project,choose,phone,detail,setDetail,online,manage,connection,openReply,settings,quota}:Props){
  const send=senderForPc(phone?.selected)
+ const checks=useReceiptChecks(phone?.selected,phone?.connection||phone?.via,online,!!state.deliveryReceipts)
  const [list,setList]=useState<Thread[]>([]),[cursor,setCursor]=useState(''),[q,search]=useState(''),[loading,busy]=useState(false)
  const [archivedList,archiveList]=useState(false)
  const [current,setCurrent]=useState<Thread>(newThread),[parts,setParts]=useState<Part[]>([]),[older,setOlder]=useState(''),[hydrating,hydrate]=useState(false)
@@ -91,6 +93,8 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const openActivity=useCallback((item:Part)=>{inspectItem(item);modal('activity')},[])
  const [wasInterrupted,interrupt]=useState(false)
  const [lost,setLost]=useState('')
+ const [unconfirmed,hold]=useState<Draft>()
+ const [checking,review]=useState(false)
  const [image,attach]=useState(''),[converting,processImage]=useState(false)
  const imageRID=useRef(''),picker=useRef<HTMLInputElement>(null),lostImage=useRef('')
  const attachments=useRef(new Map<string,string>())
@@ -110,6 +114,16 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const scheduled=book.jobs.filter(j=>j.thread===id&&j.project===project)
  const desktopWorking=!!id&&!current.archived&&!!state.desktopActive?.includes(id)&&!running
  const liveTurn=!!running||desktopWorking
+ const parallelKey='parallel:'+phone?.selected
+ const [preferParallel,prefer]=useState(()=>localStorage.getItem(parallelKey)!=='off')
+ const parents=useRef(new Map<string,{thread:Thread;project:string;inherited:boolean}>())
+ const parent=parents.current.get(id)
+ const canSplit=!!(mobile&&desktopChat&&state.parallelChats&&id&&!current.archived)
+ const offerSplit=canSplit&&(liveTurn||!!pending.length)
+ const split=offerSplit&&preferParallel
+ function routing(value:boolean){
+   prefer(value);localStorage.setItem(parallelKey,value?'on':'off')
+ }
  const steering=useRef(new Map<string,Draft>())
  const [steerCount,markSteer]=useState(0)
  const shared=desktopChat&&!!id&&!running
@@ -258,17 +272,32 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   if(!saveComposer(to))return
   rememberImage();choose(to);setDetail(false)
  }
+ function unresolved(draft:Draft){
+   if(queued.current===draft){queued.current=null;setWaiting(false);review(false)}
+   if(steering.current.delete(draft.rid))markSteer(steering.current.size)
+   hold(draft.opened?{...draft,prev:draft.opened}:draft)
+ }
+ function received(client:string,thread:string){
+   if(!client||queued.current?.rid!==client&&!steering.current.has(client)&&unconfirmed?.rid!==client)return
+   const matches=(draft?:Draft|null)=>draft?.rid===client&&draft.project===project&&
+     (draft.prev===thread||activeId.current===thread&&queued.current===draft)
+   if(matches(queued.current)){queued.current=null;setWaiting(false);review(false);checks.finish(client)}
+   if(matches(steering.current.get(client))){steering.current.delete(client);markSteer(steering.current.size);checks.finish(client)}
+   if(matches(unconfirmed)){checks.finish(client);hold(undefined)}
+ }
  function sendText(){
    if(!can||!text.trim()||queued.current||hydrating||typing.current||converting||current.archived)return
    if(id&&!current.own&&!desktopChat){warn('Trên PC, vào Thiết bị và bật Toàn quyền Codex cho điện thoại này.');return}
-   const draft:Draft={rid:uid(),text:text.trim(),prev:id,project,time:Date.now(),image:image||undefined}
-   queued.current=draft;setWaiting(true);warn('');interrupt(false);setLost('');modal('')
+   const parallel=canSplit&&preferParallel
+   const op=liveTurn&&!split?'steer':'send'
+   const draft:Draft={rid:uid(),text:text.trim(),prev:id,project,time:Date.now(),image:image||undefined,parallel}
+   queued.current=draft;setWaiting(true);warn('');interrupt(false);setLost('');modal('');review(false)
+   checks.begin({operation:op,client:draft.rid,thread:id,project})
    attach('');attachments.current.delete(project+':'+id);edit('');removeDraft(draftKey(project,id));stick(true);tail.current=true
-   send(liveTurn?'steer':'send',{rid:draft.rid,followUp:true,queueIfBusy:desktopChat&&!running&&!!id,thread:id,project,text:draft.text,image:draft.image,model:selected?.id,effort,serviceTier:tier,
-      desktop:desktopChat&&!running})
+   send(op,{rid:draft.rid,followUp:!split,queueIfBusy:!parallel&&desktopChat&&!running&&!!id,thread:id,project,text:draft.text,image:draft.image,model:selected?.id,effort,serviceTier:tier,
+      desktop:desktopChat&&(!running||split),...(parallel?{parallel:split,parallelIfBusy:true}:{})})
    window.setTimeout(()=>{if(queued.current?.rid===draft.rid){
-     lostImage.current=draft.image||'';setLost(draft.text);queued.current=null;setWaiting(false);warn('Chưa nhận được xác nhận gửi. Kiểm tra lịch sử trước khi thử lại.')
-     if(activeId.current)load(activeId.current,false,true);updateList()
+     unresolved(draft)
    }},54000)
  }
  function bottom(){const node=scroller.current;if(node)node.scrollTop=node.scrollHeight;tail.current=true;stick(true)}
@@ -281,6 +310,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   // An empty, fully loaded catalog means access was withdrawn, not a transient reconnect.
   releaseFeed(true);activeId.current='';fetchProject.current='';nextThread.current=null;readRID.current='';setMedia(undefined)
   imageRID.current='';voiceId.current='';lostImage.current=''
+  checks.clear();parents.current.clear();hold(undefined);review(false);steering.current.clear();markSteer(0)
   attachments.current.clear();queued.current=null;setWaiting(false);setLost('');attach('');edit('')
   setCurrent(newThread);setList([]);setParts([]);setOlder('');warn('');hydrate(false);modal('');inspectItem(undefined)
   closeFind();reportProgress('');streaming('');interrupt(false)
@@ -334,12 +364,9 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    if(news&&atBottom&&watching&&!hydrating&&!waiting){flagNews(false);load(id,false,true)}
  },[news,atBottom,watching,hydrating,waiting,id])
  useEffect(()=>{
-   if(!online&&queued.current){
-    lostImage.current=queued.current.image||'';setLost(queued.current.text);queued.current=null;setWaiting(false);warn('Đường truyền bị ngắt. Kiểm tra lịch sử trước khi gửi lại.')
-   }
    if(!online){
-    if(steering.current.size){steering.current.clear();markSteer(0);warn('Mất kết nối. Hãy kiểm tra tin bổ sung trong chat trước khi gửi lại.')}
-    hydrate(false);busy(false);reading.current=0
+    if(queued.current)review(true)
+    hydrate(false);busy(false);reading.current=0;readRID.current='';listRID.current=''
    }
  },[online])
  useLayoutEffect(()=>{
@@ -393,6 +420,50 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
     }
     return
   }
+  if(p.kind==='deliveryState'){
+    const draft=queued.current?.rid===p.rid?queued.current:steering.current.get(p.rid)
+    if(!draft)return
+    if(queued.current===draft)review(true)
+    if(p.state==='unknown'){
+      if(draft.project===project&&activeId.current&&activeId.current===(draft.opened||draft.prev)){headMark.current='';reading.current=0;load(activeId.current,false,true)}
+      if(!state.deliveryReceipts||Date.now()-draft.time>=3800)unresolved(draft)
+    }
+    return
+  }
+  if((p.kind==='accepted'||p.kind==='steerResult')&&p.rid&&p.project===project&&p.thread){
+    const draft=queued.current
+    if(draft&&p.rid===draft.rid&&draft.project===project){
+      const branch=p.kind==='accepted'&&p.parallel&&draft.parallel&&!!draft.prev&&p.thread!==draft.prev
+      if(draft.prev&&p.thread!==draft.prev&&!branch)return
+      if(branch){
+        if(parents.current.size>=32)parents.current.delete(parents.current.keys().next().value!)
+        parents.current.set(p.thread,{thread:current,project,inherited:!!p.inherited})
+        reportProgress('');streaming('');closeFind();setQueue([])
+      }
+      if((!draft.prev||branch)&&activeId.current!==p.thread){
+        // Opening can be lost with the old connection. A recovered receipt
+        // still identifies the newly created chat without resending its text.
+        activeId.current=p.thread
+        setCurrent({...newThread,id:p.thread,own:!p.desktop,title:draft.text.slice(0,84),updated:Date.now()})
+        releaseFeed(true);setParts([]);setOlder('');morePages.current=false;reading.current=0
+        load(p.thread,false,true)
+      }
+      review(false)
+      if(p.kind==='steerResult'){
+        queued.current=null;setWaiting(false);steering.current.set(p.rid,draft)
+      }
+    }
+    if(!p.steering){
+      checks.finish(p.rid)
+      if(unconfirmed&&unconfirmed.rid===p.rid){
+        if(p.kind==='steerResult')steering.current.set(p.rid,unconfirmed)
+        else if(activeId.current===p.thread){
+          receiptText('PC đã xác nhận tin nhắn');headMark.current='';reading.current=0;load(p.thread,false,true)
+        }
+        hold(undefined)
+      }
+    }
+  }
   if(p.kind==='steerResult'&&steering.current.has(p.rid)){
     const draft=steering.current.get(p.rid)!
     steering.current.delete(p.rid);markSteer(steering.current.size)
@@ -406,7 +477,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
       else if(p.result==='accepted')receiptText('Lượt trước vừa kết thúc · Codex đã nhận tin')
       else if(p.result==='withdrawn'||p.result==='notSent'){
         lostImage.current=draft.image||'';setLost(draft.text);warn(p.result==='notSent'?'Chưa gửi. Kiểm tra lượt chạy, tên chat và tin đang chờ trên Codex PC.':'Chưa thể bổ sung vào lượt đang chạy. Đã rút tin khỏi hàng đợi.')
-      }else warn('Chưa xác nhận được tin bổ sung. Hãy kiểm tra chat trước khi gửi lại.')
+      }else unresolved(draft)
       headMark.current='';reading.current=0;load(p.thread,false,true)
     }else if(p.result==='withdrawn'||p.result==='notSent'){rememberDraft(draftKey(draft.project,draft.prev),draft.text,'');receiptText('Chưa gửi được tin bổ sung ở hội thoại trước')}
     return
@@ -442,6 +513,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
       if(p.live&&!foreground)send('unwatch',{watch:p.rid})
     }
     if(p.thread===activeId.current&&p.project===project&&p.queue&&desktopChat){
+      for(const row of p.queue)if(row.client)received(row.client,p.thread)
       setQueue(old=>!old.length&&!p.queue.length?old:p.queue)
       if(!p.queue.length&&acceptedAt.current&&Date.now()-acceptedAt.current<2400)headMark.current=''
     }
@@ -456,7 +528,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   if(p.kind==='error'){
     if(p.rid&&p.rid===listRID.current){busy(false);warn(p.message)}
     if(p.rid&&p.rid===readRID.current){hydrate(false);warn(p.message)}
-    if(queued.current&&p.rid===queued.current.rid){edit(queued.current.text);attach(queued.current.image||'');setWaiting(false);queued.current=null;warn(p.message)}
+    if(queued.current&&p.rid===queued.current.rid){checks.finish(p.rid);review(false);edit(queued.current.text);attach(queued.current.image||'');setWaiting(false);queued.current=null;warn(p.message)}
     return
   }
   if(p.project!==project)return
@@ -465,20 +537,20 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
     const selectedRow=p.rows.find((t:Thread)=>t.id===activeId.current)
     if(selectedRow)setCurrent(selectedRow)
   }
-  if(p.kind==='opening'&&p.rid===queued.current?.rid){
-    activeId.current=p.thread
+  if(p.kind==='opening'&&queued.current&&p.rid===queued.current.rid){
+    if(queued.current.prev&&queued.current.prev!==p.thread)return
+    queued.current.opened=p.thread;activeId.current=p.thread
     setCurrent(old=>({...old,id:p.thread,own:!p.desktop,title:p.fresh?p.title:old.title,updated:Date.now()}))
     if(p.fresh){releaseFeed(true);setParts([]);setOlder('');headMark.current='';morePages.current=false;reading.current=0}
   }
   if(p.kind==='accepted'&&p.rid===queued.current?.rid){
     const draft=queued.current
     setWaiting(false);queued.current=null
+    if(!p.steering)checks.finish(p.rid)
     if(draft&&p.steering){
       steering.current.set(draft.rid,draft);markSteer(steering.current.size)
       window.setTimeout(()=>{
-        if(!steering.current.delete(draft.rid))return
-        markSteer(steering.current.size)
-        if(activeId.current===draft.prev)warn('Chưa xác nhận được tin bổ sung. Hãy kiểm tra trong chat.')
+        if(steering.current.has(draft.rid))unresolved(draft)
       },70000)
     }else if(draft&&p.queued){
       acceptedAt.current=Date.now()
@@ -501,6 +573,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
      else{hydrate(false);warn('Chưa đồng bộ được tin mới. Hãy tải lại hội thoại.')}
      return
     }
+    for(const row of rows)if(row.role==='user'&&row.client)received(row.client,p.thread)
     if(!p.append){
      headMark.current=p.mark||'';mode.applied(p);flagNews(false)
      lastPage.current=p.live?{thread:p.thread,project:p.project,rid:p.rid,rows}:undefined
@@ -512,6 +585,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   if(p.kind==='progress'){reportProgress(p.message||'');return}
   if(p.kind==='part'){
     const row:Part=p.part
+    if(row.role==='user'&&row.client)received(row.client,p.thread)
     if(row.role==='assistant')streaming(old=>old===row.id?'':old)
     setParts(old=>{
       const clean=row.role==='user'?old.filter(x=>!(x.id.startsWith('local:')&&(x.client&&x.client===row.client||x.text===row.text))):old
@@ -608,16 +682,29 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    {hasApprovals&&<ReplyStrip state={state} current={id} open={openReply}/>}
    {!atBottom&&(news?<button type="button" className="jump jump-news" onClick={bottom}><ArrowDown/>Xem cập nhật</button>:
      <IconButton className="jump" label="Cuộn xuống" onClick={bottom}><ArrowDown/></IconButton>)}
-   {(error||!online||state.status==='error')&&<div className="chat-warning"><ErrorBox text={!online?'Đang kết nối lại với PC…':error||state.error} action={lost?()=>{edit(lost);attach(lostImage.current);setLost('');warn('')}:error?()=>warn(''):undefined} label={lost?'Khôi phục tin':'Đóng'}/></div>}
+   {checking&&waiting&&<div className="schedule-receipt" role="status"><LoaderCircle className="spin"/>Đang kiểm tra tin vừa gửi với PC…</div>}
+   {unconfirmed&&unconfirmed.prev===id&&unconfirmed.project===project&&<div className="desktop-queue" role="status">
+     <Clock3/><span><b>Chưa có xác nhận từ PC</b><small>Kiểm tra lịch sử trước khi gửi lại.</small></span>
+     <button className="queue-action" disabled={!!text||!!image||waiting} onClick={()=>{
+       edit(unconfirmed.text);attach(unconfirmed.image||'');hold(undefined);checks.finish(unconfirmed.rid)
+     }}>Khôi phục tin</button>
+   </div>}
+   {(error||state.status==='error')&&<div className="chat-warning"><ErrorBox text={error||state.error} action={lost?()=>{edit(lost);attach(lostImage.current);setLost('');warn('')}:error?()=>warn(''):undefined} label={lost?'Khôi phục tin':'Đóng'}/></div>}
    {id&&!current.archived&&(mobile||desktopChat)&&<div className="chat-context">
-      <button onClick={()=>modal('reader')}>{desktopChat?<Monitor/>:<FolderClosed/>}<span>{folder?.name||'Dự án'}</span>{!desktopChat&&!folder?.write&&<LockKeyhole/>}</button>
+      {parent&&parent.project===project?<button className="parallel-return" disabled={waiting} onClick={()=>pickThread(parent.thread,parent.project)} aria-label="Về chat gốc"><ArrowLeft/><span>Chat gốc · {parent.thread.title}</span></button>:
+       <button onClick={()=>modal('reader')}>{desktopChat?<Monitor/>:<FolderClosed/>}<span>{folder?.name||'Dự án'}</span>{!desktopChat&&!folder?.write&&<LockKeyhole/>}</button>}
       {desktopChat&&<button className={'schedule-trigger'+(scheduled.length?' has-time':'')} aria-label="Hẹn gửi" onClick={()=>modal('schedule')} disabled={!can||waiting||hydrating}><AlarmClock/>{scheduled.length?'Đã hẹn · '+scheduled.length:'Hẹn gửi'}</button>}
     </div>}
+   {offerSplit&&<div className="send-route" role="group" aria-label="Gửi khi chat đang bận">
+     <button type="button" aria-pressed={preferParallel} disabled={waiting} onClick={()=>routing(true)}><GitBranch/>Chat song song</button>
+     <button type="button" aria-pressed={!preferParallel} disabled={waiting} onClick={()=>routing(false)}><ArrowUpRight/>Bổ sung</button>
+   </div>}
+   {parent&&!parent.inherited&&!offerSplit&&<div className="parallel-info">Chat gốc chưa có lượt hoàn tất để kế thừa.</div>}
    {current.archived?<div className="archived-note"><History/>Đọc lại hội thoại đã lưu trữ trên PC.</div>:<div className="composer">
     {!mobile&&<input type="file" ref={picker} hidden accept="image/png,image/jpeg,image/webp,image/bmp,image/avif" onChange={e=>{chooseImage(e.target.files?.[0]);e.target.value=''}}/>}
     {image&&<div className="attached-image"><img src={image} alt="Ảnh đang đính kèm"/><span>1 ảnh · {Math.ceil(image.length*.75/1024)} KB<small>Chỉ tải lên khi bạn gửi</small></span><IconButton label="Gỡ ảnh" onClick={()=>attach('')}><X/></IconButton></div>}
     <textarea ref={box} onPaste={e=>{const file=e.clipboardData.files[0];if(file?.type.startsWith('image/')){e.preventDefault();chooseImage(file)}}} rows={1} maxLength={24000} value={text} disabled={!can||waiting}
-      placeholder={liveTurn?'Bổ sung yêu cầu cho Codex…':mobile?'Nhắn cho Codex':'Nhắn cho Codex…'} aria-label="Tin nhắn cho Codex"
+      placeholder={split?'Gửi vào chat mới, giữ chat gốc chạy…':liveTurn?'Bổ sung yêu cầu cho Codex…':mobile?'Nhắn cho Codex':'Nhắn cho Codex…'} aria-label="Tin nhắn cho Codex"
       onCompositionStart={()=>typing.current=true} onCompositionEnd={()=>typing.current=false}
       onChange={e=>edit(e.target.value)} onKeyDown={e=>{
        if(e.key==='Enter'&&!e.shiftKey&&(!mobile||e.ctrlKey)&&!e.nativeEvent.isComposing){e.preventDefault();sendText()}
@@ -629,7 +716,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
      <span className="grow"/>
      {mobile&&phone?.voiceReady&&<IconButton className="voice-key" label="Nhập bằng giọng nói" disabled={!can||waiting} onClick={startVoice}><Mic/></IconButton>}
      {running&&<IconButton className="stop-btn" label="Dừng tác vụ" onClick={()=>send('stop',{thread:id,project})}><Square fill="currentColor"/></IconButton>}
-     {(!running||!!text.trim())&&<IconButton label={liveTurn?'Bổ sung yêu cầu':'Gửi tin nhắn'} className="send-btn" disabled={!text.trim()||!can||waiting||hydrating||converting} onClick={()=>sendText()}>{waiting?<LoaderCircle className="spin"/>:<ArrowUp/>}</IconButton>}
+     {(!running||!!text.trim())&&<IconButton label={split?'Gửi song song':liveTurn?'Bổ sung yêu cầu':'Gửi tin nhắn'} className="send-btn" disabled={!text.trim()||!can||waiting||hydrating||converting} onClick={()=>sendText()}>{waiting?<LoaderCircle className="spin"/>:split?<GitBranch/>:<ArrowUp/>}</IconButton>}
     </div>
    </div>}
    {!mobile&&!current.archived&&<div className="composer-note">{liveTurn?'Gửi thêm hướng dẫn trong khi Codex đang làm việc.':'Enter để gửi · Shift + Enter để xuống dòng'}</div>}

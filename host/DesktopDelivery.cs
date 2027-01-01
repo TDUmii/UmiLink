@@ -30,6 +30,7 @@ internal sealed partial class CodexEngine
     public void RevokeScheduled(string actor,bool remoteOnly=false)
     {
         choiceConfirmation.Revoke(actor);
+        receipts.Revoke(actor,remoteOnly);
         trackedInputs.Revoke(actor,remoteOnly);
         threadJobs?.Revoke(actor,remoteOnly);
         schedule?.Revoke(actor,remoteOnly);

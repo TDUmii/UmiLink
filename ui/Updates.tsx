@@ -9,7 +9,7 @@ interface Update {
 }
 const act=(action:string,value?:boolean)=>send('update',{action,value})
 export function useUpdates(){
- const [state,set]=useState<Update>({current:'1.14.1',phase:'idle',auto:false,message:'',latest:'',size:0,progress:0})
+ const [state,set]=useState<Update>({current:'1.15.0',phase:'idle',auto:false,message:'',latest:'',size:0,progress:0})
  usePackets(m=>{if(m.kind==='appUpdate')set(m as unknown as Update)})
  useEffect(()=>{act('watch')},[])
  return state

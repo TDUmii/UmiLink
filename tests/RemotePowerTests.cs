@@ -11,6 +11,18 @@ namespace UmiLink.Tests;
 
 public sealed class RemotePowerTests
 {
+    [Fact]
+    public void OnlyIdleRecoverableInternetRoutesRotateEarlyAfterRepeatedFailures()
+    {
+        Assert.False(RemoteGateway.RenewTunnel(true,true,false,true,12,2_000_000));
+        Assert.False(RemoteGateway.RenewTunnel(false,true,true,true,12,2_000_000));
+        Assert.False(RemoteGateway.RenewTunnel(false,true,false,true,2,180_000));
+        Assert.False(RemoteGateway.RenewTunnel(false,true,false,false,4,180_000));
+        Assert.False(RemoteGateway.RenewTunnel(false,false,false,true,4,180_000));
+        Assert.True(RemoteGateway.RenewTunnel(false,true,false,true,4,90_000));
+        Assert.True(RemoteGateway.RenewTunnel(false,true,false,false,8,300_000));
+        Assert.True(RemoteGateway.RenewTunnel(false,false,false,true,6,300_000));
+    }
     private static JsonElement El(object? value)=>JsonSerializer.SerializeToElement(value,Json.Options);
     private static readonly Func<bool> Allowed=()=>true;
     private const string Owner="confirmed-device-session";

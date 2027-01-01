@@ -129,7 +129,7 @@ internal sealed class Wire(TcpClient socket, SslStream tls, string kid, string n
                     case "bye": return;
                     default:
                         var ordered=op is "send" or "steer";
-                        var priority=ordered||op is "stop" or "decision";
+                        var priority=ordered||op is "stop" or "decision" or "deliveryStatus";
                         // Leave room for messages and answers when opening
                         // many histories. Reject just the excess operation.
                         if(Interlocked.Increment(ref requests)>(priority?16:12)){

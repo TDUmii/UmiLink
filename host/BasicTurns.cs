@@ -149,7 +149,7 @@ internal sealed partial class CodexEngine
             var result=await writer.Request("turn/start",turnRequest);
             started=true;
             choices[id]=(model.Id,effort,tier);
-            if(allowed())send(new {kind="accepted",thread=id,project,rid,model=model.Id,effort,serviceTier=tier,turn=result.Get("turn").Str("id")});
+            send(new {kind="accepted",thread=id,project,rid,model=model.Id,effort,serviceTier=tier,turn=result.Get("turn").Str("id")});
             Broadcast?.Invoke(new {kind="changed",project,thread=id});
         }
         finally{

@@ -26,7 +26,10 @@ final class RemoteSocket extends WebSocketClient {
         setTcpNoDelay(true);setConnectionLostTimeout(36);
     }
     @Override protected void onSetSSLParameters(SSLParameters options){options.setEndpointIdentificationAlgorithm("HTTPS");}
-    @Override public void onOpen(ServerHandshake handshake){accepted=handshake.getHttpStatus()==101;}
+    @Override public void onOpen(ServerHandshake handshake){
+        if(ending.get()){close(1000);return;}
+        accepted=handshake.getHttpStatus()==101;
+    }
     @Override public void onMessage(String message){end();}
     @Override public void onMessage(ByteBuffer bytes){
         try{
@@ -60,7 +63,8 @@ final class RemoteSocket extends WebSocketClient {
         }catch(Exception ignored){}
         finally{end();}
     }
-    static Socket open(String server)throws Exception {
+    static Socket open(String server)throws Exception{return open(server,null);}
+    static Socket open(String server,Reconnect.Attempt attempt)throws Exception {
         if(!RemoteRoutes.validName(server))throw new IOException();
         InetAddress local=InetAddress.getByName("127.0.0.1");
         Socket inner=new Socket(),bridge=null;
@@ -75,7 +79,8 @@ final class RemoteSocket extends WebSocketClient {
                 bridge.setTcpNoDelay(true);inner.setTcpNoDelay(true);
             }
             tunnel=new RemoteSocket(server,bridge);
-            if(!tunnel.connectBlocking(14,TimeUnit.SECONDS)||!tunnel.accepted){
+            if(attempt!=null)attempt.watch(tunnel::end);
+            if(!tunnel.connectBlocking(12,TimeUnit.SECONDS)||!tunnel.accepted||attempt!=null&&attempt.stopped()){
                 Exception cause=tunnel.failure;
                 if(cause!=null)throw cause;
                 throw new IOException();

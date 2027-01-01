@@ -327,6 +327,12 @@ Khi đã ghép máy, chạy tệp chương trình trực tiếp sẽ khởi đ�
 
 Yêu cầu ghép, duyệt quyền, thao tác nguồn và bản cập nhật chỉ thay đổi trạng thái trên khay khi Umi Link ở nền. Di chuột lên biểu tượng để đọc trạng thái. Mở cửa sổ để xử lý các yêu cầu còn hiệu lực. Chọn **Thoát** ở khay để ngắt hẳn kết nối.
 
+## Khi dùng mạng ngoài
+
+Nếu chuyển từ Wi-Fi sang dữ liệu di động hoặc ngược lại, hãy giữ ứng dụng mở. Điện thoại kiểm tra xem PC còn trả lời trên kết nối hiện tại không. Khi kết nối bị treo, ứng dụng tự tạo kết nối mới với đúng PC đã ghép. Bạn cũng có thể bấm **Thử lại ngay** khi đang kết nối. Chọn **Internet** nếu chỉ muốn dùng đường Internet, hoặc **Tự động** để ưu tiên cáp USB và mạng nội bộ khi về nhà.
+
+Khi điện thoại mất hẳn mạng, ứng dụng đợi mạng trở lại. Nếu hết ngân sách dữ liệu, chuyển sang USB, Wi-Fi không tính phí hoặc điều chỉnh ngân sách. Sau khi bấm **Hủy** hoặc **Ngắt kết nối**, bạn cần chọn lại PC. Nếu Umi Link báo danh tính PC không khớp, hãy kiểm tra PC và thông tin ghép trước khi tiếp tục.
+
 ## Khi PC khởi động lại
 
 Nếu ứng dụng Windows đóng rồi mở lại trong khi bạn đang soạn tin trên điện thoại, cứ giữ Umi Link mở. Điện thoại chờ PC tải thanh bên và giữ đúng hội thoại cùng bản nháp trên màn hình. Bạn có thể gửi khi thư mục đã sẵn sàng. Tin nhắn không tự gửi lại khi mạng hồi phục.
@@ -339,7 +345,7 @@ Nếu PC thu hồi quyền chia sẻ, Umi Link không đặt bản nháp của d
 2. Chạm một lựa chọn hoặc gõ vào ô **Hoặc tự viết câu trả lời…**. Với nhiều câu hỏi, kéo dọc để xem đủ các câu. Kiểm tra tên dự án và nội dung, sau đó bấm **Gửi trả lời**. Umi Link không tự chọn phương án được gợi ý.
 3. Đóng biểu mẫu nếu muốn trả lời sau. Bản nháp câu trả lời được giữ riêng cho từng yêu cầu trong bộ nhớ của phiên hiện tại. **Bỏ qua → Xác nhận bỏ qua** đóng yêu cầu mà không gửi đáp án.
 4. Khi Codex đề nghị chạy lệnh hoặc sửa tệp, đọc kỹ nội dung trước khi bấm **Cho phép một lần**. Quyền sửa của thư mục vẫn do PC quyết định. Biểu mẫu bí mật và các quyền ngoài phạm vi hỗ trợ cần xử lý trên PC.
-5. Nếu kết nối bị gián đoạn, chờ kết nối lại. Ứng dụng không gửi lại tự động. Nếu PC đã xử lý trước, yêu cầu sẽ biến mất hoặc hiện thông báo đã được xử lý.
+5. Khi mất kết nối sau khi bấm gửi, giữ biểu mẫu mở. Từ 1.15.0, điện thoại hỏi lại PC bằng mã lần gửi. PC trả kết quả cho đúng điện thoại và đúng câu hỏi. Nếu thấy **Chưa có xác nhận**, hãy kiểm tra câu hỏi hoặc lịch sử trước khi tự gửi lại. Việc một câu hỏi biến mất có thể do bạn đã trả lời trên thiết bị khác. Ứng dụng không tự bấm gửi lần hai.
 
 ### Nguồn câu hỏi
 
@@ -361,7 +367,17 @@ Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im 
 1. Cập nhật Umi Link ở cả hai máy. Dùng cùng tài khoản Windows với Codex Desktop. Mở **Dự án** trên PC, chọn từng thư mục muốn chia sẻ hoặc bật **Đồng bộ thanh bên Codex**.
 2. Vào **Thiết bị** trên PC. Dưới tên đúng điện thoại, bật **Toàn quyền Codex** và chọn **Cho phép thiết bị này**. Nếu bạn dùng Codex Desktop ở chế độ toàn quyền, thiết bị này có thể yêu cầu chạy lệnh, sửa và xóa tệp ngoài dự án. Chỉ cấp cho máy tin cậy. Quyền Internet và Nguồn PC vẫn được quản lý riêng.
 3. Vuốt sang phải trên điện thoại. Chọn **Dự án** hoặc **Gần đây**, chạm tên chat đang dùng. Với quyền dùng chat PC, bạn có thể gửi thẳng và mở bộ chọn mô hình ở đầu màn hình. Để trả lời biểu mẫu, dùng **Cần phản hồi**.
-4. Khi chat rảnh, PC chuyển tin vào hàng đợi của đúng cuộc trò chuyện. Umi Link giữ nguyên cửa sổ bạn đang dùng trên PC. Khi thấy vòng quay, gõ thêm yêu cầu và bấm **Bổ sung yêu cầu**. Với lượt do Umi Link mở, tin được thêm trực tiếp bằng mã lượt hiện tại. Với lượt do Desktop giữ, Umi Link thử **Chuyển hướng** trên đúng tin trong cửa sổ Codex. Các tin bổ sung gần nhau được xử lý theo thứ tự gửi.
+4. Khi chat rảnh, PC chuyển tin vào đúng cuộc trò chuyện. Khi chat đang chạy hoặc còn câu hỏi, bạn có thể chọn cách gửi ngay phía trên ô soạn tin.
+
+### Chat song song và bổ sung
+
+Cập nhật cả hai máy lên 1.15.0 và cấp **Toàn quyền Codex** cho điện thoại tin cậy. Khi chat bận, điện thoại chọn **Chat song song** mặc định. Mỗi PC nhớ riêng lựa chọn gần nhất.
+
+- **Chat song song** mở một hội thoại khác trong cùng thư mục. Codex kế thừa lịch sử đến lượt hoàn tất gần nhất, bỏ qua lượt đang chạy và câu hỏi còn mở. Nếu đây là lượt đầu tiên, chat mới bắt đầu với tin bạn vừa viết. Hãy ghi rõ việc cần làm nếu có chi tiết chỉ xuất hiện trong lượt đang chạy. Nhấn **Chat gốc** để quay lại. Hai chat có thể cùng sửa tệp trong cùng thư mục, nên giao các việc độc lập và tránh để hai bên sửa cùng một tệp.
+- **Bổ sung** giữ yêu cầu ở chat hiện tại. Với lượt do Umi Link mở, tin được thêm trực tiếp vào lượt đang chạy. Với lượt do Desktop giữ, Umi Link thử **Chuyển hướng** trên đúng tin. Các tin bổ sung gần nhau được xử lý theo thứ tự gửi. Nếu muốn trả lời biểu mẫu, chọn **Codex cần bạn trả lời**.
+- **Hẹn gửi** vẫn gắn với chat mà bạn đã chọn lúc đặt lịch. Chế độ song song chỉ áp dụng cho tin mới gửi tay trên điện thoại.
+
+### Khi chọn Bổ sung
 
 **Khi tin còn chờ**, Umi Link kiểm tra lại cả sau khi bạn trả lời. Từ Windows 1.10.2, tin gửi tay từ Umi Link có thể đánh thức chat rảnh trong nền. Nếu Desktop giữ lượt hiện tại, Umi Link chỉ tự bấm **Chuyển hướng** khi đúng cửa sổ ở trước cùng, đã ngừng gõ, không có bản nháp và nhận diện được đúng hàng. Umi Link không tự chuyển cửa sổ hay đổi chat.
 

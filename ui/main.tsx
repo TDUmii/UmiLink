@@ -82,7 +82,7 @@ function App(){
   }else if(p.kind==='stats')setPhone(old=>old?{...old,stats:p.link}:old)
   else if(p.kind==='toast')notify(p.message)
   else if(p.kind==='usbBusy')usbWait(p.value)
-  else if(p.kind==='error'&&p.op!=='threadJobs'&&(!p.rid||page!=='chats'||!detail&&mobile))notify(p.message,true)
+  else if(p.kind==='error'&&p.op!=='threadJobs'&&p.op!=='deliveryStatus'&&!(p.op==='decision'&&reply)&&(!p.rid||page!=='chats'||!detail&&mobile))notify(p.message,true)
  })
  useEffect(()=>{
    const full=()=>notify('Đã có 32 bản nháp. Hãy gửi hoặc xóa bớt một bản rồi đổi máy.',true)
@@ -99,7 +99,7 @@ function App(){
     {chat}
    </Mobile>:pc?<Desktop pc={pc} state={state} page={page} go={go} usbBusy={usbBusy} light={light} theme={mode} choose={choose} openReply={openReply} quota={quota}>{chat}</Desktop>:
     <div className="boot"><Brand/><LoaderCircle className="spin"/></div>}
-  <ReplySheet key={host} state={state} online={online} ticket={reply} select={selectReply} close={()=>selectReply('')} notify={notify}/>
+  <ReplySheet key={host} host={host} connection={phone?.connection||phone?.via} state={state} online={online} ticket={reply} select={selectReply} close={()=>selectReply('')} notify={notify}/>
   {!mobile&&pc?.accessRequest&&<AccessConsent key={pc.accessRequest.ticket} request={pc.accessRequest}/>}
   {notification&&<div role="status" className={'toast '+(notification.error?'error':'')}>{notification.error?<CircleAlert/>:<CircleCheck/>}<span>{notification.text}</span><IconButton label="Đóng thông báo" onClick={()=>toast(null)}><X/></IconButton></div>}
  </div>

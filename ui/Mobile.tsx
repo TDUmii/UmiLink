@@ -121,7 +121,7 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
       {p.saved.filter(d=>!scanned.has(d.id)).map(d=><Row key={d.id} title={d.alias||d.name} icon={<Monitor/>} sub={d.available?'Internet':undefined} action={()=>changePc(d.id,method==='remote'&&!d.available?'auto':method==='auto'?d.mode||'auto':method)}/>)}
      </div></>}
     </>}
-   {busy&&!held&&p.remoteHint&&<button type="button" className="text-link manual retry-remote" disabled={refreshing} onClick={scan}><RefreshCw className={refreshing?'spin':''}/>Thử lại ngay</button>}
+   {busy&&!held&&!p.manual&&p.saved.some(host=>host.id===p.selected)&&<button type="button" className="text-link manual retry-remote" disabled={refreshing} onClick={scan}><RefreshCw className={refreshing?'spin':''}/>Thử lại ngay</button>}
    {p.remoteEnabled&&<button className="text-link manual" onClick={internet}><Globe2/>Địa chỉ Internet</button>}
    {!held&&method!=='remote'&&<button className="text-link manual" onClick={()=>send('manual')}><Network/>Kết nối bằng IP</button>}
   </>

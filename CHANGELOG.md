@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.15.0 · 01/01/2027
+
+- Điện thoại tự tìm lại PC khi đổi Wi-Fi và mạng di động, khi kết nối ngừng nhận dữ liệu hoặc khi quá trình kết nối bị treo. **Thử lại ngay** có thể hủy lần thử đang kẹt.
+- Khi mất xác nhận cho một tin nhắn hoặc câu trả lời, điện thoại hỏi lại kết quả theo mã lần gửi. Nếu chưa đối chiếu được, ứng dụng giữ nội dung để bạn kiểm tra. Tin và câu trả lời không tự gửi lần hai.
+- Trên Android có **Toàn quyền Codex**, khi chat đang bận, **Chat song song** mở chat khác trong cùng dự án và kế thừa lịch sử đến lượt đã hoàn tất gần nhất. **Bổ sung** giữ tin ở chat đang chạy. Ứng dụng nhớ lựa chọn cho từng PC. Các lịch đã hẹn vẫn chạy ở chat ban đầu.
+
 ## 1.14.1 · 31/12/2026
 
 - Khi PC mở lại hoặc điện thoại tự đổi từ Wi-Fi sang USB, ô Yoga Book đọc trạng thái trên kết nối mới và bỏ phản hồi cũ. Ứng dụng không tự lặp lại lệnh cho ngủ.

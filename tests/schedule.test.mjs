@@ -167,3 +167,58 @@ for(const state of ['accepted','steered'])test('Confirmed job disappears immedia
  await list.getByText('Chưa có tin hẹn gửi').waitFor()
  assert.equal(await list.locator('.schedule-receipt').count(),0)
 })
+
+for(const width of [320,393,430])test('Busy phone offers parallel by default, keeps original question and allows same-turn input at '+width,async t=>{
+ const p=await linked(t,width,width===320?570:785)
+ await p.evaluate(()=>{
+   const q=window.qa
+   q.state.deliveryReceipts=true;q.state.parallelChats=true;q.state.desktopActive=['thread-2']
+   q.state.pending=[{ticket:'fixture-card',project:'tools',thread:'thread-2',questions:[{id:'question',text:'Giữ lựa chọn này?',options:[]}],type:'question'}]
+   q.message(q.state)
+ })
+ await button(p,'Gửi song song').waitFor()
+ assert.equal(await button(p,'Chat song song').getAttribute('aria-pressed'),'true')
+ assert.equal(await p.locator('.send-route button').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),true)
+ await body(p).fill('Việc thứ hai')
+ await button(p,'Gửi song song').click()
+ const tx=await p.evaluate(()=>window.qa.tasks.filter(t=>['send','steer'].includes(t.op)))
+ assert.equal(tx.length,1)
+ const item=tx[0]
+ assert.equal(item.op,'send');assert.equal(item.parallel,true);assert.equal(item.queueIfBusy,false);assert.equal(item.followUp,false)
+ assert.equal(item.desktop,true);assert.equal(item.thread,'thread-2');assert.equal(item.project,'tools')
+ await p.evaluate(x=>window.qa.message({kind:'accepted',rid:x.rid,desktop:true,parallel:true,inherited:true,queued:false,project:x.project,thread:'child-1'}),item)
+ await button(p,'Về chat gốc').waitFor()
+ assert.equal(await p.locator('.desktop-queue').count(),0)
+ assert.equal(await p.locator('.reply-strip').count(),1)
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread),'child-1')
+ await button(p,'Về chat gốc').click()
+ await button(p,'Bổ sung').click()
+ await body(p).fill('Bổ sung ngay vào việc cũ')
+ await button(p,'Bổ sung yêu cầu').click()
+ const extra=await p.evaluate(()=>window.qa.tasks.filter(t=>['send','steer','decision'].includes(t.op)))
+ assert.equal(extra.length,2);assert.equal(extra[1].op,'steer');assert.ok(!extra[1].parallel)
+ assert.equal(extra[1].thread,'thread-2');assert.equal(extra[1].queueIfBusy,true)
+})
+test('Reconnect with a lost acknowledgement finds the exact input and leaves no false error',async t=>{
+ const p=await linked(t)
+ await p.evaluate(()=>{const q=window.qa;q.state.deliveryReceipts=true;q.message(q.state)})
+ await body(p).fill('Không gửi lại tin này')
+ await button(p,'Gửi tin nhắn').click()
+ const item=await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='send').at(-1))
+ await p.evaluate(()=>{const q=window.qa;q.message({...q.phone,status:'reconnecting'})})
+ await p.getByText('Đang kết nối lại',{exact:true}).waitFor()
+ await p.evaluate(()=>{const q=window.qa;q.message({...q.phone,via:'remote'});q.message({kind:'controls',desktopChat:true});q.message(q.state)})
+ await p.waitForFunction(()=>window.qa.tasks.some(x=>x.op==='deliveryStatus'))
+ const query=await p.evaluate(()=>window.qa.tasks.find(x=>x.op==='deliveryStatus'))
+ assert.equal(query.client,item.rid);assert.equal(query.operation,'send');assert.ok(!query.text&&!query.image)
+ await p.evaluate(x=>{
+   const q=window.qa
+   q.message({kind:'accepted',rid:x.rid,project:x.project,thread:'other'})
+ },item)
+ assert.equal(await body(p).isDisabled(),true)
+ await p.evaluate(x=>window.qa.message({kind:'accepted',rid:x.rid,project:x.project,thread:x.thread,queued:false}),item)
+ await p.getByText('Không gửi lại tin này',{exact:true}).waitFor()
+ assert.equal(await body(p).isEnabled(),true)
+ assert.equal(await p.locator('.error-box,.toast.error').count(),0)
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(t=>['send','steer'].includes(t.op)).length),1)
+})

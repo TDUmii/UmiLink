@@ -30,11 +30,13 @@ public sealed partial class PairAndRemoteTests
         var messages=new List<string>();
         var received=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var decision=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var receipt=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task Send(object p)=>Wire.Write(phone,Json.Bytes(p),ct);
         var run=wire.Run(p=>{
             var op=p.Str("op");
             if(op=="read")return hold.Task;
             if(op=="decision")decision.TrySetResult();
+            if(op=="deliveryStatus")receipt.TrySetResult();
             if(op is "send" or "steer"){
                 messages.Add(p.Str("rid"));
                 if(messages.Count==2)received.TrySetResult();
@@ -45,12 +47,13 @@ public sealed partial class PairAndRemoteTests
             for(int i=0;i<13;i++)await Send(new{op="read",rid="read"+i});
             await Send(new{op="send",rid="first"});await Send(new{op="steer",rid="second"});
             await Send(new{op="decision",rid="answer"});
+            await Send(new{op="deliveryStatus",rid="receipt"});
             while(true){
                 var reply=await Wire.Read(phone,ct);
                 if(reply.Str("kind")=="ping"){await Send(new{op="pong",id=reply.Num("id")});continue;}
                 Assert.Equal("error",reply.Str("kind"));Assert.Equal("read12",reply.Str("rid"));break;
             }
-            await Task.WhenAll(received.Task,decision.Task).WaitAsync(ct);
+            await Task.WhenAll(received.Task,decision.Task,receipt.Task).WaitAsync(ct);
             Assert.Equal(new[]{"first","second"},messages);Assert.True(wire.Open);
         }finally{
             hold.TrySetResult();

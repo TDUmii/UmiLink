@@ -5,7 +5,7 @@ export interface Project {id:string;name:string;write:boolean;path?:string}
 export interface Model {id:string;name:string;efforts:string[];effort:string;default:boolean;tiers?:string[];tier?:string}
 export interface Question {id:string;text:string;secret:boolean;options:string[];descriptions?:string[];header?:string}
 export interface Approval {thread:string;project:string;ticket:string;type:string;reason:string;detail:string;canAccept:boolean;questions:Question[];title?:string;source?:"desktop"|"link";created?:number;next?:boolean}
-export interface State {turnModes?:boolean;desktopModes?:boolean;threadJobs?:boolean;desktopRuntime?:boolean;desktopActive?:string[];library?:boolean;libraryReady?:boolean;revision?:number;status:string;error:string;models:Model[];active:{thread:string;turn:string;project:string;started:number}[];projects:Project[];pending:Approval[]}
+export interface State {deliveryReceipts?:boolean;parallelChats?:boolean;turnModes?:boolean;desktopModes?:boolean;threadJobs?:boolean;desktopRuntime?:boolean;desktopActive?:string[];library?:boolean;libraryReady?:boolean;revision?:number;status:string;error:string;models:Model[];active:{thread:string;turn:string;project:string;started:number}[];projects:Project[];pending:Approval[]}
 export interface Sample {n:number;avg:number;min:number;max:number;p50:number;p95:number;at:number;via:string}
 export interface Peer {boundInternet?:boolean;name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
 export type PowerAction='lock'|'sleep'|'restart'|'shutdown'
@@ -35,7 +35,7 @@ export interface Found {id:string;name:string;via:string;known:boolean;pair:bool
 export interface Invite {code:string;qr:string;remaining:number}
 export interface HostPresence {state:'online'|'checking'|'nearby'|'metered'|'budget'|'unreachable';via:string}
 export interface Phone {
-  invite?:Invite;alias?:string
+  connection?:string;invite?:Invite;alias?:string
   name:string;ip:string;selected:string;host:string;status:string;via:string;mode:string
   hosts:Found[];saved:{id:string;name:string;alias?:string;mode?:string;used?:number;remote?:boolean;available?:boolean;presence?:HostPresence}[];stats:Peer|null
   remoteEnabled?:boolean;remoteAvailable?:boolean;remoteHint?:string

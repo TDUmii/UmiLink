@@ -17,6 +17,75 @@ public sealed class DeliveryTests : IDisposable
         b.Store(owner,folder,thread,"Nội dung tin mẫu",now+60_000,request??Id(),remote);
     private static JsonElement Element(object o)=>JsonSerializer.SerializeToElement(o,Json.Options);
     [Fact]
+    public void ParallelAnchorSkipsInProgressAndInterruptedHistory()
+    {
+        JsonElement Turns(params object[] data)=>Element(new{data});
+        var busy=new{id="busy",status="inProgress"};
+        var old=new{id="old",status="completed"};
+        var aborted=new{id="stopped",status="interrupted"};
+        Assert.Equal("old",CodexEngine.ParallelAnchor(Turns(busy,aborted,old),"busy"));
+        Assert.Empty(CodexEngine.ParallelAnchor(Turns(aborted,busy),"busy"));
+        Assert.Empty(CodexEngine.ParallelAnchor(Turns(old),"old"));
+        Assert.Empty(CodexEngine.ParallelAnchor(Turns(),""));
+        Assert.Throws<InvalidOperationException>(()=>CodexEngine.ParallelAnchor(default,""));
+    }
+    [Fact]
+    public void ReceiptsAreScopedToDeviceRequestAndQuestionAndNeverCacheInputs()
+    {
+        var table=new DeliveryReceipts(()=>now);
+        var rid=Id();var ticket=Json.Id();
+        var request=Element(new{op="decision",rid,thread,project="work",ticket,answers=new{reply="private"}});
+        var key=DeliveryReceipts.Scope.From(request,owner);
+        var entry=table.Begin(key,false,true)!;
+        Assert.Null(table.Begin(key,false,true));
+        string State(DeliveryReceipts.Scope k)=>Element(table.Lookup(k,true)).Str("state");
+        Assert.Equal("pending",State(key));
+        entry.Record(new{kind="decisionProgress",ticket,rid,phase="checking"});
+        entry.Record(new{kind="decisionAck",ticket="other",rid,accepted=true});
+        entry.Record(new{kind="decisionAck",ticket,rid=Id(),accepted=true});
+        Assert.Equal("pending",State(key));
+        entry.Record(new{kind="decisionAck",ticket,rid,accepted=true,choiceToken="private",answers="private"});
+        var read=DeliveryReceipts.Scope.From(Element(new{operation="decision",client=rid,thread,project="work",ticket}),owner,true);
+        Assert.Equal(key,read);
+        var ack=Element(table.Lookup(read,false));
+        Assert.Equal("decisionAck",ack.Str("kind"));Assert.True(ack.Is("accepted"));Assert.DoesNotContain("private",ack.GetRawText());
+        foreach(var changed in new[]{key with{Actor=Json.Id()},key with{Ticket=Json.Id()},key with{Operation="send"},key with{Thread=Id()},key with{Project="elsewhere"}})
+            Assert.Equal("unknown",State(changed));
+        table.Revoke(owner,true);
+        Assert.Equal("unknown",State(read));
+        entry.Record(new{kind="decisionAck",ticket,rid,accepted=true});
+        Assert.Equal("unknown",State(read));
+    }
+    [Fact]
+    public void OnlyFinalDeliveryCanAcknowledgeAnInputAndOldResultsExpire()
+    {
+        var table=new DeliveryReceipts(()=>now);
+        var rid=Id();
+        var key=new DeliveryReceipts.Scope(owner,rid,"steer","work",thread,"");
+        var entry=table.Begin(key,true,false)!;
+        entry.Record(new{kind="opening",rid,thread,project="work",title="private"});
+        entry.Record(new{kind="accepted",rid,thread,project="work",steering=true});
+        entry.EndRequest();
+        Assert.Equal("pending",Element(table.Lookup(key,true)).Str("state"));
+        entry.Record(new{kind="steerResult",rid,thread,project="work",result="queued",input="private"});
+        Assert.Equal("unknown",Element(table.Lookup(key,false)).Str("state"));
+        var real=Element(table.Lookup(key,true));
+        Assert.Equal("queued",real.Str("result"));Assert.DoesNotContain("private",real.GetRawText());
+        entry.Record(new{kind="error",rid,message="private"});
+        Assert.Equal("queued",Element(table.Lookup(key,true)).Str("result"));
+        now+=600_000;
+        Assert.Equal("unknown",Element(table.Lookup(key,true)).Str("state"));
+        var stopped=key with{Client=Id()};
+        table.Begin(stopped,true,false)!.EndRequest();
+        Assert.Equal("unknown",Element(table.Lookup(stopped,true)).Str("state"));
+        var fresh=key with{Client=Id(),Thread="",Operation="send"};
+        var next=table.Begin(fresh,true,false)!;
+        next.Record(new{kind="accepted",rid=fresh.Client,thread,project="work",desktop=true,queued=false});
+        Assert.Equal(thread,Element(table.Lookup(fresh,true)).Str("thread"));
+        for(int i=0;i<1024;i++){now++;Assert.NotNull(table.Begin(fresh with{Client=Id()},false,false));}
+        Assert.Equal("unknown",Element(table.Lookup(fresh,true)).Str("state"));
+    }
+    [Fact]
     public void LostManualAcknowledgementNeedsASingleExactMatchEvenWithAnImage()
     {
         var client=Id();

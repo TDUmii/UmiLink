@@ -10,7 +10,8 @@ import assert from 'node:assert/strict'
 const count=Number(process.argv[2]||3)
 assert.ok(Number.isInteger(count)&&count>=3&&count<=24)
 const scenario=process.argv[3]||'idle'
-assert.ok(['idle','mixed','same','barrier','burst','manual','question','owned'].includes(scenario))
+assert.ok(['idle','mixed','same','barrier','burst','manual','question','owned','parallel','parallel-first'].includes(scenario))
+const parallel=scenario==='parallel'||scenario==='parallel-first'
 const scratch=resolve('.local')
 mkdirSync(scratch,{recursive:true})
 assert.equal(realpathSync(scratch),scratch)
@@ -18,7 +19,7 @@ const root=mkdtempSync(join(scratch,'umi-timer-test-'))
 const home=join(root,'codex')
 mkdirSync(home)
 let responses=0
-let answered=false,steered=false
+let answered=false,steered=false,independent=0
 const batch=Promise.withResolvers()
 let firstPost=0
 const server=createServer(async(req,res)=>{
@@ -26,12 +27,12 @@ const server=createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':'application/json'});res.end('{"data":[]}');return
   }
   let body=''
-  for await(const chunk of req)if(scenario==='question'||scenario==='owned')body+=chunk
+  for await(const chunk of req)if(scenario==='question'||scenario==='owned'||parallel)body+=chunk
   const n=++responses
   const emit=(type,body)=>res.write('event: '+type+'\ndata: '+JSON.stringify({type,...body})+'\n\n')
   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'})
   emit('response.created',{response:{id:'resp_'+n,status:'in_progress'}})
-  if((scenario==='question'||scenario==='owned')&&n===count+1){
+  if((scenario==='question'||scenario==='owned'||parallel)&&n===count+1){
     const args={questions:[{id:'choice',header:'Fixture',question:'Chọn màu nào?',options:[
       {label:'Xanh',description:'A'},{label:'Tím',description:'B'}]}]}
     const item={type:'function_call',id:'fc_fixture',name:'request_user_input',call_id:'ask_fixture',arguments:JSON.stringify(args),status:'completed'}
@@ -40,13 +41,20 @@ const server=createServer(async(req,res)=>{
     emit('response.completed',{response:{id:'resp_'+n,status:'completed',output:[item],usage:{input_tokens:10,output_tokens:4,total_tokens:14}}})
     res.end();return
   }
-  if((scenario==='question'||scenario==='owned')&&n>count+1&&body.includes('ask_fixture')){
+  if((scenario==='question'||scenario==='owned'||parallel)&&n>count+1&&body.includes('ask_fixture')){
     const response=JSON.parse(body).input.find(t=>t.type==='function_call_output'&&t.call_id==='ask_fixture')
     if(response){
       assert.deepEqual(JSON.parse(response.output),{answers:{choice:{answers:['Tím']}}})
       answered=true
     }
     if(body.includes('held-extra'))steered=true
+  }
+  if(parallel&&body.includes('independent-')){
+    assert.equal(body.includes('timer-seed'),scenario==='parallel','only completed history should be inherited')
+    assert.ok(!body.includes('ask_fixture')&&!body.includes('fixture-question'),'unfinished question must not be copied')
+    assert.equal(answered,false)
+    if(++independent===2)batch.resolve()
+    await batch.promise
   }
   if(n>count&&scenario==='barrier'){
     if(!firstPost)firstPost=Date.now()
@@ -78,10 +86,11 @@ try{
     '--filter','FullyQualifiedName~ScheduleIntegration','--logger','console;verbosity=detailed'],{env,windowsHide:true,stdio:'inherit'})
   const code=await new Promise((ok,fail)=>{child.once('exit',ok);child.once('error',fail)})
   assert.equal(code,0)
-  if(scenario==='owned'||scenario==='question')assert.ok(answered,'expected the precise user-selected answer')
+  if(scenario==='owned'||scenario==='question'||parallel)assert.ok(answered,'expected the precise user-selected answer')
+  if(parallel)assert.equal(independent,2)
   if(scenario==='owned')assert.ok(steered,'expected the extra instruction on the same turn')
-  assert.equal(responses,scenario==='owned'?count+2:count*2+(scenario==='mixed'?1:scenario==='question'?3:0))
-  console.log('Verified '+(scenario==='owned'?1:count+(scenario==='question'?1:0))+' replies ('+scenario+') with no extra requests.')
+  assert.equal(responses,parallel?count+4:scenario==='owned'?count+2:count*2+(scenario==='mixed'?1:scenario==='question'?3:0))
+  console.log('Verified '+(parallel?3:scenario==='owned'?1:count+(scenario==='question'?1:0))+' replies ('+scenario+') with no extra requests.')
 }finally{
   batch.resolve();server.closeAllConnections();server.close()
   assert.equal(dirname(realpathSync(root)),scratch)
