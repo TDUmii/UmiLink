@@ -222,3 +222,87 @@ test('Reconnect with a lost acknowledgement finds the exact input and leaves no 
  assert.equal(await p.locator('.error-box,.toast.error').count(),0)
  assert.equal(await p.evaluate(()=>window.qa.tasks.filter(t=>['send','steer'].includes(t.op)).length),1)
 })
+
+async function timeoutParallel(p){
+ await p.evaluate(()=>{
+   const q=window.qa
+   q.state.deliveryReceipts=true;q.state.parallelChats=true;q.state.desktopActive=['thread-2']
+   q.message(q.state)
+   const start=window.setTimeout
+   window.setTimeout=(f,ms,...args)=>{
+     if(ms!==54000)return start(f,ms,...args)
+     q.expireSend=()=>f(...args)
+     return 0
+   }
+ })
+ await body(p).fill('Công việc đã chạy trên PC')
+ await button(p,'Gửi song song').click()
+ const tx=await p.evaluate(()=>window.qa.tasks.find(x=>x.op==='send'))
+ assert.equal(tx.parallel,true)
+ await p.evaluate(()=>window.qa.expireSend())
+ await button(p,'Khôi phục tin').waitFor()
+ return {kind:'accepted',rid:tx.rid,project:tx.project,thread:'late-branch',parallel:true,desktop:true,inherited:true}
+}
+
+test('A late acknowledgement after the composer deadline opens the correct branch once',async t=>{
+ const p=await linked(t)
+ const ack=await timeoutParallel(p)
+ await p.evaluate(x=>{
+   const q=window.qa
+   q.message({...x,project:'paper'})
+   q.message({...x,rid:'unrelated'})
+   q.message({...x,parallel:false})
+ },ack)
+ assert.equal(await button(p,'Khôi phục tin').count(),1)
+ await p.evaluate(x=>window.qa.message(x),ack)
+ await button(p,'Về chat gốc').waitFor()
+ assert.equal(await button(p,'Khôi phục tin').count(),0)
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread),ack.thread)
+ await button(p,'Về chat gốc').click()
+ await p.evaluate(x=>window.qa.message(x),ack)
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread),'thread-2')
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>['send','steer'].includes(x.op)).length),1)
+})
+
+for(const moved of [false,true])test('Late acceptance leaves '+(moved?'another conversation':'new typing')+' intact and offers the result',async t=>{
+ const p=await linked(t)
+ const ack=await timeoutParallel(p)
+ if(moved){
+   await button(p,'Mở thanh bên').click()
+   await p.locator('button.lib-entry').filter({hasText:'Chuẩn bị bản phát hành Windows'}).click()
+   await p.waitForFunction(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread==='thread-5')
+ }else await body(p).fill('Bản nháp tiếp theo')
+ await p.evaluate(x=>window.qa.message(x),ack)
+ const link=button(p,'PC đã nhận tin · Mở chat')
+ await link.waitFor()
+ assert.equal(await body(p).inputValue(),moved?'':'Bản nháp tiếp theo')
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread),moved?'thread-5':'thread-2')
+ await link.click()
+ await button(p,'Về chat gốc').waitFor()
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread),ack.thread)
+ await button(p,'Về chat gốc').click()
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread),'thread-2')
+ if(!moved)assert.equal(await body(p).inputValue(),'Bản nháp tiếp theo')
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>['send','steer'].includes(x.op)).length),1)
+})
+
+test('A delayed branch cannot clear a newer in-flight send or replace its destination',async t=>{
+ const p=await linked(t)
+ const older=await timeoutParallel(p)
+ await body(p).fill('Chạy độc lập thêm một việc')
+ await button(p,'Gửi song song').click()
+ const newer=await p.evaluate(()=>window.qa.tasks.filter(t=>t.op==='send').at(-1))
+ assert.notEqual(older.rid,newer.rid)
+ await p.evaluate(x=>window.qa.message(x),older)
+ const link=button(p,'PC đã nhận tin · Mở chat')
+ await link.waitFor()
+ assert.equal(await link.isDisabled(),true)
+ assert.equal(await body(p).isDisabled(),true)
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread),'thread-2')
+ await p.evaluate(x=>window.qa.message(x),{...older,rid:newer.rid,thread:'second-branch'})
+ await button(p,'Về chat gốc').waitFor()
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread),'second-branch')
+ await link.click()
+ await p.waitForFunction(()=>window.qa.tasks.filter(x=>x.op==='read').at(-1).thread==='late-branch')
+ assert.equal(await p.evaluate(()=>window.qa.tasks.filter(x=>['send','steer'].includes(x.op)).length),2)
+})

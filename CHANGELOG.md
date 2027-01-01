@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 1.15.1 · 01/01/2027
+
+- Khôi phục đúng chat mới khi mạng mất lâu và PC xác nhận sau khi ô soạn tin đã hết thời gian chờ. Nếu bạn đã chuyển chat hoặc đang viết tiếp, chọn **PC đã nhận tin · Mở chat** để xem kết quả và giữ bản nháp.
+- Khi chờ xác nhận câu trả lời, điện thoại chỉ hiện một trạng thái kết nối lại. Khi có mạng, ứng dụng kiểm tra lần trả lời trước rồi mới cho gửi tiếp nếu chưa xác định được kết quả.
+
 ## 1.15.0 · 01/01/2027
 
 - Điện thoại tự tìm lại PC khi đổi Wi-Fi và mạng di động, khi kết nối ngừng nhận dữ liệu hoặc khi quá trình kết nối bị treo. **Thử lại ngay** có thể hủy lần thử đang kẹt.

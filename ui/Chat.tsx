@@ -20,7 +20,7 @@ import {Button,ErrorBox,GroupTitle,IconButton,Loader,ProjectMode,Row,Sheet} from
 
 interface Props {desktopChat:boolean;state:State;visible:boolean;project:string;choose:(id:string)=>void;phone?:Phone;detail:boolean;setDetail:(v:boolean)=>void;online:boolean;manage:()=>void;connection:()=>void;openReply:(ticket?:string)=>void;settings:()=>void;quota?:ReactNode}
 type QueueRow={client:string;text:string;canSteer?:boolean}
-type Draft={rid:string;text:string;prev:string;project:string;time:number;image?:string;parallel?:boolean;opened?:string}
+type Draft={rid:string;text:string;prev:string;project:string;time:number;image?:string;opened?:string;origin?:Thread}
 const newThread:Thread={id:'',title:'Hội thoại mới',updated:0,model:'',own:true}
 const prompts=[
  {title:'Tìm hiểu dự án',text:'Đọc cấu trúc dự án hiện tại và giải thích các thành phần chính. Chưa thay đổi tệp.',icon:Layers3},
@@ -93,7 +93,17 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const openActivity=useCallback((item:Part)=>{inspectItem(item);modal('activity')},[])
  const [wasInterrupted,interrupt]=useState(false)
  const [lost,setLost]=useState('')
- const [unconfirmed,hold]=useState<Draft>()
+ const [unconfirmed,showUnconfirmed]=useState<Draft>()
+ const pendingReceipt=useRef<Draft>(undefined)
+ function hold(draft?:Draft){pendingReceipt.current=draft;showUnconfirmed(draft)}
+ const [delivered,offerResult]=useState<{project:string;thread:Thread}>()
+ useEffect(()=>{
+   if(!delivered)return
+   if(delivered.project===project&&delivered.thread.id===current.id){offerResult(undefined);return}
+   if(!visible||!detail||waiting)return
+   const timer=window.setTimeout(()=>offerResult(undefined),15000)
+   return()=>clearTimeout(timer)
+ },[delivered,project,current.id,visible,detail,waiting])
  const [checking,review]=useState(false)
  const [image,attach]=useState(''),[converting,processImage]=useState(false)
  const imageRID=useRef(''),picker=useRef<HTMLInputElement>(null),lostImage=useRef('')
@@ -278,19 +288,20 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    hold(draft.opened?{...draft,prev:draft.opened}:draft)
  }
  function received(client:string,thread:string){
-   if(!client||queued.current?.rid!==client&&!steering.current.has(client)&&unconfirmed?.rid!==client)return
+   const held=pendingReceipt.current
+   if(!client||queued.current?.rid!==client&&!steering.current.has(client)&&held?.rid!==client)return
    const matches=(draft?:Draft|null)=>draft?.rid===client&&draft.project===project&&
      (draft.prev===thread||activeId.current===thread&&queued.current===draft)
    if(matches(queued.current)){queued.current=null;setWaiting(false);review(false);checks.finish(client)}
    if(matches(steering.current.get(client))){steering.current.delete(client);markSteer(steering.current.size);checks.finish(client)}
-   if(matches(unconfirmed)){checks.finish(client);hold(undefined)}
+   if(matches(held)){checks.finish(client);hold(undefined)}
  }
  function sendText(){
    if(!can||!text.trim()||queued.current||hydrating||typing.current||converting||current.archived)return
    if(id&&!current.own&&!desktopChat){warn('Trên PC, vào Thiết bị và bật Toàn quyền Codex cho điện thoại này.');return}
    const parallel=canSplit&&preferParallel
    const op=liveTurn&&!split?'steer':'send'
-   const draft:Draft={rid:uid(),text:text.trim(),prev:id,project,time:Date.now(),image:image||undefined,parallel}
+   const draft:Draft={rid:uid(),text:text.trim(),prev:id,project,time:Date.now(),image:image||undefined,origin:parallel?current:undefined}
    queued.current=draft;setWaiting(true);warn('');interrupt(false);setLost('');modal('');review(false)
    checks.begin({operation:op,client:draft.rid,thread:id,project})
    attach('');attachments.current.delete(project+':'+id);edit('');removeDraft(draftKey(project,id));stick(true);tail.current=true
@@ -310,7 +321,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
   // An empty, fully loaded catalog means access was withdrawn, not a transient reconnect.
   releaseFeed(true);activeId.current='';fetchProject.current='';nextThread.current=null;readRID.current='';setMedia(undefined)
   imageRID.current='';voiceId.current='';lostImage.current=''
-  checks.clear();parents.current.clear();hold(undefined);review(false);steering.current.clear();markSteer(0)
+  checks.clear();parents.current.clear();hold(undefined);offerResult(undefined);review(false);steering.current.clear();markSteer(0)
   attachments.current.clear();queued.current=null;setWaiting(false);setLost('');attach('');edit('')
   setCurrent(newThread);setList([]);setParts([]);setOlder('');warn('');hydrate(false);modal('');inspectItem(undefined)
   closeFind();reportProgress('');streaming('');interrupt(false)
@@ -430,39 +441,46 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
     }
     return
   }
-  if((p.kind==='accepted'||p.kind==='steerResult')&&p.rid&&p.project===project&&p.thread){
-    const draft=queued.current
-    if(draft&&p.rid===draft.rid&&draft.project===project){
-      const branch=p.kind==='accepted'&&p.parallel&&draft.parallel&&!!draft.prev&&p.thread!==draft.prev
+  if((p.kind==='accepted'||p.kind==='steerResult')&&p.rid&&p.thread){
+    // A long outage can outlast the composer deadline. A late receipt has
+    // the same scope as a live one, but must not replace newer work.
+    const late=pendingReceipt.current?.rid===p.rid?pendingReceipt.current:undefined
+    const draft=queued.current?.rid===p.rid?queued.current:late
+    if(draft){
+      if(draft.project!==p.project||!late&&p.project!==project)return
+      const branch=p.kind==='accepted'&&p.parallel&&draft.origin&&!!draft.prev&&p.thread!==draft.prev
       if(draft.prev&&p.thread!==draft.prev&&!branch)return
-      if(branch){
+      if(branch&&draft.origin){
         if(parents.current.size>=32)parents.current.delete(parents.current.keys().next().value!)
-        parents.current.set(p.thread,{thread:current,project,inherited:!!p.inherited})
-        reportProgress('');streaming('');closeFind();setQueue([])
+        parents.current.set(p.thread,{thread:draft.origin,project:draft.project,inherited:!!p.inherited})
       }
-      if((!draft.prev||branch)&&activeId.current!==p.thread){
-        // Opening can be lost with the old connection. A recovered receipt
-        // still identifies the newly created chat without resending its text.
-        activeId.current=p.thread
-        setCurrent({...newThread,id:p.thread,own:!p.desktop,title:draft.text.slice(0,84),updated:Date.now()})
-        releaseFeed(true);setParts([]);setOlder('');morePages.current=false;reading.current=0
-        load(p.thread,false,true)
-      }
-      review(false)
-      if(p.kind==='steerResult'){
-        queued.current=null;setWaiting(false);steering.current.set(p.rid,draft)
-      }
-    }
-    if(!p.steering){
-      checks.finish(p.rid)
-      if(unconfirmed&&unconfirmed.rid===p.rid){
-        if(p.kind==='steerResult')steering.current.set(p.rid,unconfirmed)
-        else if(activeId.current===p.thread){
-          receiptText('PC đã xác nhận tin nhắn');headMark.current='';reading.current=0;load(p.thread,false,true)
+      const here=draft.project===project&&activeId.current===p.thread
+      if(p.kind==='accepted'&&!here&&(!draft.prev||branch||late)){
+        const target={...newThread,id:p.thread,own:!p.desktop,title:draft.text.slice(0,84),updated:Date.now()}
+        const moved=draft.project!==project||activeId.current!==draft.prev||!visible||mobile&&!detail
+        if(late&&(moved||queued.current||text||image||converting||typing.current||dialog||finding||voiceId.current)){
+          offerResult({thread:target,project:draft.project})
+        }else{
+          if(branch){reportProgress('');streaming('');closeFind();setQueue([])}
+          activeId.current=p.thread;setCurrent(target)
+          releaseFeed(true);setParts([]);setOlder('');morePages.current=false;reading.current=0
+          load(p.thread,false,true)
         }
-        hold(undefined)
       }
+      if(late){
+        if(!p.steering){
+          hold(undefined)
+          if(here&&p.kind==='accepted'){
+            receiptText('PC đã xác nhận tin nhắn');headMark.current='';reading.current=0;load(p.thread,false,true)
+          }
+        }
+      }else{
+        review(false)
+        if(p.kind==='steerResult'){queued.current=null;setWaiting(false)}
+      }
+      if(p.kind==='steerResult')steering.current.set(p.rid,draft)
     }
+    if(!p.steering)checks.finish(p.rid)
   }
   if(p.kind==='steerResult'&&steering.current.has(p.rid)){
     const draft=steering.current.get(p.rid)!
@@ -679,6 +697,8 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
      </button>}
    </div>}
    {!!(receipt||book.receipt)&&<button className="schedule-receipt" role="status" onClick={()=>{if(book.receipt&&!receipt)modal('agenda')}}><Check/>{receipt||book.receipt}</button>}
+   {delivered&&state.projects.some(s=>s.id===delivered.project)&&<button className="schedule-receipt" disabled={!can||waiting}
+       onClick={()=>pickThread(delivered.thread,delivered.project)}><Check/>PC đã nhận tin · Mở chat<ArrowUpRight/></button>}
    {hasApprovals&&<ReplyStrip state={state} current={id} open={openReply}/>}
    {!atBottom&&(news?<button type="button" className="jump jump-news" onClick={bottom}><ArrowDown/>Xem cập nhật</button>:
      <IconButton className="jump" label="Cuộn xuống" onClick={bottom}><ArrowDown/></IconButton>)}

@@ -284,3 +284,44 @@ test('Late positive receipt resolves an uncertain result without retry, preservi
  await p.getByText(/Đã gửi câu trả lời cho Codex/).waitFor()
  assert.equal((await packets(p)).length,1)
 })
+
+for(const handled of [true,false])test('An offline answer past its deadline checks the receipt before allowing another tap, result '+handled,async t=>{
+ const p=await testPage(t,360,700)
+ await p.evaluate(card=>{
+   const q=window.qa
+   q.state.deliveryReceipts=true
+   q.message({...q.state,pending:[card]})
+   const start=window.setTimeout
+   window.setTimeout=(f,ms,...args)=>{
+     if(ms!==12000)return start(f,ms,...args)
+     q.expireAnswer=()=>f(...args)
+     return 0
+   }
+ },first)
+ await p.locator('.reply-strip').click()
+ await p.locator('.reply-input').fill('Giữ nguyên đến khi có xác nhận')
+ await button(p,'Gửi trả lời').click()
+ const tx=(await packets(p)).at(-1)
+ await p.evaluate(()=>{const q=window.qa;q.message({...q.phone,status:'reconnecting',via:'remote'})})
+ await p.getByText(/kết nối lại để kiểm tra/).waitFor()
+ await p.evaluate(()=>window.qa.expireAnswer())
+ await p.waitForFunction(()=>document.querySelector('.reply-actions .primary')?.textContent.includes('Gửi trả lời'))
+ assert.equal(await p.locator('.reply-note').count(),1)
+ assert.equal(await p.getByText(/Kiểm tra câu hỏi rồi gửi|trước khi gửi lại/).count(),0)
+ await p.evaluate(()=>window.qa.message({...window.qa.phone,via:'remote'}))
+ await p.waitForFunction(()=>window.qa.tasks.some(t=>t.op==='deliveryStatus'))
+ assert.equal(await p.locator('.reply-actions .primary').isDisabled(),true)
+ assert.equal(await p.locator('.reply-input').inputValue(),'Giữ nguyên đến khi có xác nhận')
+ await p.evaluate(({r,handled})=>window.qa.message({rid:r.rid,ticket:r.ticket,
+   ...(handled?{kind:'decisionAck',accepted:true}:{kind:'deliveryState',state:'unknown'})}),{r:tx,handled})
+ if(handled){
+   await p.getByText(/Đã gửi câu trả lời cho Codex/).waitFor()
+   assert.equal(await p.locator('.reply-body').count(),0)
+ }else{
+   await p.getByText(/Chưa có xác nhận cho lần trả lời/).waitFor()
+   assert.equal(await button(p,'Gửi trả lời').isDisabled(),false)
+   assert.equal(await p.locator('.reply-input').inputValue(),'Giữ nguyên đến khi có xác nhận')
+ }
+ assert.equal(await p.locator('.error-box,.toast.error').count(),0)
+ assert.equal((await packets(p)).length,1)
+})

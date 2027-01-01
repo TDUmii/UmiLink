@@ -1,4 +1,10 @@
-# Kiểm thử Umi Link 1.15.0
+# Kiểm thử Umi Link 1.15.1
+
+## Phiên bản 1.15.1
+
+- Trong `tests/schedule.test.mjs`, cho thời hạn ở ô soạn tin kết thúc trước khi nhận xác nhận. Kiểm tra mã tin, dự án, chat đích, nút quay về chat gốc và hành vi khi đang viết tin mới hoặc đã chuyển chat.
+- Trong `tests/replies.test.mjs`, ngắt mạng khi đã trả lời và giữ đến khi biểu mẫu hết thời gian chờ. Khi kết nối lại, kiểm tra cả hai trường hợp PC đã xác nhận và PC chưa có kết quả. Chỉ gửi một lệnh trả lời.
+- Thử thêm với máy chủ Windows, mã kết nối Android và mô hình cục bộ trong môi trường riêng. Chặn phản hồi từ PC sau khi gửi tin song song, cho kết nối trở lại sau khoảng một phút. Sau đó làm tương tự với câu trả lời trong 21 giây. Kiểm tra mỗi tin chạy một lần, không tự gửi lại, không chuyển sai chat và không báo lỗi khi PC đã nhận.
 
 ## Phiên bản 1.15.0
 

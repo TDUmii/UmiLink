@@ -371,9 +371,10 @@ Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im 
 
 ### Chat song song và bổ sung
 
-Cập nhật cả hai máy lên 1.15.0 và cấp **Toàn quyền Codex** cho điện thoại tin cậy. Khi chat bận, điện thoại chọn **Chat song song** mặc định. Mỗi PC nhớ riêng lựa chọn gần nhất.
+Cập nhật cả hai máy lên 1.15.1 và cấp **Toàn quyền Codex** cho điện thoại tin cậy. Khi chat bận, điện thoại chọn **Chat song song** mặc định. Mỗi PC nhớ riêng lựa chọn gần nhất.
 
 - **Chat song song** mở một hội thoại khác trong cùng thư mục. Codex kế thừa lịch sử đến lượt hoàn tất gần nhất, bỏ qua lượt đang chạy và câu hỏi còn mở. Nếu đây là lượt đầu tiên, chat mới bắt đầu với tin bạn vừa viết. Hãy ghi rõ việc cần làm nếu có chi tiết chỉ xuất hiện trong lượt đang chạy. Nhấn **Chat gốc** để quay lại. Hai chat có thể cùng sửa tệp trong cùng thư mục, nên giao các việc độc lập và tránh để hai bên sửa cùng một tệp.
+- Khi có mạng lại, điện thoại kiểm tra kết quả của đúng lần gửi. Nếu bạn vẫn ở chat gốc, ứng dụng mở chat mới khi PC xác nhận. Nếu bạn đã chuyển chat hoặc đang viết tin khác, bấm **PC đã nhận tin · Mở chat** để xem kết quả. Sau khi nút này ẩn, bạn có thể tìm lại chat trong **Gần đây**.
 - **Bổ sung** giữ yêu cầu ở chat hiện tại. Với lượt do Umi Link mở, tin được thêm trực tiếp vào lượt đang chạy. Với lượt do Desktop giữ, Umi Link thử **Chuyển hướng** trên đúng tin. Các tin bổ sung gần nhau được xử lý theo thứ tự gửi. Nếu muốn trả lời biểu mẫu, chọn **Codex cần bạn trả lời**.
 - **Hẹn gửi** vẫn gắn với chat mà bạn đã chọn lúc đặt lịch. Chế độ song song chỉ áp dụng cho tin mới gửi tay trên điện thoại.
 
