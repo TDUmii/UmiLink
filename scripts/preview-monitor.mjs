@@ -15,7 +15,17 @@ export async function monitorPreviews(browser,out){
     q.message(structuredClone(q.pc))
   })
   await p.getByRole('button',{name:'Dùng Internet',exact:true}).click()
-  await snap(p,'windows-remote-guide')
+  const guide=p.getByRole('dialog',{name:'Dùng Internet'})
+  await guide.getByRole('button',{name:'Bật Internet cho máy này'}).waitFor()
+  await guide.screenshot({path:out+'/windows-remote-guide.png',animations:'disabled'})
+  await p.evaluate(()=>{
+    const q=window.qa
+    Object.assign(q.pc.paired[0],{internet:true,provisioned:true})
+    q.pc.remote={internet:true,fixedHost:'',locate:true,tunnel:{phase:'ready',problem:'',directory:'synced',domain:''}}
+    q.message(structuredClone(q.pc))
+  })
+  await guide.getByText('Đường truyền đã xác minh',{exact:true}).waitFor()
+  await guide.screenshot({path:out+'/windows-remote-ready.png',animations:'disabled'})
   await p.keyboard.press('Escape')
   await p.getByText('Giao diện Theo dõi',{exact:true}).click()
   await snap(p,'windows-monitor')

@@ -58,6 +58,7 @@ try{
         Copy-Item -LiteralPath "$root\dist\UmiLink-$version-windows-x64.zip" -Destination $zip -Force
         Copy-Item -LiteralPath "$root\dist\UmiLink-$version-android.apk" -Destination $apk -Force
     }
+    & "$PSScriptRoot\check-distribution.ps1" -Archive $zip -Android $apk
     $body=[ordered]@{schema=1;version=$version;code=$code;windows=(Get-UmiAsset $zip);android=(Get-UmiAsset $apk);setup=(Get-UmiAsset $setup)}
     $bytes=[Text.Encoding]::UTF8.GetBytes(($body|ConvertTo-Json -Compress))
     if(!$VerifyOnly){

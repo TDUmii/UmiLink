@@ -52,7 +52,7 @@ Copy-Item -LiteralPath docs\preview\android.png,docs\preview\android-reader.png,
 Copy-Item -LiteralPath docs\preview\android-connect.png,docs\preview\android-pair.png,docs\preview\android-security.png,docs\preview\android-storage.png,docs\preview\android-updates.png,docs\preview\windows-android.png,docs\preview\windows-pair.png,docs\preview\windows-qr.png,docs\preview\windows-updates.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath docs\preview\android-computers.png,docs\preview\android-pins.png,docs\preview\android-budget.png,docs\preview\android-media.png,docs\preview\android-manage.png,docs\preview\windows-available.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath docs\preview\windows-monitor.png,docs\preview\windows-remote-guide.png,docs\preview\android-monitor.png,docs\preview\android-monitor-wide.png,docs\preview\android-monitor-wave.png,docs\preview\android-monitor-type.png,docs\preview\android-monitor-clock.png,docs\preview\android-monitor-led.png -Destination "$pkg\docs\preview"
-Copy-Item -LiteralPath docs\preview\android-monitor-settings.png,docs\preview\android-monitor-grid.png -Destination "$pkg\docs\preview"
+Copy-Item -LiteralPath docs\preview\android-monitor-settings.png,docs\preview\android-monitor-grid.png,docs\preview\windows-remote-ready.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath docs\preview\android-yoga.png,docs\preview\android-yoga-sleep.png -Destination "$pkg\docs\preview"
 Copy-Item -LiteralPath www\notices.txt -Destination "$legal\interface.txt"
 New-Item -ItemType Directory -Path "$pkg\android" -Force | Out-Null
@@ -102,6 +102,7 @@ Copy-Item -LiteralPath "$pkg\UmiLink.apk" -Destination $apk -Force
 $pending="$stage\UmiLink.zip"
 [System.IO.Compression.ZipFile]::CreateFromDirectory($stage+'\Umi Link',$pending,[IO.Compression.CompressionLevel]::Fastest,$true)
 Copy-Item -LiteralPath $pending -Destination $zip -Force
+& "$PSScriptRoot\check-distribution.ps1" -Archive $zip -Android $apk
 & "$PSScriptRoot\build-setup.ps1" -PackageRoot $pkg
 $setup=Join-Path $root "dist\UmiLink-$version-Setup-x64.exe"
 $sum=Join-Path $root 'dist\SHA256SUMS.txt'

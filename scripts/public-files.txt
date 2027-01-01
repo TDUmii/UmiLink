@@ -1,4 +1,5 @@
 .gitattributes
+.github/workflows/check-clean-windows.yml
 .gitignore
 android/AndroidManifest.xml
 android/NOTICES.txt
@@ -79,6 +80,7 @@ docs/preview/windows-monitor.png
 docs/preview/windows-pair.png
 docs/preview/windows-qr.png
 docs/preview/windows-remote-guide.png
+docs/preview/windows-remote-ready.png
 docs/preview/windows-updates.png
 docs/preview/windows.png
 global.json
@@ -154,6 +156,7 @@ README.md
 scripts/android.ps1
 scripts/build-setup.ps1
 scripts/build-web.mjs
+scripts/check-distribution.ps1
 scripts/export-public.ps1
 scripts/icon.mjs
 scripts/preview-monitor.mjs
@@ -161,11 +164,13 @@ scripts/preview.mjs
 scripts/public-files.txt
 scripts/release.ps1
 scripts/sign-update.ps1
+scripts/test-clean-windows.ps1
 scripts/windows.iss
 SECURITY.md
 tests/connection.test.mjs
 tests/BackgroundControls.cs
 tests/ConnectionTests.cs
+tests/CleanInstallTests.cs
 tests/CoreTests.cs
 tests/DeliveryTests.cs
 tests/desktop-route.test.mjs

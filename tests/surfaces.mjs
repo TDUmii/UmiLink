@@ -26,7 +26,7 @@ export async function fixture(b,width,height,mobile=true){
   const state={kind:'state',status:'ready',error:'',models:[{id:'gpt-6.3-astra',name:'GPT',default:true,efforts:['low','medium','high','xhigh','max','ultra','persistent'],effort:'high',tiers:['priority'],tier:'default'},
     {id:'gpt-6.2-sol',name:'Sol',default:false,efforts:['low','medium','high','max'],effort:'low',tiers:['priority','ultrafast'],tier:'default'},
     {id:'small-local',name:'Local',default:false,efforts:['low'],effort:'low',tiers:[],tier:'default'}],active:[],pending:[],projects,library:true,revision:0}
-  const pc={kind:'local',name:'Studio',version:'1.16.0',lan:true,usb:true,paused:false,minimize:true,library:true,
+  const pc={kind:'local',name:'Studio',version:'1.16.1',lan:true,usb:true,paused:false,minimize:true,library:true,
     remote:{internet:true,fixedHost:'',locate:true,tunnel:{phase:'ready',problem:'',directory:'synced',domain:'studio-demo.example.org',managedPort:42764}},
     desktopQuestions:true,shareQuota:true,folders:projects.map(f=>({...f,path:'D:\\Demo\\'+f.id})),recent:[],paired:[],
     network:{host:'fixture',until:0,addresses:[{ip:'192.0.2.8',name:'Ethernet'}],links:[],lanError:'',usbError:''},

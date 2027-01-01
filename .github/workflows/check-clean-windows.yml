@@ -1,0 +1,19 @@
+name: Check the public Windows installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    if: github.repository == 'TDUmii/UmiLink' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify downloads and run the installed app with a fresh profile
+        env:
+          UMI_CI_RUNNER: ${{ runner.environment }}
+        shell: pwsh
+        run: ./scripts/test-clean-windows.ps1

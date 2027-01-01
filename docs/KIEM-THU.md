@@ -1,4 +1,11 @@
-# Kiểm thử Umi Link 1.16.0
+# Kiểm thử Umi Link 1.16.1
+
+## Phiên bản 1.16.1
+
+- Chạy `dotnet test tests/UmiLink.Tests.csproj -c Release --filter FullyQualifiedName~NewProfilesPairLocally` trên Windows. Hai hồ sơ tạm phải có danh tính và thư mục riêng khác nhau. Ghép một thiết bị qua TLS cục bộ, cấp riêng Internet, yêu cầu xác nhận lưu khóa rồi mở lại hồ sơ. Kết nối qua đường từ xa mô phỏng phải vào đúng PC. Thu hồi quyền phải đóng kết nối và xóa khóa từ xa. Kịch bản không dùng tài khoản thật hoặc mở đường hầm công cộng.
+- Trong thử nghiệm mạng riêng biệt, dùng một hồ sơ thử trống, chứng thư mới, không có dự án, quyền Desktop hoặc phiên Codex. Sau khi ghép cục bộ và ngắt đường trực tiếp, kiểm tra Cloudflare Tunnel, nhận lại địa chỉ mã hóa, xác minh WSS và TLS hai chiều, nhận phản hồi đồng bộ rồi thu hồi quyền. Đây là phép thử qua Internet với đầu điện thoại mô phỏng. Để kiểm tra nhà mạng, làm theo [hướng dẫn trên Android](../README.md#kết-nối-khi-ở-xa).
+- `scripts/check-distribution.ps1` kiểm tra danh sách tệp trong ZIP và APK, đối chiếu tài liệu và APK nhúng. Bản sao có thêm tệp hồ sơ giả phải bị từ chối. Ảnh hướng dẫn lấy từ dữ liệu mẫu trong `scripts/preview-monitor.mjs`.
+- Sau khi phát hành, người duy trì có thể chạy thủ công [Check the public Windows installer](https://github.com/TDUmii/UmiLink/actions/workflows/check-clean-windows.yml). Phép thử tải bản công khai đúng phiên bản mã nguồn, kiểm chữ ký và tệp, cài theo người dùng trên máy Windows tạm thời, mở ứng dụng rồi kiểm tra WebView2, trạng thái ghép, thư mục và quyền mặc định. Không nhập tài khoản cá nhân lên máy kiểm thử. Phép thử này không xác nhận quyền sử dụng Codex của một tài khoản cụ thể.
 
 ## Phiên bản 1.16.0
 

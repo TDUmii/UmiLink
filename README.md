@@ -1,34 +1,101 @@
 # Umi Link for Codex
 
-**Dùng chung cuộc trò chuyện Codex trên Windows và Android qua USB, Wi-Fi hoặc Internet.** Mở dự án trên điện thoại, gửi tiếp vào đúng chat trên PC, xem lệnh và trả lời câu hỏi của Codex. Nếu dùng Yoga Panel, bạn có thể để Yoga Book cắm USB song song với điện thoại và cho máy tính bảng ngủ từ xa.
+**Dùng Codex trên PC Windows từ điện thoại Android.** Bạn có thể đọc hội thoại, gửi yêu cầu và trả lời câu hỏi của Codex khi ngồi cạnh PC hoặc khi đang ở ngoài bằng 4G/5G.
+
+[**Tải bộ cài Windows x64**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Setup-x64.exe) · [**Tải APK Android**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk) · [Bản ZIP Windows](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Windows-x64.zip) · [Các bản phát hành](https://github.com/TDUmii/UmiLink/releases)
+
+[Máy mới và tài khoản riêng](#tải-umi-link) · [Ghép lần đầu](#dùng-ngay) · [Dùng 4G/5G ngoài nhà](#kết-nối-khi-ở-xa) · [Khắc phục sự cố](#nếu-chưa-kết-nối-được) · [Bảo mật](SECURITY.md)
+
+> **Trước khi ra ngoài, hãy ghép hai máy một lần tại chỗ.** Bạn cần điện thoại và PC cùng mạng nội bộ hoặc cắm cáp USB dữ liệu. Sau khi cấp quyền Internet, điện thoại dùng được mạng khác. PC phải còn thức, có mạng và chạy Umi Link.
+
+## Tải Umi Link
+
+### Cài trên máy mới bằng tài khoản của bạn
+
+1. **Trên Windows x64**, đăng nhập vào hồ sơ Windows của chính bạn. Cài [ChatGPT cho Windows](https://learn.chatgpt.com/docs/windows/windows-app), mở **Codex**, đăng nhập bằng tài khoản có quyền sử dụng Codex và kiểm tra bạn có thể bắt đầu một chat trên PC.
+2. Tải và chạy **UmiLink-Setup-x64.exe** bằng chính hồ sơ đó. Bộ cài đã kèm .NET. Bạn không cần cài bộ công cụ lập trình, Cockpit Tools hay đăng nhập GitHub. Nếu Windows thiếu thành phần giao diện, cài [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download) rồi mở lại Umi Link.
+3. Trong **Umi Link → Cài đặt → Codex trên máy tính**, kiểm tra nguồn Codex và số mô hình. Nếu bạn vừa đăng nhập hoặc vừa cài Codex, chọn **Kết nối lại**. Umi Link ưu tiên Codex đi kèm ứng dụng trên Windows, sau đó mới tìm bản cài riêng.
+4. **Trên Android 8 trở lên**, tải và cài **UmiLink.apk** từ liên kết đầu trang. Bạn cũng có thể bấm **Tổng quan → Tải app Android** trên PC rồi dùng camera điện thoại quét [QR tải APK](docs/preview/windows-android.png). Nếu Android yêu cầu, chỉ cấp quyền cài cho ứng dụng đang mở APK và tắt lại sau khi cài.
+
+**Máy mới dùng dữ liệu của người cài.** Umi Link tạo danh tính mới trong hồ sơ Windows, một thư mục riêng ở chế độ chỉ đọc và danh sách điện thoại trống. Internet mặc định tắt. Bản phát hành không kèm phiên đăng nhập Codex, lịch sử trò chuyện, thiết bị đã ghép hay địa chỉ truy cập riêng của tác giả. Không cần chép thư mục `.codex`, `.umilink`, khóa hoặc tệp thiết lập từ máy khác.
+
+> Nếu nhiều người dùng chung máy, hãy tạo **hồ sơ Windows riêng cho mỗi người**. Đổi tài khoản ChatGPT trong cùng hồ sơ Windows không xóa thiết bị đã ghép hoặc dữ liệu Codex lưu cục bộ. Trước khi bàn giao máy, vào **Thiết bị → Hủy ghép**. Gỡ rồi cài lại Umi Link trong cùng hồ sơ vẫn giữ dữ liệu.
+
+## Dùng ngay
+
+### Ghép điện thoại với PC lần đầu
+
+Chọn bước 1 hoặc 2, sau đó làm tiếp bước 3 và 4. Dùng Wi-Fi nếu bạn không muốn bật gỡ lỗi trên điện thoại.
+
+1. **Qua Wi-Fi** · Nối hai máy vào cùng mạng riêng. PC có thể cắm dây Ethernet. Trên PC bấm **Ghép thiết bị**. Trên Android mở **Kết nối → Mã ghép và QR**. Nhập **6 số** trên PC hoặc chọn **Quét QR → Bật camera** để PC đọc mã trên điện thoại. Không cần bật gỡ lỗi USB.
+2. **Hoặc qua USB** · Nếu mạng khách chặn các thiết bị liên lạc với nhau, dùng cáp dữ liệu. Trên PC, mở **Tổng quan → Cáp USB → ⋯**. Nếu thiếu Android Platform Tools, xem điều khoản của Google rồi chọn **Đồng ý và tải**. Bật **Gỡ lỗi USB** trong tùy chọn nhà phát triển Android và chỉ cho phép PC của bạn. Mở **Ghép thiết bị** trên PC, chọn **USB** và tên PC trong **Kết nối** trên Android.
+3. **Với cả hai cách**, so sánh **mã kiểm tra 8 ký tự**. Khi trùng nhau, bấm **Khớp mã, cho phép** trên PC và **Hai mã trùng nhau** trên điện thoại. Nếu khác mã, hủy yêu cầu.
+4. Đợi PC báo **Đã kết nối** đúng điện thoại. Thử mở **Hội thoại** trên Android. Trên PC, vào **Dự án → Chọn thư mục** để chia sẻ từng thư mục bạn cần. Muốn xem thanh bên và lịch sử cục bộ, bật **Đồng bộ thanh bên Codex** ở mục **Dự án**.
+
+**Phân biệt hai mã QR** · Mã trên PC dùng để tải APK. Mã trên điện thoại dùng để ghép. Luôn dùng mã đang hiển thị trong ứng dụng của bạn, không dùng mã trong ảnh minh họa.
+
+<details>
+<summary>Xem màn hình ghép trên hai máy</summary>
+
+| Trên điện thoại | Trên PC |
+| --- | --- |
+| <img src="docs/preview/android-pair.png" width="230" alt="Android hiện QR và sáu số dùng để ghép máy"> | <img src="docs/preview/windows-pair.png" width="580" alt="Windows nhập mã ghép đang hiện trên điện thoại"> |
+
+</details>
+
+## Kết nối khi ở xa
+
+### Bật Internet trên PC
+
+1. **Giữ điện thoại kết nối qua USB hoặc mạng nội bộ.** Mở **Tổng quan → Đường truyền → Dùng Internet** trong Umi Link trên PC.
+2. Chọn đúng tên điện thoại có trạng thái **Wi-Fi** hoặc **USB**. Bấm **Bật Internet cho máy này**. Trên máy mới, giữ mặc định **Địa chỉ nhanh** và **Tự tìm địa chỉ mới**.
+3. Chờ lần lượt **Đã lưu khóa trên điện thoại** và **Đường truyền đã xác minh**. Máy mới sẽ tải và kiểm tra chương trình Cloudflare Tunnel. Tên miền mới có thể mất vài phút để hoạt động. Hãy giữ kết nối ban đầu đến khi xong.
+
+| Khi điện thoại còn kết nối tại chỗ | Khi đã có thể thử từ mạng khác |
+| --- | --- |
+| ![Chọn điện thoại đang ở gần rồi bấm Bật Internet cho máy này](docs/preview/windows-remote-guide.png) | ![Điện thoại đã lưu khóa, đường truyền đã xác minh và địa chỉ mã hóa đã đồng bộ](docs/preview/windows-remote-ready.png) |
+
+### Thử bằng 4G/5G trước khi đi
+
+1. Trên Android, mở **Kết nối**. Nếu đang ở trong chat, mở thanh bên rồi chạm **tên PC** ở dưới cùng. Trong **Đường truyền**, chọn **Internet**.
+2. Rút cáp USB dữ liệu, bật dữ liệu di động rồi tắt Wi-Fi **trên điện thoại**. Giữ kết nối mạng của PC. Bạn cũng có thể thử bằng Wi-Fi khác.
+3. Kiểm tra đúng tên PC, thấy chữ **Internet** và bấm **Đo tốc độ**. Khi có kết quả trên đường Internet, mở lại một hội thoại. Nếu dùng nhiều PC, chọn **Đổi PC** rồi chọn đúng máy đã cấp quyền.
+4. Có thể chuyển về **Tự động**. Ứng dụng ưu tiên USB, sau đó Wi-Fi và cuối cùng Internet. Để PC thức, cho Umi Link [thu nhỏ xuống khay](docs/HUONG-DAN.md#umi-link-chạy-nền-trên-windows). Sau khi khởi động lại Windows, hãy đăng nhập và mở lại Umi Link.
+
+| Chọn Internet trên Android | Kiểm tra quyền trên Windows |
+| --- | --- |
+| <img src="docs/preview/android-connection.png" width="235" alt="Điện thoại đang dùng Internet và có nút Đo tốc độ"> | <img src="docs/preview/windows-devices.png" width="610" alt="Quản lý Internet và từng quyền của điện thoại trong Thiết bị"> |
+
+**Địa chỉ nhanh** dùng [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/). Bạn không cần tài khoản Cloudflare, tên miền, VPS, IP tĩnh hoặc chuyển tiếp cổng trên router. Đây là dịch vụ thử nghiệm, địa chỉ có thể thay đổi và thời gian hoạt động không được bảo đảm. Khi bật tự tìm, Umi Link gửi địa chỉ đã mã hóa qua ntfy.sh để điện thoại tìm lại PC. [Cách dùng tên miền riêng](docs/HUONG-DAN.md#tên-miền-riêng) · [Dữ liệu đi qua đâu](SECURITY.md#khi-bật-internet)
+
+### Chọn đúng quyền cho điện thoại
+
+- **Internet** cho phép điện thoại đã ghép kết nối từ xa. Chỉ quyền này là đủ để kiểm tra kết nối. Muốn ngắt riêng đường từ xa, tắt **Thiết bị → Internet** dưới điện thoại đó. Nếu mất điện thoại, chọn **Hủy ghép**.
+- **Toàn quyền Codex** cho phép thao tác trực tiếp với chat trên PC. Chỉ bật ở **Thiết bị** cho điện thoại bạn tin cậy. Quyền này có thể cho phép thực hiện lệnh và sửa tệp ngoài thư mục đã chia sẻ, tùy quyền của phiên Codex trên PC.
+- **Ưu tiên Codex Desktop** nằm trong **Tổng quan** trên PC. Bật nếu bạn muốn gửi từ điện thoại rồi dùng ngay chat đó trong Codex Desktop. Trên điện thoại chọn **Trên PC**. Nếu thấy **Đang mở trong ứng dụng khác**, xem [cách trả chat về PC](docs/HUONG-DAN.md#chuyển-chat-về-codex-pc).
+- **Nguồn PC**, **Âm thanh PC** và **Chụp màn hình PC** là quyền riêng. Bạn có thể để tắt khi chỉ cần chat. Tắt máy hoặc cho PC ngủ sẽ ngắt kết nối, không thể dùng chính đường hầm đó để đánh thức PC.
+
+### Nếu chưa kết nối được
+
+| Bạn thấy gì? | Việc cần kiểm tra |
+| --- | --- |
+| PC chưa tìm thấy Codex | Mở Codex trên PC bằng đúng hồ sơ Windows, đăng nhập rồi chọn **Cài đặt → Codex trên máy tính → Kết nối lại**. |
+| Không thấy điện thoại hoặc nút bật Internet chưa dùng được | Kiểm tra kết nối trực tiếp, vào đúng PC và xác nhận ghép trên hai máy. Nếu đã tạm tắt quyền trên Android, mở **Cài đặt → Quyền trên PC** để bật lại. |
+| Còn chờ đăng ký khóa | Kết nối lại bằng USB hoặc Wi-Fi nội bộ, cập nhật cả hai ứng dụng và giữ Umi Link mở trên điện thoại. Không thể ghép máy lần đầu chỉ bằng Internet. |
+| PC chờ tên miền hoặc đang thử lại | Kiểm tra PC có vào được GitHub và Cloudflare. Đừng bấm tạo lại nhiều lần. Trên mạng có quản trị, nhờ kiểm tra [kết nối đi ra TCP 7844](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/) cho HTTP/2. Không cần tắt tường lửa hoặc mở cổng vào. |
+| Ở nhà dùng được, ra ngoài lại mất kết nối | Kiểm tra PC có thức, còn chạy Umi Link và đúng điện thoại được cấp Internet. Trên Android kiểm tra dữ liệu di động, chọn **Internet** rồi **Thử lại ngay**. Nếu không đồng bộ được địa chỉ mới, xem [cách nhập địa chỉ thủ công](docs/HUONG-DAN.md#khi-ở-xa). |
+
+[Hướng dẫn chi tiết](docs/HUONG-DAN.md#truy-cập-qua-internet) · [Các quyền và cách thu hồi](SECURITY.md#dữ-liệu-và-quyền)
+
+## Giao diện và tính năng
 
 | Chat mới | Thanh bên | Đọc hội thoại |
 | --- | --- | --- |
 | ![Chat mới](docs/preview/android.png) | ![Thanh bên theo dự án](docs/preview/android-drawer.png) | ![Đọc hội thoại](docs/preview/android-reader.png) |
 
-Ảnh minh họa dùng dữ liệu mẫu hoặc chỉ giữ vùng điều khiển trên thiết bị thật. Kết quả đo trên máy thật nằm trong [biên bản kiểm thử](docs/KIEM-THU.md).
-
-## Tải Umi Link
-
-[**Cài đặt Windows x64**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Setup-x64.exe) · [**Android 8 trở lên**](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk) · [Bản ZIP](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Windows-x64.zip) · [Lịch sử phát hành](https://github.com/TDUmii/UmiLink/releases) · [Bảo mật](SECURITY.md)
-
-**Cài trên điện thoại mới** — Trên PC, chọn **Tổng quan → Tải app Android**. Dùng camera điện thoại quét [mã tải APK](docs/preview/windows-android.png). Mã này chỉ chứa liên kết GitHub công khai và không cấp quyền truy cập PC.
-
-Đang dùng 1.3? Cập nhật cả hai máy rồi mở ứng dụng cùng mạng Wi-Fi hoặc qua USB một lần để đăng ký khóa mới. Nên làm trước khi mang điện thoại đi xa. Không gỡ bản cũ nếu muốn giữ cấu hình.
-
-## Dùng ngay
-
-1. Mở **UmiLink-Setup-x64.exe** trên Windows x64. Chọn thư mục cài và lối tắt. Cần Edge WebView2 và phiên Codex đã đăng nhập. Umi Link tìm Codex đi kèm ChatGPT trên Windows trước, sau đó tìm bản cài riêng. Bộ cài đã kèm .NET và APK.
-2. Trên Android, mở **UmiLink.apk** đã tải và xác nhận cài đặt. Nếu đã cho phép gỡ lỗi USB, bạn cũng có thể cài qua **Tổng quan → Cáp USB → ⋯** trên PC.
-3. Chọn **Ghép thiết bị** trên PC và **Kết nối → Mã ghép và QR** trên điện thoại. Quét QR bằng camera PC, chọn ảnh QR hoặc nhập 6 số. Với kết nối trực tiếp, có thể chọn PC từ danh sách hoặc nhập IP điện thoại. PC dùng Ethernet được nếu hai máy cùng mạng nội bộ. Chỉ xác nhận khi mã kiểm tra 8 ký tự khớp trên cả hai màn hình.
-4. Trong **Dự án** trên PC, bật **Đồng bộ thanh bên Codex** nếu muốn xem toàn bộ lịch sử cục bộ. Có thể chỉ chia sẻ từng thư mục. Quyền sửa tệp do PC đặt riêng.
-5. Muốn gửi vào cùng chat trên cả hai máy, cập nhật Umi Link trên Windows và Android. Vào **Thiết bị** trên Windows, bật **Toàn quyền Codex** dưới đúng điện thoại tin cậy. Khi đó, điện thoại có thể yêu cầu Codex thực hiện mọi thao tác mà phiên Desktop được phép làm, kể cả ngoài thư mục dự án. Xem [quyền của từng máy](SECURITY.md#dữ-liệu-và-quyền).
-6. Trên Android, cho phép thông báo nếu muốn nhận câu hỏi khi dùng ứng dụng khác. Trong **Tổng quan** trên PC, công tắc **Câu hỏi từ Codex Desktop** cho phép nhận thêm biểu mẫu đang mở trong Codex Desktop.
-
 ![Tổng quan Umi Link trên Windows](docs/preview/windows.png)
-Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.md#umi-link-chạy-nền-trên-windows). Muốn thay đổi quyền, vào **Cài đặt → [Quyền trên PC](docs/HUONG-DAN.md#quyền-trên-pc)** trên Android. Quyền mới cần xác nhận trên Windows.
 
-**Muốn gửi từ điện thoại rồi tiếp tục ngay trên PC?** Bật **Tổng quan → Ưu tiên Codex Desktop** trên Windows. Codex có thể hiện lên và mở đúng chat bạn vừa nhắn. Chọn **Chạy nền** trên điện thoại để giữ nguyên cửa sổ PC. Nếu thấy **Đang mở trong ứng dụng khác**, [xem cách trả chat về PC](docs/HUONG-DAN.md#chuyển-chat-về-codex-pc).
+Ảnh minh họa dùng dữ liệu mẫu. Xem [cách kiểm thử](docs/KIEM-THU.md). Trên Android, cho phép thông báo nếu bạn muốn nhận câu hỏi khi đang dùng ứng dụng khác. Trong **Tổng quan** trên PC, bật **Câu hỏi từ Codex Desktop** để nhận thêm biểu mẫu đang mở trên Desktop.
 
 ## Từ điện thoại đến đúng PC
 
@@ -84,26 +151,6 @@ Sau khi kết nối, vuốt mở thanh bên Codex rồi chạm **Theo dõi PC**,
 - **Dữ liệu** chỉ cập nhật khi mở trang. Trên mạng tính phí, ứng dụng xin phép riêng cho lần xem. Có thể tắt chia sẻ thông số máy và hạn mức độc lập trên PC.
 
 [Xem đủ năm kiểu và cách sử dụng](docs/HUONG-DAN.md#theo-dõi-pc) · [Bộ chỉnh màu trên Windows](docs/preview/windows-monitor.png)
-
-## Kết nối khi ở xa
-
-1. Trên PC mới, mở **Tổng quan → Đường truyền → Dùng Internet**. Ghép điện thoại qua USB hoặc Wi-Fi và đối chiếu mã trên cả hai máy.
-2. Chọn đúng điện thoại đang kết nối, bấm **Bật Internet cho máy này**. Đợi **Đã lưu khóa trên điện thoại**, sau đó **Đường truyền đã xác minh**. Không cần cấu hình NAT hoặc mở cổng đến trên router.
-3. Trên Android thử **Kết nối → Internet** trước khi ra ngoài. Chuyển lại **Tự động** để ưu tiên USB, Wi-Fi rồi đến Internet.
-4. Muốn khóa, ngủ, khởi động lại hoặc tắt PC, bật thêm **Nguồn PC** trong **Thiết bị**. Trên điện thoại, mở thanh bên, chạm biểu tượng nguồn và xác thực trên Android.
-5. Nếu để **Lenovo Yoga Book YB1-X90F** cắm USB ở nhà, bật **Cho Yoga Book ngủ từ xa** trong tùy chọn USB của Umi Link trên PC. Từ điện thoại đã có quyền nguồn, chọn **Kết nối → Yoga Book → Cho ngủ**. PC vẫn hoạt động. [Xem cách liên kết và kiểm tra trạng thái](docs/HUONG-DAN.md#cho-yoga-book-ngủ-từ-xa).
-
-![Đăng ký điện thoại để dùng qua Internet](docs/preview/windows-remote-guide.png)
-
-Đường hầm tự mở cùng ứng dụng PC. Nút **X** giữ đường hầm nếu bật thu nhỏ xuống khay. **Cài đặt → Thoát ứng dụng** ngắt đường hầm. PC phải đang bật và có mạng. Không thể đánh thức hoặc bật lại PC qua đường hầm đã ngắt.
-
-| Kết nối trên Android | Nguồn PC |
-| --- | --- |
-| ![Chọn đường truyền](docs/preview/android-connection.png) | ![Điều khiển nguồn](docs/preview/android-power.png) |
-
-![Quyền theo điện thoại](docs/preview/windows-devices.png)
-
-Địa chỉ nhanh dùng [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), dịch vụ thử nghiệm có địa chỉ thay đổi và không cam kết thời gian hoạt động. Tên miền mới có thể cần vài phút để hoạt động. Có thể dùng tên miền riêng với đường hầm TCP đã cấu hình. Xem [hướng dẫn Internet, quyền và dữ liệu](docs/HUONG-DAN.md#truy-cập-qua-internet).
 
 ## Cập nhật
 

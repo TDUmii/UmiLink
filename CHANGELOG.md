@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.16.1 · 01/01/2027
+
+- Viết lại hướng dẫn cài từ đầu bằng tài khoản riêng. Có hình trước và sau khi cấp Internet, cách thử bằng 4G/5G và cách thu hồi quyền khi đổi điện thoại.
+- Kiểm tra danh sách tệp và đối chiếu APK, biểu tượng, tài liệu, ảnh minh họa trước khi tạo bộ cài và ký bản cập nhật. Chặn thêm các dấu hiệu chứa dữ liệu cá nhân khi xuất mã nguồn.
+- Thêm kiểm thử hai hồ sơ trống, ghép cục bộ, lưu khóa, kết nối lại sau khi mở ứng dụng và thu hồi quyền. Bổ sung phép thử cài đặt thủ công trên máy Windows tạm thời.
+
 ## 1.16.0 · 01/01/2027
 
 - Thêm **Ưu tiên Codex Desktop** trong **Tổng quan** trên Windows. Khi bật, tin gửi tay vào chat rảnh, chat mới và chat song song được ưu tiên mở trong Codex trên PC để bạn tiếp tục dùng cùng chat ở cả hai máy. Cửa sổ Codex có thể hiện lên.

@@ -2,6 +2,8 @@
 
 ## Cài đặt và ghép thiết bị
 
+Nếu đây là PC mới, bắt đầu với [hướng dẫn cài bằng tài khoản của bạn](../README.md#tải-umi-link). Để dùng mạng di động, xem [cách bật Internet và thử bằng 4G/5G](../README.md#kết-nối-khi-ở-xa). Hai máy phải ghép lần đầu bằng Wi-Fi nội bộ hoặc USB.
+
 Tải [bộ cài Windows x64](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink-Setup-x64.exe) và [APK Android](https://github.com/TDUmii/UmiLink/releases/latest/download/UmiLink.apk). Xem [cách kiểm tra bản phát hành](../SECURITY.md#cập-nhật).
 
 Mở **UmiLink-Setup-x64.exe** bằng tài khoản Windows đang dùng Codex. Chọn nơi cài và lối tắt. Nếu đang dùng bản ZIP, thoát Umi Link ở khay hệ thống rồi chọn đúng thư mục chứa **UmiLink.exe** để giữ một bản. Bộ cài không yêu cầu quyền quản trị. Gỡ trong **Cài đặt Windows → Ứng dụng → Ứng dụng đã cài đặt** giữ dữ liệu ghép đôi của người dùng.
@@ -205,7 +207,9 @@ Umi Link chỉ theo dõi cuộc chat hiện tại. Khi mở thanh bên, chuyển
 4. Giữ kết nối đến khi thấy **Đã lưu khóa trên điện thoại**. Trên PC mới, ứng dụng tự tải chương trình đường hầm, kiểm tra SHA-256 và mở kết nối đi ra. Đợi **Đường truyền đã xác minh**. Khi DNS chưa cập nhật, vẫn có thể dùng USB hoặc Wi-Fi. Tránh bấm tạo lại liên tục vì địa chỉ mới cần được kiểm tra từ đầu.
 5. Trên điện thoại, mở **Kết nối → Internet**. Kiểm tra đúng tên PC và chữ **Internet**, thử **Đo tốc độ**, rồi chuyển lại **Tự động**. Sau đó có thể rời mạng nội bộ. PC cần thức, có mạng và còn chạy Umi Link. Thu nhỏ xuống khay vẫn giữ kết nối. Thoát hẳn ứng dụng sẽ ngắt đường truyền.
 
-![Thiết lập từ xa trên máy mới](preview/windows-remote-guide.png)
+| Chọn điện thoại khi còn ở gần | Chờ xác minh trước khi đi |
+| --- | --- |
+| ![Thiết lập từ xa trên máy mới](preview/windows-remote-guide.png) | ![Đường truyền đã xác minh](preview/windows-remote-ready.png) |
 
 Dùng **Tùy chọn Internet** để xem địa chỉ, chọn tên miền riêng hoặc thay đổi việc tự tìm địa chỉ. Trên bản cài mới, địa chỉ nhanh và tự tìm địa chỉ mới đã được chọn sẵn. PC đã cấu hình sẽ giữ nguyên lựa chọn. Khi không dùng tự tìm, cần chuyển địa chỉ mới tới điện thoại sau khi khởi động lại.
 
