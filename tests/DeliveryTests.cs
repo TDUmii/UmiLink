@@ -17,6 +17,30 @@ public sealed class DeliveryTests : IDisposable
         b.Store(owner,folder,thread,"Nội dung tin mẫu",now+60_000,request??Id(),remote);
     private static JsonElement Element(object o)=>JsonSerializer.SerializeToElement(o,Json.Options);
     [Fact]
+    public void DesktopActivationIsLimitedToOneFreshManualSubmission()
+    {
+        var inputs=new QueuedInputs();
+        QueuedInputs.Entry Entry(bool native=true,bool timer=false,string turn="")=>
+            inputs.Track(QueuedInputs.Direct(Id(),owner,folder,thread,false,Id(),turn,now),
+                Attachment.Input(default,"test"),timer,1,false,native)!;
+        var one=Entry();
+        Assert.Single(Enumerable.Range(0,32).AsParallel().Where(_=>one.OfferDesktop(now)));
+        Assert.False(Entry(false).OfferDesktop(now));
+        Assert.False(Entry(timer:true).OfferDesktop(now));
+        Assert.False(Entry(turn:Id()).OfferDesktop(now));
+        Assert.False(Entry().OfferDesktop(now+8000));
+        Assert.False(Entry().OfferDesktop(now-1));
+        Assert.True(Entry().OfferDesktop(now+7999));
+        Assert.False(new Prefs().DesktopFirst);
+    }
+    [Fact]
+    public void DesktopActivationNeverAcceptsAnAddressOrMessageFromTheClient()
+    {
+        Assert.Equal("codex://threads/"+thread,DesktopRoute.Address(thread.ToUpperInvariant())?.AbsoluteUri);
+        foreach(var id in new[]{"",Guid.Empty.ToString(),thread+"?text=hello",thread+"/../other","file:///test",
+            " "+thread,thread.Replace("-",""),"codex://threads/"+thread})Assert.Null(DesktopRoute.Address(id));
+    }
+    [Fact]
     public void ParallelAnchorSkipsInProgressAndInterruptedHistory()
     {
         JsonElement Turns(params object[] data)=>Element(new{data});

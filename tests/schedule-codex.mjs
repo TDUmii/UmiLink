@@ -10,7 +10,8 @@ import assert from 'node:assert/strict'
 const count=Number(process.argv[2]||3)
 assert.ok(Number.isInteger(count)&&count>=3&&count<=24)
 const scenario=process.argv[3]||'idle'
-assert.ok(['idle','mixed','same','barrier','burst','manual','question','owned','parallel','parallel-first'].includes(scenario))
+assert.ok(['idle','mixed','same','barrier','burst','manual','question','owned','parallel','parallel-first','desktop','handoff'].includes(scenario))
+if(scenario==='desktop'||scenario==='handoff')assert.equal(count,3)
 const parallel=scenario==='parallel'||scenario==='parallel-first'
 const scratch=resolve('.local')
 mkdirSync(scratch,{recursive:true})
@@ -63,7 +64,7 @@ const server=createServer(async(req,res)=>{
       batch.resolve()
     }
     await batch.promise
-  }else if(n>count)await delay(n===count+1?(scenario==='mixed'?13500:2000):300)
+  }else if(n>count)await delay(scenario==='handoff'?3300:n===count+1?(scenario==='mixed'?13500:2000):300)
   if(res.destroyed)return
   const item={id:'msg_'+n,type:'message',role:'assistant',phase:'final_answer',content:[{type:'output_text',text:'fixture-response'}]}
   emit('response.output_item.done',{item,output_index:0})
@@ -89,8 +90,8 @@ try{
   if(scenario==='owned'||scenario==='question'||parallel)assert.ok(answered,'expected the precise user-selected answer')
   if(parallel)assert.equal(independent,2)
   if(scenario==='owned')assert.ok(steered,'expected the extra instruction on the same turn')
-  assert.equal(responses,parallel?count+4:scenario==='owned'?count+2:count*2+(scenario==='mixed'?1:scenario==='question'?3:0))
-  console.log('Verified '+(parallel?3:scenario==='owned'?1:count+(scenario==='question'?1:0))+' replies ('+scenario+') with no extra requests.')
+  assert.equal(responses,parallel?count+4:scenario==='owned'?count+2:scenario==='desktop'?count+6:count*2+(scenario==='mixed'?1:scenario==='question'?3:0))
+  console.log('Verified '+(parallel?3:scenario==='owned'?1:scenario==='desktop'?6:count+(scenario==='question'?1:0))+' submissions ('+scenario+') with no extra requests.')
 }finally{
   batch.resolve();server.closeAllConnections();server.close()
   assert.equal(dirname(realpathSync(root)),scratch)

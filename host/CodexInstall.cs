@@ -9,6 +9,7 @@ namespace UmiLink;
 internal static class CodexInstall
 {
     private static readonly string[] Families=["OpenAI.Codex_2p2nqsd0c76g0","OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0"];
+    internal static IReadOnlyList<string> DesktopFamilies=>Families;
     private static readonly StringComparer Paths=StringComparer.OrdinalIgnoreCase;
     private static readonly object cacheGate=new();
     private static string[] packaged=[];

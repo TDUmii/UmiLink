@@ -241,7 +241,10 @@ internal sealed partial class CodexEngine
         var absent=new List<MessageSchedule.Job>();
         foreach(var job in jobs.Where(j=>!left.Contains(j.Id))){
             if(trackedInputs.Find(job.Id) is {Timer:false} manual&&manual.Row==job){
-                if(complete){trackedInputs.Forget(manual);Broadcast?.Invoke(new{kind="changed",thread=id,project=job.Project});}
+                if(complete){
+                    if(left.Count==0)await RevealConsumed(manual);
+                    trackedInputs.Forget(manual);Broadcast?.Invoke(new{kind="changed",thread=id,project=job.Project});
+                }
             }else if(schedule?.HasUnconfirmed(id)==true)absent.Add(job);
         }
         if(absent.Count!=0){

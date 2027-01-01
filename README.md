@@ -26,7 +26,9 @@
 6. Trên Android, cho phép thông báo nếu muốn nhận câu hỏi khi dùng ứng dụng khác. Trong **Tổng quan** trên PC, công tắc **Câu hỏi từ Codex Desktop** cho phép nhận thêm biểu mẫu đang mở trong Codex Desktop.
 
 ![Tổng quan Umi Link trên Windows](docs/preview/windows.png)
-Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.md#umi-link-chạy-nền-trên-windows). Điện thoại gửi tin và nhận trạng thái mà vẫn giữ nguyên cửa sổ đang dùng trên PC. Muốn thay đổi quyền, vào **Cài đặt → [Quyền trên PC](docs/HUONG-DAN.md#quyền-trên-pc)** trên Android. Quyền mới cần xác nhận trên Windows.
+Sau khi ghép, Umi Link có thể [chạy ở khay hệ thống](docs/HUONG-DAN.md#umi-link-chạy-nền-trên-windows). Muốn thay đổi quyền, vào **Cài đặt → [Quyền trên PC](docs/HUONG-DAN.md#quyền-trên-pc)** trên Android. Quyền mới cần xác nhận trên Windows.
+
+**Muốn gửi từ điện thoại rồi tiếp tục ngay trên PC?** Bật **Tổng quan → Ưu tiên Codex Desktop** trên Windows. Codex có thể hiện lên và mở đúng chat bạn vừa nhắn. Chọn **Chạy nền** trên điện thoại để giữ nguyên cửa sổ PC. Nếu thấy **Đang mở trong ứng dụng khác**, [xem cách trả chat về PC](docs/HUONG-DAN.md#chuyển-chat-về-codex-pc).
 
 ## Từ điện thoại đến đúng PC
 

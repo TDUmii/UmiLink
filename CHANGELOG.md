@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.16.0 · 01/01/2027
+
+- Thêm **Ưu tiên Codex Desktop** trong **Tổng quan** trên Windows. Khi bật, tin gửi tay vào chat rảnh, chat mới và chat song song được ưu tiên mở trong Codex trên PC để bạn tiếp tục dùng cùng chat ở cả hai máy. Cửa sổ Codex có thể hiện lên.
+- Chọn **Trên PC** hoặc **Chạy nền** ngay phía trên ô nhập. Umi Link nhớ lựa chọn riêng cho từng PC. Nếu Desktop không nhận tin, Umi Link kiểm tra lại đúng tin trong hàng đợi trước khi chạy nền. Lịch hẹn vẫn chạy nền.
+- Nếu Codex báo **Đang mở trong ứng dụng khác** vì Umi Link đang xử lý, trên Windows có thể chọn **Mở khi xong** hoặc **Dừng và mở ngay**. Hủy mở khi xong vẫn giữ công việc đang chạy. Không gửi lại tin hoặc tự tạo nhánh khi chuyển.
+
 ## 1.15.1 · 01/01/2027
 
 - Khôi phục đúng chat mới khi mạng mất lâu và PC xác nhận sau khi ô soạn tin đã hết thời gian chờ. Nếu bạn đã chuyển chat hoặc đang viết tiếp, chọn **PC đã nhận tin · Mở chat** để xem kết quả và giữ bản nháp.

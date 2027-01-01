@@ -102,6 +102,7 @@ host/DesktopLibrary.cs
 host/DesktopModes.cs
 host/DesktopMedia.cs
 host/DesktopQuestions.cs
+host/DesktopRoute.cs
 host/DesktopScreenshot.cs
 host/DesktopSteering.cs
 host/DeviceAccess.cs
@@ -167,6 +168,7 @@ tests/BackgroundControls.cs
 tests/ConnectionTests.cs
 tests/CoreTests.cs
 tests/DeliveryTests.cs
+tests/desktop-route.test.mjs
 tests/desk-grid.test.mjs
 tests/live.test.mjs
 tests/LiveHistoryTests.cs

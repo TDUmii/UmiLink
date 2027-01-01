@@ -136,7 +136,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     public string[] Recent => recent;
     public bool Busy(string project) => active.Values.Any(r=>r.Project==project);
     public bool BusyPath(string path)=>Projects().Any(f=>SameFolder(path,f)&&Busy(f.Id));
-    public object State() => new {kind="state", status, error, models,deliveryReceipts=true,parallelChats=true,threadJobs=threadJobs!=null,turnModes=true,desktopModes=rpc.Desktop,desktopRuntime=rpc.Desktop, library=storage.Current.Library, libraryReady, revision,desktopActive,active=active.Values.ToArray(),
+    public object State() => new {kind="state", status, error, models,deliveryReceipts=true,parallelChats=true,threadJobs=threadJobs!=null,turnModes=true,desktopModes=rpc.Desktop,desktopRuntime=rpc.Desktop, desktopFirst=DesktopFirst, library=storage.Current.Library, libraryReady, revision,desktopActive,active=active.Values.ToArray(),
+        desktopHandoff=true,openingAfter=localWriters.Where(k=>k.Value.OpenAfterTurn!="").Select(k=>k.Key).ToArray(),
         pending=Cards(), projects=Projects().Select(p=>new {p.Id,p.Name,p.Write}).ToArray()};
     public void Refresh() => Broadcast?.Invoke(State());
     public async Task Start()
@@ -407,6 +408,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 if (op=="stop")
                 {
                     if (!active.TryGetValue(id,out var running) || running.Project!=f.Id) throw new InvalidOperationException("Lượt này đã kết thúc.");
+                    if(p.Get("expectedTurnId").ValueKind!=JsonValueKind.Undefined&&p.Str("expectedTurnId",110)!=running.Turn)
+                        throw new InvalidOperationException("Lượt đã thay đổi. Chưa dừng tác vụ mới.");
                     await Writer(id).Request("turn/interrupt",new {threadId=id,turnId=running.Turn});
                     return;
                 }
@@ -432,7 +435,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     await CheckDesktopThread(id,f);
                     if(p.Is("parallel")||active.ContainsKey(id)||DesktopTurn(id)!=""||desktopCard?.Thread==id||pending.Values.Any(q=>q.Thread==id)){
                         if(!permit()||storage.Current.Paused)throw PermissionRequired();
-                        await StartParallel(p,f,id,rid,text,input,()=>permit()&&!storage.Current.Paused&&!changingThreads.ContainsKey(id),send);
+                        await StartParallel(p,f,id,rid,text,input,actor,remote,()=>permit()&&!storage.Current.Paused&&!changingThreads.ContainsKey(id),send);
                         return;
                     }
                 }
@@ -474,7 +477,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                         _=FinishSteer(id,rid,project,follow,send);
                     }else{
                         var key=await SubmitManual(id,rid,input,permit);
-                        if(key!=""&&Authorized(actor,remote)&&Projects().Contains(f))TrackDirect(id,rid,f,actor,remote,key,"",input,false);
+                        if(key!=""&&Authorized(actor,remote)&&Projects().Contains(f))
+                            TrackDirect(id,rid,f,actor,remote,key,"",input,false,op=="send"&&runningTurn==""&&DesktopFirst&&!p.Is("background"));
                         send(new {kind="accepted",thread=id,project,rid,desktop=true,queued=key!="",steering=false});
                     }
                     Broadcast?.Invoke(new {kind="changed",project,thread=id});
@@ -631,6 +635,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                     choices[id]=(selected,settings.Str("effort",40),settings.Str("serviceTier",32));
                 break;
             case "turn/started":
+                if(localWriters.TryGetValue(id,out var owner)&&owner.Rpc==source&&owner.OpenAfterTurn!=p.Get("turn").Str("id"))
+                    owner.OpenAfterTurn="";
                 active[id]=new Running(id,p.Get("turn").Str("id"),project,Json.Now); Refresh(); break;
             case "turn/completed":
                 mediaDeltas.Complete(id);

@@ -16,7 +16,7 @@ internal sealed partial class CodexEngine
         return "";
     }
     private async Task StartParallel(JsonElement p,Folder folder,string source,string rid,string text,object[] input,
-        Func<bool> allowed,Action<object> send)
+        string actor,bool remote,Func<bool> allowed,Action<object> send)
     {
         var stop=stopQuestions.Token;
         var project=folder.Id;
@@ -59,6 +59,18 @@ internal sealed partial class CodexEngine
             await writer.Request("thread/name/set",new{threadId=id,name=title},10);
             await CheckDesktopThread(id,folder);
             if(!allowed()||stop.IsCancellationRequested)throw PermissionRequired();
+            if(DesktopFirst&&!p.Is("background")){
+                // The fork is just a seed. Release it before Desktop opens the
+                // child, and queue exactly once using the original receipt ID.
+                await writer.DisposeAsync();
+                if(!allowed()||stop.IsCancellationRequested)throw PermissionRequired();
+                var key=await SubmitManual(id,rid,input,allowed);
+                if(key!=""&&Authorized(actor,remote)&&Projects().Contains(folder))
+                    TrackDirect(id,rid,folder,actor,remote,key,"",input,false,true);
+                send(new{kind="accepted",rid,project,thread=id,desktop=true,parallel=true,inherited,queued=key!=""});
+                Broadcast?.Invoke(new{kind="changed",project,thread=id});
+                return;
+            }
             writer.Event+=(method,data,request)=>{
                 if(!localWriters.TryGetValue(id,out var bound)||bound.Rpc!=writer||data.Str("threadId")!=id){
                     if(request.ValueKind!=JsonValueKind.Undefined)_=writer.Deny(request.Clone());

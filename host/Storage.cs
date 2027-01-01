@@ -55,6 +55,7 @@ internal record Prefs
     public int SkippedVersion { get; init; }
     public long LastUpdateCheck { get; init; }
     public bool DesktopQuestions { get; init; }=true;
+    public bool DesktopFirst { get; init; }
     public bool ShareQuota { get; init; } = true;
     public DeskDesign MonitorDesign { get; init; } = DeskDesign.Default;
     public bool ShareMonitor { get; init; } = true;

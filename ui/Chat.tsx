@@ -131,6 +131,30 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
  const canSplit=!!(mobile&&desktopChat&&state.parallelChats&&id&&!current.archived)
  const offerSplit=canSplit&&(liveTurn||!!pending.length)
  const split=offerSplit&&preferParallel
+ const routeKey='desktop-route:'+(phone?.selected||'windows')
+ const [background,setBackground]=useState(()=>localStorage.getItem(routeKey)==='background')
+ useEffect(()=>{setBackground(localStorage.getItem(routeKey)==='background')},[routeKey])
+ const routeChoice=!!(desktopChat&&state.desktopFirst&&!current.archived)
+ const openingAfter=!!state.openingAfter?.includes(id)
+ const transferTurn=useRef('')
+ function transfer(){
+   if(!running)return
+   transferTurn.current=running.turn;modal('handoff')
+ }
+ function handoff(action:'after'|'interrupt'|'cancel'){
+   if(!can||!running||running.turn!==transferTurn.current||!state.desktopHandoff)return
+   const target={thread:id,project,expectedTurnId:running.turn}
+   modal('')
+   if(mobile){
+     if(action==='interrupt')send('stop',target)
+   }else send('openCodex',{...target,action,confirmed:action==='interrupt'})
+ }
+ function sendRoute(bg:boolean){
+   setBackground(bg);localStorage.setItem(routeKey,bg?'background':'desktop');modal('')
+ }
+ useEffect(()=>{
+   if((dialog==='handoff'&&(!can||!running||running.turn!==transferTurn.current))||(dialog==='sendRoute'&&!routeChoice))modal('')
+ },[dialog,running?.turn,can,routeChoice,id,project])
  function routing(value:boolean){
    prefer(value);localStorage.setItem(parallelKey,value?'on':'off')
  }
@@ -306,7 +330,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    checks.begin({operation:op,client:draft.rid,thread:id,project})
    attach('');attachments.current.delete(project+':'+id);edit('');removeDraft(draftKey(project,id));stick(true);tail.current=true
    send(op,{rid:draft.rid,followUp:!split,queueIfBusy:!parallel&&desktopChat&&!running&&!!id,thread:id,project,text:draft.text,image:draft.image,model:selected?.id,effort,serviceTier:tier,
-      desktop:desktopChat&&(!running||split),...(parallel?{parallel:split,parallelIfBusy:true}:{})})
+      desktop:desktopChat&&(!running||split),...(routeChoice&&background?{background:true}:{}),...(parallel?{parallel:split,parallelIfBusy:true}:{})})
    window.setTimeout(()=>{if(queued.current?.rid===draft.rid){
      unresolved(draft)
    }},54000)
@@ -665,7 +689,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    <div className="grow"><strong>{current.title}</strong>{mobile&&<span>{folder?.name} · {folder?.write?'Được sửa':'Chỉ đọc'}</span>}</div>
    {!mobile&&desktopChat&&<IconButton className="agenda-key" label="Tin nhắn đã hẹn" onClick={()=>modal('agenda')}><AlarmClock/>{book.jobs.length>0&&<i>{book.jobs.length}</i>}</IconButton>}
    {!mobile&&folder&&!desktopChat&&<ProjectMode project={folder}/>}
-   {!mobile&&id&&<IconButton label="Mở trong Codex Desktop" onClick={()=>send('openCodex',{thread:id})}><ArrowUpRight/></IconButton>}
+   {!mobile&&id&&<IconButton label="Mở trong Codex Desktop" onClick={()=>running&&state.desktopHandoff?transfer():send('openCodex',{thread:id})}><ArrowUpRight/></IconButton>}
    {id&&<IconButton label="Tải lại hội thoại" disabled={!!running||hydrating} onClick={()=>{tail.current=true;load(id)}}><RefreshCw className={hydrating?'spin':''}/></IconButton>}
    {mobile&&<IconButton label="Tùy chọn hội thoại" onClick={()=>modal('reader')}><MoreHorizontal/></IconButton>}
   </div>}
@@ -684,7 +708,7 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
       {!hydrating&&id&&!parts.length&&!waiting&&!running&&!error&&<div className="list-empty"><MessageSquare/>Không có tin nhắn để hiển thị.</div>}
       {timeline(parts,!mobile||tools,row=><Message key={row.id} row={row} stream={stream===row.id} openImage={openPhoto}/>,openActivity)}
       {waiting&&queued.current&&!parts.some(p=>p.role==='user'&&p.text===queued.current?.text&&p.time>=queued.current.time-1000)&&<div className="optimistic"><Message row={{id:'pending',text:queued.current.text,role:'user',time:queued.current.time}}/></div>}
-      {(liveTurn||waiting)&&!pending.length&&<div className={'thinking'+(progress?' working-step':'')} role="status">{progress?<><SquareTerminal size={16}/><span>{progress}</span></>:<><i/><i/><i/>{waiting?'Đang gửi…':'Codex đang làm việc'}</>}</div>}
+      {(liveTurn||waiting)&&!pending.length&&<div className={'thinking'+(progress?' working-step':'')} role="status">{progress?<><SquareTerminal size={16}/><span>{progress}</span></>:<><i/><i/><i/>{waiting?'Đang gửi…':desktopWorking&&state.desktopFirst?'Codex đang làm việc trên PC':'Codex đang làm việc'}</>}</div>}
       {wasInterrupted&&<div className="fine align-center">Đã dừng tác vụ.</div>}
     </div>}
   </div>
@@ -710,10 +734,12 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
      }}>Khôi phục tin</button>
    </div>}
    {(error||state.status==='error')&&<div className="chat-warning"><ErrorBox text={error||state.error} action={lost?()=>{edit(lost);attach(lostImage.current);setLost('');warn('')}:error?()=>warn(''):undefined} label={lost?'Khôi phục tin':'Đóng'}/></div>}
-   {id&&!current.archived&&(mobile||desktopChat)&&<div className="chat-context">
+   {(id||routeChoice)&&!current.archived&&(mobile||desktopChat)&&<div className="chat-context">
       {parent&&parent.project===project?<button className="parallel-return" disabled={waiting} onClick={()=>pickThread(parent.thread,parent.project)} aria-label="Về chat gốc"><ArrowLeft/><span>Chat gốc · {parent.thread.title}</span></button>:
        <button onClick={()=>modal('reader')}>{desktopChat?<Monitor/>:<FolderClosed/>}<span>{folder?.name||'Dự án'}</span>{!desktopChat&&!folder?.write&&<LockKeyhole/>}</button>}
-      {desktopChat&&<button className={'schedule-trigger'+(scheduled.length?' has-time':'')} aria-label="Hẹn gửi" onClick={()=>modal('schedule')} disabled={!can||waiting||hydrating}><AlarmClock/>{scheduled.length?'Đã hẹn · '+scheduled.length:'Hẹn gửi'}</button>}
+      {running&&state.desktopHandoff? <button className="host-choice" aria-label="Dùng chat trên Codex PC" onClick={transfer} disabled={!can||waiting}><Monitor/>{openingAfter?'Mở khi xong':'Chạy nền'}<ChevronRight/></button>:
+       routeChoice&&!desktopWorking&&<button className="host-choice" aria-label="Chọn nơi chạy tin nhắn" onClick={()=>modal('sendRoute')} disabled={!can||waiting}><Monitor/>{background?'Chạy nền':'Trên PC'}<ChevronDown/></button>}
+      {desktopChat&&id&&<button className={'schedule-trigger'+(scheduled.length?' has-time':'')} aria-label="Hẹn gửi" onClick={()=>modal('schedule')} disabled={!can||waiting||hydrating}><AlarmClock/>{scheduled.length?'Đã hẹn · '+scheduled.length:'Hẹn gửi'}</button>}
     </div>}
    {offerSplit&&<div className="send-route" role="group" aria-label="Gửi khi chat đang bận">
      <button type="button" aria-pressed={preferParallel} disabled={waiting} onClick={()=>routing(true)}><GitBranch/>Chat song song</button>
@@ -750,7 +776,18 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
      settings={settings} connection={connection} replies={()=>openReply()} create={()=>createIn()} pending={state.pending.length}
      scheduled={book.jobs.length} schedules={desktopChat?()=>modal('agenda'):undefined}>{library}</PhoneDrawer>:<>{library}{talk}</>}
    {actions.panel}{actions.notice}
-   {dialog==='steerQueued'&&reviewQueue?<Sheet title="Chuyển hướng tin đang chờ?" icon={<ArrowUpRight/>} close={close}>
+   {dialog==='handoff'&&running&&running.turn===transferTurn.current?<Sheet title="Chuyển về Codex PC" icon={<Monitor/>} close={close}>
+      <div className="selected-thread-info"><b>{current.title}</b><small>{folder?.name}</small></div>
+      <p>Chat đang chạy nền trong Umi Link. Nếu Codex báo “Đang mở trong ứng dụng khác”, bạn vẫn có thể đọc và gửi bổ sung tại đây.</p>
+      {mobile?<p>Đợi lượt này xong hoặc dừng lượt, rồi chọn <b>Thử lại</b> trong Codex trên PC.</p>:
+       <Row icon={<Clock3/>} title={openingAfter?'Hủy mở khi xong':'Mở khi xong'} sub={openingAfter?'Giữ nguyên cửa sổ PC sau lượt này.':'Giữ công việc đang chạy. Codex sẽ mở đúng chat khi xong.'} action={()=>handoff(openingAfter?'cancel':'after')}/>}
+      <p className="fine">Dừng sẽ kết thúc lượt hiện tại, kể cả câu hỏi đang chờ. Umi Link không tự gửi lại tin.</p>
+      <div className="sheet-buttons handoff-actions"><Button onClick={close}>Tiếp tục chạy</Button><Button className="danger" disabled={!can} onClick={()=>handoff('interrupt')}>{mobile?'Dừng để chuyển':'Dừng và mở ngay'}</Button></div>
+    </Sheet>:dialog==='sendRoute'&&routeChoice?<Sheet title="Chạy tin nhắn ở đâu?" icon={<Monitor/>} close={close}>
+      <Row icon={<Monitor/>} title="Trên Codex PC" sub="Mở đúng chat trên PC để dùng cùng điện thoại. Cửa sổ Codex có thể hiện lên." end={!background?<Check className="color-mint"/>:undefined} action={()=>sendRoute(false)}/>
+      <Row icon={<SquareTerminal/>} title="Chạy nền" sub="Giữ nguyên cửa sổ PC. Dùng chat trong Umi Link đến khi lượt này xong." end={background?<Check className="color-mint"/>:undefined} action={()=>sendRoute(true)}/>
+      <p className="fine">Lựa chọn được nhớ riêng cho PC này. Nếu Codex không nhận tin, Umi Link tiếp tục chạy nền. Tin hẹn luôn chạy nền.</p>
+    </Sheet>:dialog==='steerQueued'&&reviewQueue?<Sheet title="Chuyển hướng tin đang chờ?" icon={<ArrowUpRight/>} close={close}>
       <div className="selected-thread-info"><b>{current.title}</b><small>{reviewQueue.text}</small></div>
       {sameHead&&shared?<><p>Umi Link sẽ thử đưa tin này vào lượt đang chạy. Cửa sổ Codex có thể hiện lên trên PC.</p>
        {hasQuestion&&<p>Câu hỏi vẫn mở. Nếu Codex cần câu trả lời để tiếp tục, hãy dùng thẻ <b>Codex cần bạn trả lời</b>.</p>}</>:<p>Tin đầu hàng đợi đã thay đổi. Hãy kiểm tra lại hội thoại.</p>}
@@ -770,6 +807,9 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
    </Sheet>:dialog==='photo'&&media&&visible?<MediaViewer view={media} close={close}/>:dialog==='reader'?<Sheet title="Tùy chọn hội thoại" icon={<MessageSquare/>} close={close}>
      {(mobile||desktopChat)&&<div className="selected-thread-info"><b>{id?current.title:'Cuộc trò chuyện mới'}</b><small>{folder?.name} · {desktopChat?'Codex PC':folder?.write?'Được sửa tệp':'Chỉ đọc tệp'}</small></div>}
      {shared&&<div className="desktop-note"><Monitor/><span>{current.model&&<b>{modelName(current.model)}{current.effort?' · '+(efforts[current.effort]||current.effort):''}<br/></b>}{syncMode?'Chạm tên mô hình phía trên để đổi. Suy luận và Fast nằm ở ô soạn tin.':'Mô hình, tốc độ và quyền chạy lệnh theo phiên Codex Desktop.'}</span></div>}
+     {running&&state.desktopHandoff&&<Row icon={<Monitor/>} title="Dùng chat trên Codex PC" sub="Lượt này đang chạy nền trong Umi Link." action={transfer}/>}
+     {routeChoice&&<Row icon={<Monitor/>} title="Nơi chạy tin nhắn" sub={background?'Chạy nền':'Ưu tiên Codex Desktop'} action={()=>modal('sendRoute')}/>}
+     {desktopChat&&state.desktopHandoff&&state.desktopRuntime&&!state.desktopFirst&&<p className="fine">Để gửi tin và dùng ngay chat trên PC, bật <b>Ưu tiên Codex Desktop</b> trong Tổng quan của Umi Link trên Windows.</p>}
      {desktopChat&&id&&!current.archived&&<Row title="Hẹn gửi" icon={<AlarmClock/>} action={()=>modal('schedule')}/>}
      {desktopChat&&<Row title="Tin nhắn đã hẹn" icon={<CalendarClock/>} action={()=>modal('agenda')}/>}
      {id&&<Row title="Tìm trong hội thoại" icon={<TextSearch/>} action={()=>{close();startFind(true)}}/>}

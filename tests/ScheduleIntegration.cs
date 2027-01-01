@@ -263,6 +263,153 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
         log.WriteLine("Confirmed {0} distinct manual inputs, no queue entries, duplicate turns or alarm records.",jobs.Count);
     }
 
+    private async Task DesktopFirst(Storage storage,Folder folder,string phone,List<string> ids,string dir)
+    {
+        storage.Change(p=>p with{DesktopFirst=true});
+        using var desktop=new CodexRpc();
+        using var reader=new CodexRpc();
+        await desktop.Start(dir);
+        await reader.Start(dir);
+        var opens=new ConcurrentBag<string>();
+        var desktopStarts=new ConcurrentBag<string>();
+        var localStarts=new ConcurrentDictionary<string,byte>();
+        var finished=new ConcurrentBag<string>();
+        desktop.Event+=(method,p,_)=>{
+            if(method=="turn/started")desktopStarts.Add(p.Str("threadId"));
+            if(method=="turn/completed"&&p.Get("turn").Str("status")=="completed")finished.Add(p.Str("threadId"));
+        };
+        using var engine=new CodexEngine(storage){OpenDesktopThread=async (id,allowed)=>{
+            if(!allowed())return false;
+            opens.Add(id);
+            if(id==ids[1])return false; // unavailable
+            if(id==ids[2])return true;  // launch accepted, no consumer
+            await Task.Delay(320);
+            var loaded=await desktop.Request("thread/resume",new{threadId=id,excludeTurns=true});
+            return loaded.Get("thread").Str("id")==id;
+        },SteerOnDesktop=(_,_,_,_,_)=>false};
+        engine.Broadcast+=o=>{
+            var e=El(o);
+            if(e.Str("kind")=="state")foreach(var run in e.Values("active"))localStarts.TryAdd(run.Str("thread"),0);
+            if(e.Str("kind")=="done"&&e.Str("status")=="completed")finished.Add(e.Str("thread"));
+        };
+        await engine.Start();
+        Assert.True(El(engine.State()).Is("desktopFirst"));
+        var submitted=new List<(string Thread,string Client)>();
+        async Task<string> Submit(string id,bool parallel=false)
+        {
+            string client=Id();
+            var command=El(new{op="send",thread=id,project=folder.Id,rid=client,desktop=true,parallel,text="test-desktop-"+client});
+            JsonElement reply=default;
+            await engine.Handle(command,o=>reply=El(o),()=>true,phone);
+            Assert.Equal("accepted",reply.Str("kind"));
+            var target=reply.Str("thread");
+            Assert.Equal(parallel,reply.Is("parallel"));
+            if(parallel||id=="")Assert.NotEqual(id,target);
+            else Assert.Equal(id,target);
+            await engine.Handle(command,o=>reply=El(o),()=>true,phone);
+            Assert.Equal(target,reply.Str("thread"));
+            submitted.Add((target,client));
+            return target;
+        }
+        await Submit(ids[0]);
+        for(int i=0;i<100&&!desktopStarts.Contains(ids[0]);i++)await Task.Delay(65);
+        Assert.Contains(ids[0],desktopStarts);
+        var child=await Submit(ids[0],true);
+        var fresh=await Submit("");
+        await Submit(ids[1]);
+        await Submit(ids[2]);
+        for(int i=0;i<280&&(finished.Count!=5||engine.ActiveCount>0||engine.Delivering);i++)await Task.Delay(100);
+        Assert.Equal(5,finished.Count);
+        Assert.Equal(5,opens.Count);
+        Assert.Equal(new[]{ids[0],child,fresh}.Order(),desktopStarts.Order());
+        // With a warm Desktop the queue can disappear before the watcher
+        // sees it. The new submission must still reveal the chosen chat once.
+        await Submit(ids[0]);
+        for(int i=0;i<120&&(finished.Count!=6||opens.Count!=6||engine.Delivering);i++)await Task.Delay(100);
+        Assert.Equal(6,finished.Count);Assert.Equal(6,opens.Count);
+        Assert.Equal(2,desktopStarts.Count(id=>id==ids[0]));
+        Assert.Equal(new[]{ids[1],ids[2]}.Order(),localStarts.Keys.Order());
+        Assert.Equal(0,engine.ActiveCount);
+        Assert.False(engine.Delivering);
+        foreach(var (id,client) in submitted){
+            Assert.Equal(id==ids[0]?2:1,opens.Count(x=>x==id));
+            var history=await reader.Request("thread/turns/list",new{threadId=id,limit=10,itemsView="full"});
+            Assert.Single(history.Values("data").SelectMany(x=>x.Values("items")),i=>i.Str("clientId")==client);
+            Assert.Empty((await reader.Request("thread/queue/list",new{threadId=id})).Values("data"));
+        }
+        log.WriteLine("Desktop owned original, warm, new and parallel chats. Two background fallbacks. Six unique messages, no resubmission.");
+    }
+
+    private async Task ReturnToDesktop(Storage storage,Folder folder,string phone,List<string> ids,string dir)
+    {
+        storage.Change(p=>p with{DesktopFirst=true});
+        using var desktop=new CodexRpc();
+        await desktop.Start(dir);
+        var opened=new ConcurrentQueue<string>();
+        var failed=new ConcurrentQueue<string>();
+        var final=new ConcurrentDictionary<string,string>();
+        using var engine=new CodexEngine(storage){OpenDesktopThread=async (id,allowed)=>{
+            if(!allowed())return false;
+            var result=await desktop.Request("thread/resume",new{threadId=id,excludeTurns=true});
+            if(result.Get("thread").Str("id")!=id)return false;
+            opened.Enqueue(id);return true;
+        },SteerOnDesktop=(_,_,_,_,_)=>false};
+        engine.DesktopNotice+=failed.Enqueue;
+        engine.Broadcast+=o=>{
+            var e=El(o);
+            if(e.Str("kind")=="done")final[e.Str("thread")]=e.Str("status");
+        };
+        await engine.Start();
+        var project=folder.Id;
+        var clients=new Dictionary<string,string>();
+        foreach(var id in ids){
+            var client=clients[id]=Id();
+            JsonElement answer=default;
+            await engine.Handle(El(new{op="send",rid=client,project,thread=id,desktop=true,background=true,text="handoff-test"}),
+                o=>answer=El(o),()=>true,phone);
+            Assert.Equal("accepted",answer.Str("kind"));
+        }
+        for(int i=0;i<100&&El(engine.State()).Values("active").Count()<3;i++)await Task.Delay(50);
+        var turns=El(engine.State()).Values("active").ToDictionary(t=>t.Str("thread"),t=>t.Str("turn"));
+        Assert.Equal(3,turns.Count);
+        Assert.Empty(opened);
+        // This is the original failure. An independent Desktop app-server
+        // cannot resume the thread while Umi Link owns the live turn.
+        var locked=await Assert.ThrowsAsync<InvalidOperationException>(()=>desktop.Request("thread/resume",new{threadId=ids[0],excludeTurns=true}));
+        Assert.Contains("active writer",locked.Message,StringComparison.OrdinalIgnoreCase);
+        JsonElement Command(int n,string action,string? turn=null,bool confirmed=false)=>El(new{
+            op="openCodex",thread=ids[n],project,action,expectedTurnId=turn??turns[ids[n]],confirmed});
+        await Assert.ThrowsAsync<InvalidOperationException>(()=>engine.OpenFromWindows(Command(0,"interrupt",Id(),true)));
+        await Assert.ThrowsAsync<InvalidOperationException>(()=>engine.OpenFromWindows(Command(0,"interrupt")));
+        JsonElement denied=default;
+        await engine.Handle(Command(0,"after"),o=>denied=El(o),()=>true,phone);
+        Assert.Equal("error",denied.Str("kind"));
+        await engine.Handle(El(new{op="stop",thread=ids[1],project,expectedTurnId=Id()}),o=>denied=El(o),()=>true,phone);
+        Assert.Contains("Lượt đã thay đổi",denied.Str("message"));
+        Assert.Empty(El(engine.State()).Values("openingAfter"));
+        await engine.OpenFromWindows(Command(0,"after"));
+        await engine.OpenFromWindows(Command(1,"after"));
+        await engine.OpenFromWindows(Command(1,"cancel"));
+        Assert.Equal(ids[0],Assert.Single(El(engine.State()).Values("openingAfter")).GetString());
+        Assert.Empty(opened);
+        await Task.Delay(450);
+        await engine.OpenFromWindows(Command(2,"interrupt",confirmed:true));
+        for(int i=0;i<180&&(engine.ActiveCount>0||engine.Delivering||opened.Count!=2);i++)await Task.Delay(90);
+        Assert.Empty(failed);
+        Assert.Equal(new[]{ids[0],ids[2]}.Order(),opened.Order());
+        Assert.Equal("completed",final[ids[0]]);
+        Assert.Equal("completed",final[ids[1]]);
+        Assert.Equal("interrupted",final[ids[2]]);
+        Assert.Empty(El(engine.State()).Values("openingAfter"));
+        Assert.Equal(0,engine.ActiveCount);
+        foreach(var (id,client) in clients){
+            var history=await desktop.Request("thread/turns/list",new{threadId=id,limit=8,itemsView="full"});
+            Assert.Single(history.Values("data").SelectMany(x=>x.Values("items")),i=>i.Str("clientId")==client);
+            Assert.Empty((await desktop.Request("thread/queue/list",new{threadId=id})).Values("data"));
+        }
+        log.WriteLine("Reproduced active writer, then resumed the same IDs after completion and confirmed interruption. Cancel left the window untouched.");
+    }
+
     [FixtureFact]
     public async Task TimersRunInOriginalChatsWithoutOpeningThem()
     {
@@ -301,6 +448,12 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
             for(int i=0;i<300&&Volatile.Read(ref done)<count;i++)await Task.Delay(100);
             Assert.Equal(count,done);
         }
+        if(scenario=="handoff"){
+            await ReturnToDesktop(storage,folder,phone,ids,dir);return;
+        }
+        if(scenario=="desktop"){
+            await DesktopFirst(storage,folder,phone,ids,dir);return;
+        }
         if(scenario is "parallel" or "parallel-first"){
             await ParallelInputs(storage,folder,phone,ids[0],dir,scenario=="parallel-first");return;
         }
@@ -311,7 +464,12 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
             await DirectInputs(storage,folder,phone,ids,dir,scenario=="question",scenario=="burst");
             return;
         }
-        using var engine=new CodexEngine(storage){SteerOnDesktop=(_,_,_,_,_)=>false};
+        storage.Change(p=>p with{DesktopFirst=true});
+        int scheduledOpens=0;
+        using var engine=new CodexEngine(storage){
+            SteerOnDesktop=(_,_,_,_,_)=>false,
+            OpenDesktopThread=(_,_)=>{Interlocked.Increment(ref scheduledOpens);return Task.FromResult(false);}
+        };
         engine.DesktopMonitoring=()=>false;
         var events=new ConcurrentQueue<JsonElement>();
         var submitted=new ConcurrentDictionary<string,long>();
@@ -368,6 +526,7 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
             notices.Length,string.Join(",",snapshot.Values("rows").Select(j=>j.Str("state"))));
         Assert.Empty(snapshot.Values("rows"));
         Assert.Equal(count,notices.Length);
+        Assert.Equal(0,Volatile.Read(ref scheduledOpens));
         Assert.Equal(0,engine.ActiveCount);
         Assert.False(engine.Delivering);
         Assert.Empty(storage.Current.Own);

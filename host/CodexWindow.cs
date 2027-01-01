@@ -56,8 +56,8 @@ internal sealed class CodexWindow : IDisposable
                 string.Equals(name.ToString(),"Default",StringComparison.OrdinalIgnoreCase);
         }finally{CloseDesktop(desktop);}
     }
-    // Used only by an explicit local Windows click. No wire handler may
-    // activate, restore or navigate the user's Codex window.
+    // Only a local click may directly restore this HWND. Desktop-first
+    // messages use a separately authorized, package-targeted thread URI.
     public void OpenByUser(){if(!Valid)return;if(Minimized)ShowWindowAsync(Hwnd,9);SetForegroundWindow(Hwnd);}
     public static CodexWindow? Find()
     {

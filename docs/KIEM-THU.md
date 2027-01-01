@@ -1,4 +1,11 @@
-# Kiểm thử Umi Link 1.15.1
+# Kiểm thử Umi Link 1.16.0
+
+## Phiên bản 1.16.0
+
+- Chạy `node tests/schedule-codex.mjs 3 handoff`. Hai tiến trình Codex trong thư mục thử tái hiện lỗi `active writer`. Kiểm tra mở đúng chat khi lượt hoàn tất, dừng có xác nhận, hủy mở và từ chối yêu cầu cũ. Xác nhận tin trong lịch sử chỉ xuất hiện một lần.
+- Chạy `node tests/schedule-codex.mjs 3 desktop`. Dùng một Codex app-server thứ hai thay cho thao tác mở cửa sổ. Bốn tin đến chat cũ, chat đã nạp sẵn, chat mới và chat song song. Hai trường hợp còn lại mô phỏng không mở được ứng dụng và mở thành công nhưng không nhận tin. Kiểm tra cả sáu mã tin và hàng đợi cuối.
+- Hai phép thử dùng mô hình giả lập trên máy cục bộ và không yêu cầu tài khoản thật. Trên Windows có Codex Desktop, kiểm tra thêm bằng cách mở một chat đã hoàn tất, xác nhận đúng mã chat ở trạng thái rảnh, không có tin chờ hoặc lượt mới.
+- Chạy `node --test tests/desktop-route.test.mjs` sau khi dựng giao diện. Kiểm tra điện thoại rộng 320, 393, 430 px và Windows. Xác nhận giữ bản nháp, chọn nơi chạy, không tự dừng khi đổi lượt và chỉ Windows có thể bật tùy chọn mở chat.
 
 ## Phiên bản 1.15.1
 

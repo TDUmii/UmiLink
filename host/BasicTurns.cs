@@ -8,7 +8,10 @@ internal sealed partial class CodexEngine
     // Both basic turns and background queue consumers must release their
     // private stdio process after completion. Unsubscribe alone retains the
     // writer lock. A scheduled Desktop turn never grants basic ownership.
-    private sealed record LocalWriter(CodexRpc Rpc,bool Scheduled=false);
+    private sealed record LocalWriter(CodexRpc Rpc,bool Scheduled=false)
+    {
+        internal volatile string OpenAfterTurn="";
+    }
     private readonly ConcurrentDictionary<string,LocalWriter> localWriters=new();
     private bool ScheduledWriter(string id)=>localWriters.TryGetValue(id,out var entry)&&entry.Scheduled;
     private CodexRpc Writer(string id)=>localWriters.TryGetValue(id,out var entry)&&entry.Rpc.Alive
@@ -22,6 +25,8 @@ internal sealed partial class CodexEngine
         foreach(var item in pending.Where(x=>x.Value.Source==writer))pending.TryRemove(item.Key,out _);
         if(wasActive&&disconnected&&run!=null)
             Broadcast?.Invoke(new {kind="done",thread=id,project=run.Project,status="failed",error="Mất kết nối với phiên Codex của lượt này."});
+        if(!disconnected&&!stopQuestions.IsCancellationRequested&&entry.OpenAfterTurn!="")
+            _=OpenReleasedChat(id);
         if(!stopQuestions.IsCancellationRequested)Refresh();
     }
     private async Task RetireWriter(string id,CodexRpc writer,bool disconnected)

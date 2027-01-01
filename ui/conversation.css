@@ -73,6 +73,9 @@
 .chat-context .schedule-trigger{color:var(--primary);padding-inline:4px 6px;font-weight:500}
 .chat-context .schedule-trigger svg.lucide{height:17px;width:17px}
 .chat-context .schedule-trigger.has-time{color:var(--mint)}
+.chat-context .host-choice{color:var(--primary);gap:4px;white-space:nowrap;padding-inline:5px;font-weight:500}
+.chat-context .host-choice svg.lucide:last-child{width:13px;height:13px}
+@media(max-width:359px){.chat-context:has(.host-choice){gap:3px;padding-inline:0}.chat-context .host-choice{padding-inline:2px}.chat-context .host-choice svg.lucide:first-child{display:none}.mobile .handoff-actions .btn{font-size:13px;padding-inline:7px}}
 .follow-desktop{min-width:0;min-height:40px;gap:7px;padding:4px 10px;font-weight:500;color:var(--muted);font-size:13px}
 .follow-desktop span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .follow-desktop>i{width:7px;height:7px;background:var(--mint);border-radius:50%;flex:none}

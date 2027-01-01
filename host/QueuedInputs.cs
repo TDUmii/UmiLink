@@ -10,7 +10,7 @@ internal sealed class QueuedInputs
 {
     private readonly ConcurrentDictionary<string,Entry> entries=new();
     internal const long Lifetime=3600_000;
-    internal sealed class Entry(MessageSchedule.Job row,string fingerprint,bool timer,int revision,bool steer)
+    internal sealed class Entry(MessageSchedule.Job row,string fingerprint,bool timer,int revision,bool steer,bool desktopFirst)
     {
         internal MessageSchedule.Job Row {get;}=row;
         internal bool Timer {get;}=timer;
@@ -18,6 +18,12 @@ internal sealed class QueuedInputs
         private int invoked=steer&&row.ExpectedTurn!=""?0:1;
         internal bool CanSteer=>Volatile.Read(ref invoked)==0;
         internal bool Reserve()=>Interlocked.CompareExchange(ref invoked,1,0)==0;
+        // A foreground request belongs to one fresh, direct submission.
+        // A later retry may wake the original queue, never raise a window again.
+        private int offered;
+        internal bool WantsDesktop(long now)=>desktopFirst&&!Timer&&Row.ExpectedTurn==""&&
+            now-Row.Sent is >=0 and <8000&&Volatile.Read(ref offered)==0;
+        internal bool OfferDesktop(long now)=>WantsDesktop(now)&&Interlocked.CompareExchange(ref offered,1,0)==0;
         internal bool Matches(JsonElement item)=>item.Str("id",161)==Row.QueueId&&
             item.Str("clientUserMessageId",100)==Row.Id&&Fingerprint(item.Get("input"))==fingerprint;
     }
@@ -51,12 +57,12 @@ internal sealed class QueuedInputs
     internal static MessageSchedule.Job Direct(string id,string owner,Folder folder,string thread,bool remote,
         string queueId,string turn,long now)=>new(id,owner,folder.Id,folder.Path,thread,"",now,Json.Id(),remote,
             "queued",now,now,queueId,turn);
-    internal Entry? Track(MessageSchedule.Job row,object[] input,bool timer,int epoch,bool steer)
+    internal Entry? Track(MessageSchedule.Job row,object[] input,bool timer,int epoch,bool steer,bool desktopFirst=false)
     {
         if(row.State!="queued"||row.QueueId.Length is 0 or >160||row.Text!=""||entries.Count>=128)return null;
         string digest=Fingerprint(JsonSerializer.SerializeToElement(input,Json.Options));
         if(digest=="")return null;
-        var entry=new Entry(row,digest,timer,epoch,steer);
+        var entry=new Entry(row,digest,timer,epoch,steer,desktopFirst);
         return entries.TryAdd(row.Id,entry)?entry:null;
     }
     internal Entry? Find(string id)=>entries.GetValueOrDefault(id);
@@ -82,10 +88,10 @@ internal sealed partial class CodexEngine
     {
         try{checkQueue.Release();}catch(SemaphoreFullException){/* Check already requested. */}
     }
-    private void TrackDirect(string id,string client,Folder f,string actor,bool remote,string key,string turn,object[] inputs,bool steer)
+    private void TrackDirect(string id,string client,Folder f,string actor,bool remote,string key,string turn,object[] inputs,bool steer,bool desktopFirst=false)
     {
         var row=QueuedInputs.Direct(client,actor,f,id,remote,key,turn,Json.Now);
-        if(trackedInputs.Track(row,inputs,false,Volatile.Read(ref revision),steer)!=null)SignalQueue();
+        if(trackedInputs.Track(row,inputs,false,Volatile.Read(ref revision),steer,desktopFirst)!=null)SignalQueue();
     }
     private bool Live(QueuedInputs.Entry entry)=>trackedInputs.Find(entry.Row.Id)==entry&&
         entry.Revision==Volatile.Read(ref revision)&&Json.Now-entry.Row.Sent<QueuedInputs.Lifetime&&CanDeliver(entry.Row)&&

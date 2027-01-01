@@ -77,6 +77,8 @@ internal sealed partial class CodexEngine
         var stop=stopQuestions.Token;
         bool Valid()=>StillQueued(job);
         if(!Valid()||localWriters.ContainsKey(id))return;
+        if(await OfferToDesktop(job,stop))return;
+        if(!Valid()||localWriters.ContainsKey(id)||RecentlyActive(job))return;
         await using var writer=new CodexRpc();
         var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var ended=new SemaphoreSlim(0);

@@ -122,6 +122,8 @@ export function Desktop({pc,state,page,go,children,usbBusy,light,theme,choose,op
   <GroupTitle>Codex trên điện thoại</GroupTitle>
   {monitorDesign}
   <Row icon={<Conversation/>} color="violet" title="Hội thoại và dự án" action={()=>go('projects')}/>
+  {state.desktopRuntime&&<Row icon={<Monitor/>} color="green" title="Ưu tiên Codex Desktop" sub="Tin gửi tay có thể mở chat trên PC. Lịch hẹn vẫn chạy nền."
+    end={<Switch label="Ưu tiên Codex Desktop" value={!!pc.desktopFirst} set={v=>setting('desktopFirst',v)}/>}/>}
   <Row icon={<MessageCircleQuestion/>} color="blue" title="Câu hỏi từ Codex Desktop" sub={pc.library?undefined:'Bật đồng bộ trong Dự án'} end={<Switch label="Câu hỏi từ Codex Desktop" disabled={!pc.library} value={pc.library&&pc.desktopQuestions} set={v=>setting('desktopQuestions',v)}/>}/>
   {state.pending.length>0&&<Button className="thin full" onClick={()=>openReply()}><MessageCircleQuestion/>{state.pending.length} yêu cầu chờ phản hồi<ChevronRight/></Button>}
  </div>

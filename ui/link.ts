@@ -5,7 +5,7 @@ export interface Project {id:string;name:string;write:boolean;path?:string}
 export interface Model {id:string;name:string;efforts:string[];effort:string;default:boolean;tiers?:string[];tier?:string}
 export interface Question {id:string;text:string;secret:boolean;options:string[];descriptions?:string[];header?:string}
 export interface Approval {thread:string;project:string;ticket:string;type:string;reason:string;detail:string;canAccept:boolean;questions:Question[];title?:string;source?:"desktop"|"link";created?:number;next?:boolean}
-export interface State {deliveryReceipts?:boolean;parallelChats?:boolean;turnModes?:boolean;desktopModes?:boolean;threadJobs?:boolean;desktopRuntime?:boolean;desktopActive?:string[];library?:boolean;libraryReady?:boolean;revision?:number;status:string;error:string;models:Model[];active:{thread:string;turn:string;project:string;started:number}[];projects:Project[];pending:Approval[]}
+export interface State {desktopFirst?:boolean;desktopHandoff?:boolean;openingAfter?:string[];deliveryReceipts?:boolean;parallelChats?:boolean;turnModes?:boolean;desktopModes?:boolean;threadJobs?:boolean;desktopRuntime?:boolean;desktopActive?:string[];library?:boolean;libraryReady?:boolean;revision?:number;status:string;error:string;models:Model[];active:{thread:string;turn:string;project:string;started:number}[];projects:Project[];pending:Approval[]}
 export interface Sample {n:number;avg:number;min:number;max:number;p50:number;p95:number;at:number;via:string}
 export interface Peer {boundInternet?:boolean;name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
 export type PowerAction='lock'|'sleep'|'restart'|'shutdown'
@@ -22,7 +22,7 @@ export interface Trusted {audio?:boolean;screenshot?:boolean;held?:AccessKey[];d
 export interface PC {
   accessRequest?:{ticket:string;key:AccessKey;name:string;via:string;expires:number}
   remote?:Remote;power?:Countdown
-  desktopQuestions:boolean;monitorDesign?:DeskDesign;shareMonitor?:boolean;shareNowPlaying?:boolean;shareQuota:boolean;library:boolean
+  desktopQuestions:boolean;desktopFirst?:boolean;monitorDesign?:DeskDesign;shareMonitor?:boolean;shareNowPlaying?:boolean;shareQuota:boolean;library:boolean
   name:string;version:string;lan:boolean;usb:boolean;paused:boolean;minimize:boolean;folders:Project[];recent:string[]
   paired:Trusted[]
   network:{host:string;until:number;addresses:{ip:string;name:string}[];links:Peer[];lanError:string;usbError:string

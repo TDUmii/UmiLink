@@ -131,7 +131,7 @@ internal sealed class CodexRpc : IDisposable,IAsyncDisposable
     }
     private static void Stop(Process p)
     {
-        try { if (!p.HasExited) { p.StandardInput.Close(); if (!p.WaitForExit(650)) p.Kill(true); } }
+        try { if (!p.HasExited) { p.StandardInput.Close(); if (!p.WaitForExit(650)) {p.Kill(true);p.WaitForExit(1500);} } }
         catch { }
         p.Dispose();
     }
@@ -154,7 +154,13 @@ internal sealed class CodexRpc : IDisposable,IAsyncDisposable
             process.StandardInput.Close();
             using var timeout=new CancellationTokenSource(650);
             try{await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);}
-            catch(OperationCanceledException){if(!process.HasExited)process.Kill(true);}
+            catch(OperationCanceledException){
+                if(!process.HasExited){
+                    process.Kill(true);
+                    using var killed=new CancellationTokenSource(1500);
+                    await process.WaitForExitAsync(killed.Token).ConfigureAwait(false);
+                }
+            }
         }catch(Exception){/* Same best-effort shutdown as the synchronous path. */}
     }
 }

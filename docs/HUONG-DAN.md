@@ -369,9 +369,22 @@ Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im 
 3. Vuốt sang phải trên điện thoại. Chọn **Dự án** hoặc **Gần đây**, chạm tên chat đang dùng. Với quyền dùng chat PC, bạn có thể gửi thẳng và mở bộ chọn mô hình ở đầu màn hình. Để trả lời biểu mẫu, dùng **Cần phản hồi**.
 4. Khi chat rảnh, PC chuyển tin vào đúng cuộc trò chuyện. Khi chat đang chạy hoặc còn câu hỏi, bạn có thể chọn cách gửi ngay phía trên ô soạn tin.
 
+### Chuyển chat về Codex PC
+
+Từ 1.16.0, trên Windows vào **Umi Link → Tổng quan → Ưu tiên Codex Desktop**. Công tắc này mặc định tắt. Chỉ bật khi bạn đồng ý để tin gửi tay từ thiết bị có **Toàn quyền Codex** đưa cửa sổ Codex lên trước, kể cả khi bạn nhắn qua Internet.
+
+- **Trên PC** ưu tiên mở đúng chat rảnh, chat mới hoặc chat song song trong Codex Desktop. Bạn có thể đọc trên điện thoại và tiếp tục trong cùng chat trên máy tính. Nếu Desktop chưa nhận tin hoặc Windows đang khóa, Umi Link kiểm tra lại hàng đợi rồi chạy nền khi có thể. Không cần gửi lại.
+- **Chạy nền** giữ nguyên cửa sổ PC. Chạm tên chế độ trên ô nhập để đổi. Ứng dụng nhớ lựa chọn cho từng PC. Lịch hẹn luôn chạy nền. Tin bổ sung vào lượt đang chạy vẫn đến đúng lượt.
+
+Codex chỉ cho một ứng dụng điều khiển một chat tại một thời điểm. Nếu PC báo **Đang mở trong ứng dụng khác**, hãy mở đúng chat trong Umi Link. Khi thấy **Chạy nền**, bạn có thể tiếp tục nhắn ở đây trong khi chờ.
+
+1. Trên Windows, bấm **Chạy nền** hoặc mũi tên **Mở trong Codex Desktop** ở đầu chat. Chọn **Mở khi xong** để giữ công việc đang chạy. Chọn lại **Hủy mở khi xong** để bỏ yêu cầu mở cửa sổ.
+2. Nếu cần dùng Codex Desktop ngay và chấp nhận kết thúc lượt, chọn **Dừng và mở ngay**. Thao tác này cũng dừng câu hỏi chưa trả lời. Nội dung đã lưu vẫn nằm trong cùng chat. Umi Link không tự nhắn tiếp.
+3. Trên điện thoại, chạm **Chạy nền** để xem cách tiếp tục trên PC. Bạn có thể đợi hoặc chọn **Dừng để chuyển**. Sau khi lượt kết thúc, nếu cảnh báo trên PC vẫn còn, bấm **Thử lại** trong Codex. Không cần tạo nhánh.
+
 ### Chat song song và bổ sung
 
-Cập nhật cả hai máy lên 1.15.1 và cấp **Toàn quyền Codex** cho điện thoại tin cậy. Khi chat bận, điện thoại chọn **Chat song song** mặc định. Mỗi PC nhớ riêng lựa chọn gần nhất.
+Cập nhật cả hai máy lên 1.16.0 và cấp **Toàn quyền Codex** cho điện thoại tin cậy. Khi chat bận, điện thoại chọn **Chat song song** mặc định. Mỗi PC nhớ riêng lựa chọn gần nhất.
 
 - **Chat song song** mở một hội thoại khác trong cùng thư mục. Codex kế thừa lịch sử đến lượt hoàn tất gần nhất, bỏ qua lượt đang chạy và câu hỏi còn mở. Nếu đây là lượt đầu tiên, chat mới bắt đầu với tin bạn vừa viết. Hãy ghi rõ việc cần làm nếu có chi tiết chỉ xuất hiện trong lượt đang chạy. Nhấn **Chat gốc** để quay lại. Hai chat có thể cùng sửa tệp trong cùng thư mục, nên giao các việc độc lập và tránh để hai bên sửa cùng một tệp.
 - Khi có mạng lại, điện thoại kiểm tra kết quả của đúng lần gửi. Nếu bạn vẫn ở chat gốc, ứng dụng mở chat mới khi PC xác nhận. Nếu bạn đã chuyển chat hoặc đang viết tin khác, bấm **PC đã nhận tin · Mở chat** để xem kết quả. Sau khi nút này ẩn, bạn có thể tìm lại chat trong **Gần đây**.
@@ -380,7 +393,7 @@ Cập nhật cả hai máy lên 1.15.1 và cấp **Toàn quyền Codex** cho đi
 
 ### Khi chọn Bổ sung
 
-**Khi tin còn chờ**, Umi Link kiểm tra lại cả sau khi bạn trả lời. Từ Windows 1.10.2, tin gửi tay từ Umi Link có thể đánh thức chat rảnh trong nền. Nếu Desktop giữ lượt hiện tại, Umi Link chỉ tự bấm **Chuyển hướng** khi đúng cửa sổ ở trước cùng, đã ngừng gõ, không có bản nháp và nhận diện được đúng hàng. Umi Link không tự chuyển cửa sổ hay đổi chat.
+**Khi tin còn chờ**, Umi Link kiểm tra lại cả sau khi bạn trả lời. Từ Windows 1.10.2, tin gửi tay từ Umi Link có thể đánh thức chat rảnh trong nền. Nếu Desktop giữ lượt hiện tại, Umi Link chỉ tự bấm **Chuyển hướng** khi đúng cửa sổ ở trước cùng, đã ngừng gõ, không có bản nháp và nhận diện được đúng hàng. Thao tác bổ sung này không tự chuyển cửa sổ hay đổi chat.
 
 Nếu PC đang hiển thị đúng chat sau một ứng dụng khác, chạm **Chuyển hướng** cạnh tin đầu hàng đợi, kiểm tra nội dung rồi chọn **Chuyển hướng ngay**. Thao tác có thể đưa Codex lên trước. Cần PC mở khóa, cửa sổ không bị thu nhỏ và nút trực tiếp **Chuyển hướng** hoặc **Steer** khả dụng. Nếu thiếu điều kiện, hãy để tin chờ. Nút chỉ dành cho tin của thiết bị gửi, còn khớp với lượt ban đầu và được Umi Link theo dõi. Không cần gõ lại tin.
 
