@@ -1,19 +1,468 @@
-name: Check the public Windows installer
+name: Check Umi Link on clean Android
 on:
   workflow_dispatch:
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  install:
-    if: github.repository == 'TDUmii/UmiLink' && github.ref == 'refs/heads/main'
-    runs-on: windows-2025
-    timeout-minutes: 12
+  android:
+    if: github.repository == 'TDUmii/UmiLink' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Verify downloads and run the installed app with a fresh profile
-        env:
-          UMI_CI_RUNNER: ${{ runner.environment }}
-        shell: pwsh
-        run: ./scripts/test-clean-windows.ps1
+      - name: Verify the public APK and its publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 3 'https://github.com/TDUmii/UmiLink/releases/download/v1.17.1/UmiLink.apk' -o UmiLink.apk
+          echo 'ae7c2fb105427b8612f9baad6f90895506ce1d96e3629cbe343c137c4b2d5670  UmiLink.apk' | sha256sum --check
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$bt/apksigner" verify --verbose --print-certs UmiLink.apk > "$RUNNER_TEMP/cert.txt"
+          grep -Fq 'SHA-256 digest: baa3e4b042cf300e4b30353c72d04a26427dac0d4eb9d7db2f8b069e4d37ea08' "$RUNNER_TEMP/cert.txt"
+          grep -Eq 'Verified using v[23] scheme .*: true' "$RUNNER_TEMP/cert.txt"
+          "$bt/aapt2" dump badging UmiLink.apk > "$RUNNER_TEMP/apk-manifest.txt"
+          grep -F "name='vn.umi.codexlink' versionCode='11701' versionName='1.17.1'" "$RUNNER_TEMP/apk-manifest.txt"
+          echo 'Downloaded APK signature and manifest verified'
+      - name: Boot a fresh Android 15 device and test first launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+          fi
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/empty-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          img='system-images;android-35;default;x86_64'
+          sdkmanager --install 'emulator' 'platform-tools' 'platforms;android-35' "$img" > "$RUNNER_TEMP/install-sdk.log" || { tail -c 1500 "$RUNNER_TEMP/install-sdk.log"; exit 1; }
+          echo no | avdmanager create avd -n FirstRun -k "$img"
+          adb start-server
+          emulator -avd FirstRun -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics -camera-back none -camera-front none -cores 2 -memory 2048 > "$RUNNER_TEMP/boot.log" 2>&1 &
+          emu_pid=$!
+          export ANDROID_SERIAL=emulator-5554
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 110); do
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+            if ! kill -0 "$emu_pid" 2>/dev/null; then echo 'AVD exited'; grep -Ei 'error|fail|fatal' "$RUNNER_TEMP/boot.log" | tail -10; exit 1; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell wm size 900x1800
+          adb shell wm density 360
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          if adb shell pm list packages | grep -q 'vn.umi.codexlink'; then exit 1; fi
+          adb install UmiLink.apk
+          path=$(adb shell pm path vn.umi.codexlink | head -1 | sed 's/^package://' | tr -d '\r')
+          test "$(adb shell sha256sum "$path" | cut -d ' ' -f1)" = ae7c2fb105427b8612f9baad6f90895506ce1d96e3629cbe343c137c4b2d5670
+          adb shell svc wifi enable
+          for round in $(seq 1 12); do
+            if adb shell ip -4 addr show wlan0 | grep -q 'inet '; then echo 'Virtual Wi-Fi ready'; break; fi
+            if [[ "$round" == 3 ]]; then adb shell cmd wifi connect-network AndroidWifi open || true; fi
+            sleep 2
+          done
+          adb shell ip -4 addr show wlan0 | awk '/inet /{print "IPv4 available on virtual Wi-Fi"}'
+          adb shell am start -W -n vn.umi.codexlink/.MainActivity
+          sleep 8
+          adb shell wm dismiss-keyguard
+          adb shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=' | head -2 || true
+          adb shell pidof vn.umi.codexlink
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          sdk="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p classes
+          cat > AndroidManifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="qa.umilink.firstlaunch">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+            <application android:allowBackup="false" android:label="First launch check"/>
+            <instrumentation android:name=".FirstLaunch" android:targetPackage="qa.umilink.firstlaunch"/>
+          </manifest>
+          XML
+          cat > FirstLaunch.java <<'JAVA'
+          package qa.umilink.firstlaunch;
+          import android.app.Instrumentation;
+          import android.app.UiAutomation;
+          import android.os.Bundle;
+          import android.os.SystemClock;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          import android.accessibilityservice.AccessibilityServiceInfo;
+          import android.graphics.Rect;
+          import android.view.MotionEvent;
+          import android.view.InputDevice;
+          public final class FirstLaunch extends Instrumentation {
+              private UiAutomation ui;
+              private final String app="vn.umi.codexlink";
+              private int count;
+              private boolean linked, initial, saved, existingSheet;
+              private Rect button, notification;
+              private AccessibilityNodeInfo pairAction;
+              private String mode="";
+              private final StringBuilder trace=new StringBuilder();
+              private AccessibilityNodeInfo find(AccessibilityNodeInfo n,String text,boolean input){
+                  if(n==null)return null;
+                  String pkg=String.valueOf(n.getPackageName());
+                  String label=String.valueOf(n.getText())+" "+n.getContentDescription()+" "+n.getHintText();
+                  if(n.isVisibleToUser()&&(app.equals(pkg)||"com.android.systemui".equals(pkg))){
+                      if((input&&n.isEditable())||(!input&&label.contains(text)&&label.length()<120))return n;
+                      if(trace.length()<265&&app.equals(pkg)){
+                          String simple=label.replace("null","").replaceAll("[A-Za-z0-9_-]{12,}","#").replaceAll("[0-9]{3,}","#").trim();
+                          if(simple.length()>0)trace.append(simple.substring(0,Math.min(26,simple.length()))).append(" / ");
+                      }
+                  }
+                  for(int i=0;i<n.getChildCount();i++){AccessibilityNodeInfo hit=find(n.getChild(i),text,input);if(hit!=null)return hit;}
+                  return null;
+              }
+              private AccessibilityNodeInfo waitFor(String text,boolean input){
+                  for(int i=0;i<44;i++){
+                      SystemClock.sleep(420);ui.clearCache();trace.setLength(0);
+                      AccessibilityNodeInfo hit=find(ui.getRootInActiveWindow(),text,input);
+                      if(hit!=null)return hit;
+                  }
+                  throw new IllegalStateException("waiting for "+text);
+              }
+              private void hit(String text){
+                  AccessibilityNodeInfo target=waitFor(text,false);
+                  Rect r=new Rect();target.getBoundsInScreen(r);
+                  if(r.isEmpty())throw new IllegalStateException("no bounds "+text);
+                  if(!target.isClickable()||!target.performAction(AccessibilityNodeInfo.ACTION_CLICK))tap(r); SystemClock.sleep(1100);
+              }
+              private void enter(String value){
+                  AccessibilityNodeInfo n=waitFor("field",true);
+                  n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                  Bundle b=new Bundle();b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value);
+                  if(!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,b))throw new IllegalStateException("text entry");
+                  SystemClock.sleep(580);
+              }
+              private boolean exercise(){
+                  if("match".equals(mode)){hit("Hai mã trùng nhau");return true;}
+                  if("notice".equals(mode)){hit("Codex đã làm xong");return true;}
+                  if("focus".equals(mode)){
+                      AccessibilityNodeInfo field=waitFor("message",true);
+                      field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                      field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                      SystemClock.sleep(1100);
+                      return true;
+                  }
+                  if("commands".equals(mode)){
+                      hit("Chọn kỹ năng Codex");hit("Demo skill");
+                      AccessibilityNodeInfo field=waitFor("field",true);
+                      if(!String.valueOf(field.getText()).contains("$demo-skill"))throw new IllegalStateException("missing token");
+                      return true;
+                  }
+                  if("pick-file".equals(mode)){hit("notes.txt");return true;}
+                  if("pick-folder".equals(mode)){hit("Drafts");return true;}
+                  if("pick-app".equals(mode)){hit("Demo calendar");return true;}
+                  if("pick-plugin".equals(mode)){hit("Demo extension");return true;}
+                  if("send-checked".equals(mode)){
+                      String text=String.valueOf(waitFor("field",true).getText());
+                      for(String token:new String[]{"$demo-skill","@notes.txt","@Drafts/","$demo-calendar","@demo-extension"})
+                          if(!text.contains(token))throw new IllegalStateException("Missing chosen "+token);
+                      hit("Gửi tin nhắn");return true;
+                  }
+                  return openSheet();
+              }
+              @Override public void onCreate(Bundle args) {super.onCreate(args);mode=args==null?"":args.getString("mode","");start();}
+              private void scan(AccessibilityNodeInfo node) {
+                  if (node==null || count++>900) return;
+                  String pkg=String.valueOf(node.getPackageName());
+                  String label=node.getText()+" "+node.getContentDescription();
+                  if(pkg.endsWith(".permissioncontroller") && (""+node.getViewIdResourceName()).endsWith("permission_deny_button")) {
+                      notification=new Rect();node.getBoundsInScreen(notification);
+                  }
+                  if(app.equals(pkg)) {
+                      if (label.contains("Kết nối với PC") || label.contains("Ghép lần đầu qua"))initial=true;
+                      if (label.contains("Đã kết nối") || label.contains("Đã ghi nhớ"))linked=true;
+                      if (label.contains("Chọn máy tính") || label.contains("Đã ghép"))saved=true;
+                      if (label.contains("Ghép với máy tính") || label.contains("Tạo mã mới"))existingSheet=true;
+                      if (label.contains("Mã ghép và QR") && node.isVisibleToUser()) {
+                          Rect r=new Rect();node.getBoundsInScreen(r);
+                          if(!r.isEmpty()){
+                              if(node.isClickable()){pairAction=node;button=r;}
+                              else if(button==null)button=r;
+                          }
+                      }
+                  }
+                  for(int i=0;i<node.getChildCount();i++)scan(node.getChild(i));
+              }
+              private void tap(Rect r) {
+                  long at=SystemClock.uptimeMillis();
+                  for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}){
+                      MotionEvent e=MotionEvent.obtain(at,SystemClock.uptimeMillis(),action,r.centerX(),r.centerY(),0);
+                      e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                      if(!ui.injectInputEvent(e,true))throw new IllegalStateException("test tap failed");
+                      e.recycle();SystemClock.sleep(60);
+                  }
+              }
+              private boolean openSheet() {
+                  for(int tries=0;tries<34;tries++){
+                      SystemClock.sleep(500);
+                      ui.clearCache();
+                      AccessibilityNodeInfo top=ui.getRootInActiveWindow();
+                      if(top==null)continue;
+                      count=0;button=null;notification=null;pairAction=null;
+                      initial=linked=saved=existingSheet=false;
+                      scan(top);
+                      if(notification!=null){tap(notification);continue;}
+                      if(!app.equals(String.valueOf(top.getPackageName())))continue;
+                      if(initial && !linked && !saved && !existingSheet && button!=null){
+                          SystemClock.sleep(550);
+                          if(pairAction==null || !pairAction.performAction(AccessibilityNodeInfo.ACTION_CLICK))tap(button);
+                          SystemClock.sleep(1200);
+                          return true;
+                      }
+                  }
+                  return false;
+              }
+              @Override public void onStart(){
+                  Bundle result=new Bundle();boolean clicked=false;
+                  try {
+                      ui=getUiAutomation();
+                      AccessibilityServiceInfo info=ui.getServiceInfo();
+                      info.flags|=AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+                      ui.setServiceInfo(info);
+                      clicked=exercise();
+                  }catch(Throwable error){result.putString("failureType",error.getClass().getName()+" "+error.getMessage()+" "+trace.toString());}
+                  result.putString("summary","unpairedButtonPressed="+clicked+" initial="+initial+" linked="+linked+" saved="+saved+" sheetWasAlreadyOpen="+existingSheet);
+                  finish(clicked?-1:0,result);
+              }
+          }
+          JAVA
+          javac -encoding UTF-8 -source 8 -target 8 -cp "$sdk" -d classes FirstLaunch.java
+          "$bt/d8" --min-api 28 --lib "$sdk" --output . classes/qa/umilink/firstlaunch/*.class
+          "$bt/aapt2" link -I "$sdk" --manifest AndroidManifest.xml -o helper.apk
+          zip -q -j helper.apk classes.dex
+          "$bt/zipalign" -f 4 helper.apk aligned.apk
+          export EPHEMERAL_PASS=$(openssl rand -hex 18)
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test-only.jks" -alias qa -storepass:env EPHEMERAL_PASS -keypass:env EPHEMERAL_PASS -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Ephemeral Android QA"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/test-only.jks" --ks-pass env:EPHEMERAL_PASS --out probe.apk aligned.apk
+          unset EPHEMERAL_PASS
+          adb install -t probe.apk
+          npm install --ignore-scripts --no-audit --no-fund --no-save jsqr@1.4.0 pngjs@7.0.0
+          cat > check-screen.cjs <<'JS'
+          const jsQR=require('jsqr'), {PNG}=require('pngjs');
+          const {execFileSync}=require('node:child_process');
+          const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+          const adb=(...args)=>execFileSync('adb',args,{maxBuffer:18*1024*1024,timeout:45000});
+          function readCode(){
+            const screen=PNG.sync.read(adb('exec-out','screencap','-p'));
+            return jsQR(new Uint8ClampedArray(screen.data),screen.width,screen.height)?.data;
+          }
+          async function verify(){
+            if(readCode())throw new Error('Unexpected QR before requesting a code');
+            const action=adb('shell','am','instrument','-w','qa.umilink.firstlaunch/.FirstLaunch').toString();
+            console.log(action.trim());
+            if(!action.includes('unpairedButtonPressed=true')||!action.includes('INSTRUMENTATION_CODE: -1'))throw new Error('Fresh phone did not offer pairing');
+            let payload;
+            for(let i=0;i<8 && !payload;i++){await wait(600);payload=readCode()}
+            if(!payload)throw new Error('Displayed QR is not readable');
+            const fields=payload.split('|');
+            if(fields.length!==4 || fields[0]!=='UMILINK2' || !/^[A-F0-9]{64}$/.test(fields[2])||!/^\d{13}$/.test(fields[3]))throw new Error('QR format is incorrect');
+            const wlan=adb('shell','ip','-4','addr','show','wlan0').toString();
+            if(!wlan.includes('inet '+fields[1]+'/')||!/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(fields[1]))throw new Error('Pairing address mismatch');
+            const remaining=Number(fields[3])-Number(adb('shell','date','+%s').toString().trim())*1000;
+            if(!(remaining>50000&&remaining<=121000))throw new Error('Pairing validity out of range');
+            console.log('Fresh pairing screen: QR format, local Wi-Fi address and two-minute lifetime verified');
+            return fields[2];
+          }
+          (async()=>{
+            const first=await verify();
+            adb('shell','am','force-stop','vn.umi.codexlink');
+            adb('shell','am','start','-W','-n','vn.umi.codexlink/.MainActivity');
+            await wait(5500);
+            const second=await verify();
+            if(first===second)throw new Error('Repeated pairing code binding');
+            console.log('CLEAN_ANDROID_OK Android=15 APK=1.17.1 source=public preinstalled=false personal_account=false pairing_screen=true QR_verified_twice=true distinct_bindings=true');
+          })().catch(e=>{console.error(e.message.slice(0,160));process.exitCode=1});
+          JS
+          node check-screen.cjs
+          adb shell pidof vn.umi.codexlink
+          openssl req -x509 -newkey rsa:2048 -nodes -subj '/CN=Android QA only' -keyout test-only.key -out test-only.crt -days 1 2>/dev/null
+          cat > preflight.cjs <<'JS'
+          // Isolated Android 15 loopback fixture. No external service or user data.
+          const tls=require('node:tls'), crypto=require('node:crypto'), fs=require('node:fs');
+          const {execFile}=require('node:child_process');
+          const {promisify}=require('node:util'),exec=promisify(execFile);
+          const wait=ms=>new Promise(r=>setTimeout(r,ms));
+          const adb=async(...args)=>(await exec('adb',args,{maxBuffer:1024*1024*12,timeout:65000})).stdout;
+          const shell=(...args)=>adb('shell',...args);
+          const hash=buf=>crypto.createHash('sha256').update(buf).digest('hex').toUpperCase();
+          const cert=fs.readFileSync('test-only.crt'),key=fs.readFileSync('test-only.key');
+          const pin=hash(new crypto.X509Certificate(cert).raw),host=pin.slice(0,24);
+          const project='demo',thread=crypto.randomUUID(),epoch=crypto.randomBytes(12).toString('hex'),turn=crypto.randomUUID();
+          const name='Test Station',pkg='vn.umi.codexlink';
+          const stamp=()=>Date.now();
+          const projectInfo={id:project,name:'FixtureProjectPrivate',write:false};
+          const model={id:'fixture',name:'Test',default:true,efforts:['medium'],effort:'medium',tiers:[],tier:'default'};
+          const state={kind:'state',status:'ready',error:'',library:true,libraryReady:true,projects:[projectInfo],models:[model],active:[],pending:[],revision:1,desktopModes:true,composerHints:true,completions:{epoch,through:0,items:[]}};
+          const controls={kind:'controls',host,desktopChat:true,power:false,registered:false,remote:false,busy:false,pending:null};
+          const row={id:thread,group:project,project,title:'FinishTargetPrivate',updated:stamp(),model:'',own:true,pinned:false,position:1000,section:'',sectionName:''};
+          let verifying=false,live,paired=false,gotSync=false,afterTap=false,read=0,submitted=0;
+          let submittedText=false;const hints=[],data=e=>Buffer.from(JSON.stringify(e));
+          const send=(s,e)=>{if(s&&!s.destroyed){const body=data(e),size=Buffer.alloc(4);size.writeUInt32BE(body.length);s.write(Buffer.concat([size,body]));}};
+          function respond(s,p){
+            const rid=p.rid,op=p.op; if(["probe","connect","pairAck","sync","composerHints","read"].includes(op))console.log("fixture-op",op);
+            if(op==='probe')return send(s,{kind:'offer',id:host,name,pair:true,trusted:paired});
+            if(op==='connect'){
+              if(p.host!==host||!p.pairAck)throw Error('Wrong local handshake');
+              if(!paired){verifying=true;send(s,{kind:'verify',both:true,name});send(s,{kind:'pcReady'});}
+              else send(s,{kind:'welcome',id:host,name,via:'usb'});
+            }
+            if(op==='pairAck'){
+              const kid=hash(s.getPeerCertificate().raw);
+              if(p.code!==hash('UmiLink/1|'+pin+'|'+kid).slice(0,8))throw Error('Pair code mismatch');
+              paired=true;send(s,{kind:'welcome',id:host,name,via:'usb'});
+              console.log('USB pairing validated by both devices');
+            }
+            if(op==='sync'&&paired){
+              gotSync=true;live=s;send(s,state);send(s,controls);
+              send(s,{kind:'desktopPolicy',shareQuota:false,view:false,input:false});
+            }
+            if(op==='library')send(s,{kind:'library',rid,groups:[{id:project,name:projectInfo.name,project,pinned:false}],sections:[],archived:false,revision:1,append:false,rows:[row],cursor:''});
+            if(op==='list')send(s,{kind:'list',rid,project,rows:[row],cursor:''});
+            if(op==='read'){
+              if(p.thread===thread&&p.project===project&&afterTap)read++;
+              send(s,{kind:'history',rid,project,thread,own:true,append:false,cut:false,mark:'fixture',cursor:'',rows:[{role:'assistant',id:'result',text:'PrivateResultMarker',time:stamp()}]});
+            }
+            if(op==='composerHints'){
+              hints.push(p.source);
+              const items={files:[{kind:'file',key:'1'.repeat(32),token:'@notes.txt',label:'notes.txt',detail:'notes.txt'},{kind:'folder',key:'4'.repeat(32),token:'@Drafts/',label:'Drafts',detail:'Drafts/'}],skills:[{kind:'skill',key:'2'.repeat(32),token:'$demo-skill',label:'Demo skill',detail:'demo-skill'}],apps:[{kind:'app',key:'3'.repeat(32),token:'$demo-calendar',label:'Demo calendar',detail:'App'},{kind:'plugin',key:'5'.repeat(32),token:'@demo-extension',label:'Demo extension',detail:'Plugin'}]};
+              send(s,{kind:'composerHints',rid,project,source:p.source,items:items[p.source].filter(r=>r.label.toLowerCase().includes(p.query.toLowerCase()))});
+            }
+            if(op==='send'||op==='steer'){
+             submitted++;
+             const chosen=(p.references||[]).map(x=>x.kind+':'+x.key).sort();
+             const expected=['skill:'+'2'.repeat(32),'app:'+'3'.repeat(32),'plugin:'+'5'.repeat(32)].sort();
+             submittedText=p.thread===thread&&p.project===project&&p.text.trim().replace(/\s+/g,' ')==='$demo-skill @notes.txt @Drafts/ $demo-calendar @demo-extension'&&JSON.stringify(chosen)===JSON.stringify(expected);
+             send(s,{kind:'accepted',rid,thread,project,desktop:true});
+            }
+          }
+          const srv=tls.createServer({key,cert,requestCert:true,rejectUnauthorized:false},s=>{
+            let buf=Buffer.alloc(0);s.on('error',()=>{});
+            s.on('data',b=>{
+              buf=Buffer.concat([buf,b]);
+              while(buf.length>=4){const n=buf.readUInt32BE();if(n>1024*1024)throw Error('frame exceeded');if(buf.length<4+n)break;
+                const p=JSON.parse(buf.subarray(4,4+n).toString());buf=buf.subarray(4+n);respond(s,p);}
+            });
+          });
+          const deadline=async(test,title,tries=55)=>{for(let i=0;i<tries;i++){if(await test())return;await wait(450)}throw Error('Timed out: '+title)};
+          const step=async action=>{
+            const text=await shell('am','instrument','-w','-e','mode',action,'qa.umilink.firstlaunch/.FirstLaunch');
+            console.log(action,text.split('\n').filter(line=>line.includes('summary=')||line.includes('failureType=')).join(' ').slice(0,560));
+            if(!text.includes('INSTRUMENTATION_CODE: -1'))throw Error('UI failed: '+action);
+          };
+          const checkNotifications=async()=>{
+           const records=(await shell('dumpsys','notification','--noredact')).split('  Ranking Config')[0].split('NotificationRecord(');
+           if(records.some(v=>v.includes("id=7173")))console.log("notice title seen",records.some(v=>v.includes("Codex đã làm xong"))); const active=records.filter(v=>v.split('\n')[0].includes('pkg='+pkg)&&v.split('\n')[0].includes('id=7173')&&v.includes('Codex đã làm xong'));
+           if(active.some(v=>/FixtureProjectPrivate|FinishTargetPrivate|PrivateResultMarker/.test(v)))throw Error('Private details leaked');
+           return active.length;
+          };
+          (async()=>{
+           await new Promise((resolve,reject)=>srv.once('error',reject).listen(42761,'127.0.0.1',resolve));
+           setInterval(()=>send(live,{kind:'ping',id:stamp()}),1700);
+           await shell('am','force-stop',pkg);
+           await shell('pm','grant',pkg,'android.permission.POST_NOTIFICATIONS');
+           await adb('reverse','tcp:42761','tcp:42761');
+           await shell('am','start','-W','-n',pkg+'/.MainActivity');
+           await wait(7400);
+           const {PNG}=require('pngjs');
+           const screen=async()=>PNG.sync.read((await exec('adb',['exec-out','screencap','-p'],{encoding:'buffer',maxBuffer:26*1024*1024})).stdout);
+           async function primaryButton(){
+           for(let tries=0;tries<28;tries++){
+           await wait(940);
+            const {width,height,data}=await screen();
+            let top=0,bottom=0,max=0,first=-1,last=-1;
+            for(let y=Math.floor(height*0.25);y<height-65;y++){
+             let n=0;
+             for(let x=0;x<width;x+=3){
+              const p=4*(y*width+x),r=data[p],g=data[p+1],b=data[p+2];
+              if(b-r>34&&b-g>43&&b>164&&r>55&&g>43)n++;
+             }
+             if(n>width*0.146){
+              if(first===-1||y-last>10)first=y;
+              last=y;
+              if(last-first>max){max=last-first;top=first;bottom=last;}
+             }
+            }
+            if(max<29)continue;
+            console.log('Detected primary button on test screen',width,height,top,bottom);
+            return {x:Math.floor(width/2),y:Math.floor((top+bottom)/2),h:bottom-top};
+           }
+           throw Error('No primary button on isolated test screen');
+           }
+           const qr=await primaryButton();await wait(1750);
+           for(const shift of [2.74,2.4,3,2.1]){
+            await shell('input','tap',String(qr.x),String(Math.round(qr.y+shift*qr.h)));await wait(2100);
+            if(verifying)break;
+           }
+           await deadline(()=>verifying,'first connection after tapping the visible PC',9);
+           await wait(1900);const match=await primaryButton();
+           await shell('input','tap',String(match.x),String(match.y));await wait(1800);
+           if(!paired)await step('match');
+           await deadline(()=>paired&&gotSync,'authenticated sync');
+           await wait(1700);
+           await deadline(async()=> (await shell('dumpsys','activity','services',pkg)).includes('isForeground=true'),'foreground service',27);
+           if(await checkNotifications()!==0)throw Error('Old notification on first sync');
+           await shell('input','keyevent','KEYCODE_HOME');await wait(1300);
+           state.completions={epoch,through:1,items:[{project,thread,turn,sequence:1}]};
+           send(live,state);await wait(800);send(live,state);
+           await deadline(async()=>await checkNotifications()===1,'exactly one native notification',22);
+           console.log('NATIVE_COMPLETION_OK repeated_state=2 notifications=1 no_private_text=true');
+           await shell('cmd','statusbar','expand-notifications');await wait(1300);afterTap=true;
+           await step('notice');
+           await deadline(()=>read>0,'notification opens the intended pair and chat',36);
+           console.log('NOTIFICATION_TAP_OK matched_thread=true matched_project=true');
+           await wait(1200);await step('focus');await wait(600);
+           await shell('input','text','/skills');await wait(1450);await step('commands');
+           await deadline(()=>hints.includes('skills'),'native skill filter');
+           if(submitted!==0)throw Error('Unexpected submission from a picker');
+           console.log('MOBILE_PICKER_OK slash=true mention=true selected=true sent=0');
+           for(const [word,action] of [['not','pick-file'],['dra','pick-folder'],['cale','pick-app'],['exten','pick-plugin']]){
+              await step('focus');await wait(400);
+              await shell('input','keyevent','KEYCODE_MOVE_END');
+              await shell('input','text','%s@'+word);
+              await wait(1200);
+              let touched=false;
+              for(let trial=0;trial<6&&!touched;trial++){
+                const {width,height,data}=await screen();
+                let first=-1,last=-1,top=-1,bottom=-1;
+                for(let y=Math.floor(height*.21); y<height*.92; y++){
+                  let count=0;
+                  for(let x=0;x<width;x+=3){
+                    const i=(y*width+x)*4;
+                    if(Math.abs(data[i]-48)<3&&Math.abs(data[i+1]-49)<3&&Math.abs(data[i+2]-57)<3)count++;
+                  }
+                  if(count>width*.14){
+                    if(first<0||y-last>7)first=y;
+                    last=y;
+                    if(last-first>bottom-top){top=first;bottom=last;}
+                  }
+                }
+                if(bottom-top>height*.03&&bottom-top<height*.11){
+                  await shell('input','tap',String(Math.floor(width*.5)),String(Math.floor((top+bottom)/2)));
+                  console.log(action,'touch',top,bottom);
+                  await wait(950);touched=true;
+                }else await wait(420);
+              }
+              if(!touched)await step(action);
+              if(submitted!==0)throw Error('A picker auto-submitted');
+           }
+           await step('send-checked');
+           await deadline(()=>submitted===1,'one deliberate send',10);
+           if(!submittedText||submitted!==1)throw Error('Missing or changed project, file, folder or native references');
+           console.log('ANDROID_SELECTION_SEND_OK file=true folder=true skill=true app=true plugin=true autoSends=0 explicitSends=1');
+           await shell('am','force-stop',pkg);await adb('reverse','--remove','tcp:42761');
+           await wait(400);process.exit(0);
+          })().catch(async e=>{
+           console.error(e.message.slice(0,200));
+           if(process.env.CAPTURE_QA==='1'){
+            const screen=(await exec('adb',['exec-out','screencap','-p'],{encoding:'buffer',maxBuffer:26*1024*1024})).stdout.toString('base64');
+            for(let i=0;i<screen.length;i+=6000)console.log('QA-SCREEN '+screen.slice(i,i+6000));
+           }
+           await wait(1200);process.exit(1);
+          });
+
+          JS
+          node preflight.cjs
