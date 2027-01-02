@@ -12,6 +12,10 @@ internal sealed partial class DesktopActivity
 {
     private sealed record Entry(string Path,long Size,long Modified,string Turn);
     private readonly ConcurrentDictionary<string,Entry> known=new();
+    internal sealed record Completed(string Thread,string Turn,long At);
+    private readonly ConcurrentQueue<Completed> completed=new();
+    private long since=Json.Now;
+    internal bool TryFinished(out Completed? value)=>completed.TryDequeue(out value);
     private readonly object[] gates=Enumerable.Range(0,32).Select(_=>new object()).ToArray();
     private const int Block=65536,Overlap=2048;
     [GeneratedRegex(@"\A\{""timestamp"":""[^""]{10,45}"",(?:""ordinal"":\d+,)?""type"":""event_msg"",""payload"":\{""type"":""(task_started|task_complete|turn_aborted)""",RegexOptions.CultureInvariant)]
@@ -31,13 +35,35 @@ internal sealed partial class DesktopActivity
         var turn=Id().Match(prefix);
         return turn.Success?turn.Groups[1].Value:null;
     }
-    private static string Tail(FileStream file,long size,Entry? prior)
+    // A missing/inaccessible file, an abort and an empty active list are not
+    // success. Look for an explicit terminal marker, also for very fast turns
+    // whose start and end were written between two activity polls.
+    private static Completed? Completion(ReadOnlySpan<byte> line,string thread,long since)
+    {
+        var head=line[..Math.Min(Overlap,line.Length)];
+        if(head.IndexOf("\"task_complete\""u8)<0)return null;
+        var prefix=Encoding.UTF8.GetString(head);
+        var marker=Marker().Match(prefix);
+        if(!marker.Success||marker.Groups[1].Value!="task_complete")return null;
+        const string start="{\"timestamp\":\"";
+        int end=prefix.IndexOf('"',start.Length);
+        if(end<=start.Length||!DateTimeOffset.TryParse(prefix.AsSpan(start.Length,end-start.Length),System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal,out var stamp))return null;
+        long at=stamp.ToUnixTimeMilliseconds();
+        if(at<since||at>Json.Now+60000)return null;
+        int body=prefix.IndexOf("\"last_agent_message\"",StringComparison.Ordinal);
+        var match=Id().Match(body<0?prefix:prefix[..body]);
+        return match.Success?new(thread,match.Groups[1].Value,at):null;
+    }
+    private string Tail(FileStream file,long size,Entry? prior,string thread)
     {
         // Read back from the newest complete line. A partial write is retried
         // on the next file-stamp change; a cached answer only spans append.
         long floor=Math.Max(0,size-64L*1024*1024);
         if(prior!=null)floor=Math.Max(floor,prior.Size-Overlap);
         byte[] buffer=ArrayPool<byte>.Shared.Rent(Block+Overlap);
+        string? latest=null;
+        List<Completed>? finished=null;
         try{
             long stop=size;
             while(stop>floor){
@@ -50,15 +76,25 @@ internal sealed partial class DesktopActivity
                     int start=buffer.AsSpan(0,end).LastIndexOf((byte)'\n')+1;
                     if((from==0||start!=0)&&start<stop-from&&
                         (end<length||from+length!=size||end-start>=Overlap)){
-                        var life=Lifecycle(buffer.AsSpan(start,end-start));
-                        if(life!=null)return life;
+                        var line=buffer.AsSpan(start,end-start);
+                        var life=Lifecycle(line);
+                        if(life!=null){
+                            latest??=life;
+                            if(life==""&&(prior==null||from+end>=prior.Size)&&Completion(line,thread,since) is {} done)
+                                (finished??=[]).Add(done);
+                            if(prior==null||from+start<prior.Size||finished?.Count>=24)return latest;
+                        }
                     }
                     end=start-1;
                 }
                 stop=from;
             }
-            return prior?.Turn??"";
-        }finally{ArrayPool<byte>.Shared.Return(buffer,true);}
+            return latest??prior?.Turn??"";
+        }finally{
+            ArrayPool<byte>.Shared.Return(buffer,true);
+            if(finished!=null)for(int i=finished.Count-1;i>=0;i--)
+                if(completed.Count<512)completed.Enqueue(finished[i]);
+        }
     }
     internal string Inspect(string thread,string? path)
     {
@@ -72,18 +108,19 @@ internal sealed partial class DesktopActivity
                 if(prior!=null&&prior.Path==path&&prior.Modified==modified&&prior.Size==size)return prior.Turn;
                 if(prior!=null&&(prior.Path!=path||size<=prior.Size||modified<prior.Modified))prior=null;
                 using var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
-                string turn=Tail(input,size,prior);
+                string turn=Tail(input,size,prior,thread);
                 if(known.Count>500)known.Clear();
                 known[thread]=new(path,size,modified,turn);return turn;
             }
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException){return "";}
     }
-    internal void Clear()=>known.Clear();
+    internal void Clear(){since=Json.Now;known.Clear();completed.Clear();}
 }
 
 internal sealed partial class CodexEngine
 {
     private readonly DesktopActivity activity=new();
+    private readonly TurnCompletions completions=new();
     private volatile string[] desktopActive=[];
     private string DesktopTurn(string thread)=>activity.Inspect(thread,sessionFiles.GetValueOrDefault(thread));
     private async Task WatchDesktopActivity()
@@ -105,6 +142,13 @@ internal sealed partial class CodexEngine
                     if(before==Volatile.Read(ref revision)&&!desktopActive.SequenceEqual(live)){
                         desktopActive=live.ToArray();Broadcast?.Invoke(new{kind="desktopActivity",threads=desktopActive});
                     }
+                    bool changed=false;
+                    while(activity.TryFinished(out var row)){
+                        if(row==null||before!=Volatile.Read(ref revision)||!scopes.TryGetValue(row.Thread,out var project)||
+                            !roots.Contains(project)||!sessionFiles.ContainsKey(row.Thread)||localWriters.ContainsKey(row.Thread))continue;
+                        changed|=completions.Finish(project,row.Thread,row.Turn,row.At);
+                    }
+                    if(changed)Refresh();
                 }
             }catch(Exception){}
             try{await Task.Delay(DesktopMonitoring?.Invoke()==true?1200:4400,cancel);}catch(OperationCanceledException){return;}

@@ -73,6 +73,22 @@ public sealed class ManagementTests:IDisposable
         File.Delete(path);Assert.Equal("",watch.Inspect(id,path));
     }
     [Fact]
+    public void DesktopCompletionCursorEmitsOnlyExplicitCompletedTurns()
+    {
+        string path=Path.Combine(area.FullName,"completion.jsonl"),id=Id(),turn=Id();
+        string Mark(string type)=>JsonSerializer.Serialize(new{
+            timestamp=DateTime.UtcNow.ToString("O"),ordinal=11,type="event_msg",
+            payload=new{type,turn_attribution=new{},turn_id=turn}})+"\n";
+        var watch=new DesktopActivity();
+        File.WriteAllText(path,Mark("task_started")+Mark("task_complete"));
+        Assert.Equal("",watch.Inspect(id,path));
+        Assert.True(watch.TryFinished(out var done));
+        Assert.Equal(turn,done!.Turn);Assert.Equal(id,done.Thread);
+        Assert.False(watch.TryFinished(out _));
+        File.AppendAllText(path,Mark("turn_aborted"));
+        watch.Inspect(id,path);Assert.False(watch.TryFinished(out _));
+    }
+    [Fact]
     public void ExactReceiptUsesTheClientIdNotMessageText()
     {
         string id=Id(),turn=Id();

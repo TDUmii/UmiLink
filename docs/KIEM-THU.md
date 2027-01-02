@@ -1,4 +1,11 @@
-# Kiểm thử Umi Link 1.16.1
+# Kiểm thử Umi Link 1.17.0
+
+## Phiên bản 1.17.0
+
+- Dựng giao diện bằng `npm run build`, chạy `node --test tests/composer.test.mjs tests/media-native.test.mjs`. Kiểm tra cả bàn phím tiếng Việt, màn hình hẹp, đóng gợi ý, thu hồi quyền, đổi dự án, phục hồi bản nháp và mở thông báo. Kiểm thử Java dùng đồng hồ giả để kiểm tra mốc ngay trước, đúng và sau 2 giờ.
+- Chạy `dotnet test tests/UmiLink.Tests.csproj -c Release`. Xác nhận cùng tên tệp ở hai thư mục có hai mã chọn, dữ liệu riêng không lẫn vào gợi ý, mục đã tắt bị loại, lượt bị hủy không được báo xong và không báo lặp khi nhận lại cùng một lượt.
+- Chạy `node tests/schedule-codex.mjs 3 composer` trên Windows có Codex. Kịch bản dùng thư mục Codex tạm và máy chủ mô hình trên máy cục bộ. Xác nhận ứng dụng đọc đúng kỹ năng mẫu, chỉ gửi một tin, quyền sai bị từ chối và chỉ có một kết quả hoàn tất trong đúng chat.
+- Trên Android, cho phép thông báo, bật kết nối nền, tắt riêng **Báo khi cần phản hồi** và hoàn thành một yêu cầu từ PC. Kiểm tra thông báo ngoài ứng dụng, chạm mở đúng chat, đổi PC và kiểm tra không báo lại lịch sử. Kiểm tra thêm khi quyền thông báo bị chặn.
 
 ## Phiên bản 1.16.1
 

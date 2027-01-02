@@ -51,7 +51,7 @@ internal sealed class HostWindow : Window
     private readonly Forms.NotifyIcon tray;
     private readonly Shell bridge;
     private readonly Storage store;
-    private bool exit,ready,closed;
+    private bool exit,ready,closed,showUpdateOnReady;
     private bool booting;
     public HostWindow(Storage storage)
     {
@@ -72,10 +72,18 @@ internal sealed class HostWindow : Window
         menu.Items.Add("Thoát",null,(_,_)=>Quit());
         tray=new Forms.NotifyIcon {Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),Text="Umi Link · Codex",Visible=true,ContextMenuStrip=menu};
         tray.DoubleClick+=(_,_)=>ShowApp();
+        tray.BalloonTipClicked+=(_,_)=>{
+            if(closed)return;
+            showUpdateOnReady=!ready;
+            ShowApp();
+            if(!showUpdateOnReady)Post(new{kind="showUpdates"});
+        };
         bridge=new Shell(store,Post,action=>Dispatcher.BeginInvoke(()=>WindowAction(action)));
         bridge.UpdateAvailable+=version=>Dispatcher.BeginInvoke(()=>{
             if(closed||IsActive&&IsVisible&&WindowState!=WindowState.Minimized)return;
             tray.Text=Json.Limit("Umi Link · Đã có phiên bản "+version,62);
+            tray.ShowBalloonTip(9000,"Đã có Umi Link "+version,
+                "Bấm để xem bản cập nhật. Chỉ tải khi bạn chọn.",Forms.ToolTipIcon.Info);
         });
         Loaded+=async (_,_)=>{if(!booting){booting=true;await Boot();}};
         Closing+=(_,e)=>
@@ -172,7 +180,13 @@ internal sealed class HostWindow : Window
             web.WebMessageReceived+=async (_,e)=>
             {
                 if(e.Source!=Origin && e.Source!=Origin+"index.html")return;
-                try { using var doc=JsonDocument.Parse(e.WebMessageAsJson); ready=true; await bridge.Handle(doc.RootElement.Clone()); }
+                try {
+                    using var doc=JsonDocument.Parse(e.WebMessageAsJson);
+                    var packet=doc.RootElement.Clone();ready=true;await bridge.Handle(packet);
+                    if(showUpdateOnReady&&packet.Str("op")=="update"&&packet.Str("action")=="watch"){
+                        showUpdateOnReady=false;Post(new{kind="showUpdates"});
+                    }
+                }
                 catch(JsonException) {}
             };
             web.Navigate(Origin);

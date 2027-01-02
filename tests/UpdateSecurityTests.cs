@@ -68,8 +68,12 @@ public sealed class UpdateSecurityTests
         Assert.True(AppUpdates.Due(prefs,now,0));
         Assert.False(AppUpdates.Due(prefs with{CheckUpdates=false},now,0));
         Assert.False(AppUpdates.Announce(prefs with{CheckUpdates=false},current+2));
-        Assert.False(AppUpdates.Due(prefs with{LastUpdateCheck=now-43_199_999},now,0));
-        Assert.True(AppUpdates.Due(prefs with{LastUpdateCheck=now-43_200_000},now,0));
+        Assert.Equal(7_200_000L,AppUpdates.Interval);
+        Assert.True(AppUpdates.Due(prefs with{LastUpdateCheck=now-1},now,0));
+        Assert.False(AppUpdates.Due(prefs,now,now-7_199_999));
+        Assert.True(AppUpdates.Due(prefs,now,now-7_200_000));
+        Assert.True(AppUpdates.Due(prefs,now,now+1));
+        Assert.False(AppUpdates.Due(prefs with{CheckUpdates=false},now,0));
         Assert.False(AppUpdates.Due(prefs,now,now-60_000));
         Assert.True(AppUpdates.Due(prefs with{LastUpdateCheck=now+24*3600*1000L},now,0));
         var legacy=System.Text.Json.JsonSerializer.Deserialize<Prefs>("{\"checkUpdates\":false}",Json.Options)!;

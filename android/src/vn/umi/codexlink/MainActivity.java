@@ -38,7 +38,11 @@ public final class MainActivity extends Activity {
     boolean bridgeReady(){return ready&&!dead;}
     void pauseIfHidden(){if(!visible&&link!=null&&!alerts.holding())link.foreground(false);}
     void disconnectLink(){if(link!=null&&!dead)control.execute(()->link.action(Link.obj("op","disconnect")));}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(alerts!=null)alerts.tap(intent);}
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);setIntent(intent);
+        if(alerts!=null)alerts.tap(intent);
+        if(updates!=null)updates.tap(intent);
+    }
     private String imageRequest="",voiceRequest="";
     private void askVoice(String rid){
         if(!voiceRequest.isEmpty()||dead||!hasWindowFocus())return;
@@ -128,6 +132,7 @@ public final class MainActivity extends Activity {
         link=new Link(this,this::emit,alerts::packet,(session,msg)->ui.post(()->{if(!dead&&!deviceTools.locked()&&visible)powerAuth.request(link,session,msg);}));
         updates=new AppUpdates(this,link.budget);
         alerts.tap(getIntent());
+        updates.tap(getIntent());
         view.addJavascriptInterface(new Native(),"UmiAndroid");
         view.loadUrl(ORIGIN);
     }
@@ -162,11 +167,12 @@ public final class MainActivity extends Activity {
                         return;
                     }
                     if("update".equals(op)){
-                        ui.post(()->{if(isInteractive())updates.request(p.optString("action"),p.optBoolean("value"));});return;
+                        ui.post(()->{if(isInteractive())updates.request(p.optString("action"),p.optBoolean("value"),p.optString("version"));});return;
                     }
                     if("deviceTools".equals(op)){ui.post(()->deviceTools.handle(p));return;}
                     if("background".equals(op)){ui.post(()->alerts.background(p.optBoolean("value")));return;}
                     if("replyAlerts".equals(op)){ui.post(()->alerts.settings(p.optBoolean("value")));return;}
+                    if("finishAlerts".equals(op)){ui.post(()->alerts.finishSettings(p.optBoolean("value")));return;}
                     if("alertPermission".equals(op)){ui.post(()->alerts.openPermission());return;}
                     if("voice".equals(op)){ui.post(()->askVoice(p.optString("rid")));return;}
                     if("notices".equals(op)){

@@ -31,17 +31,29 @@ internal sealed class QueuedInputs
     // in place. Keep neither the text nor the JPEG while a question is open.
     internal static string Fingerprint(JsonElement input)
     {
-        if(input.ValueKind!=JsonValueKind.Array||input.GetArrayLength() is <1 or >2)return "";
+        if(input.ValueKind!=JsonValueKind.Array||input.GetArrayLength() is <1 or >10)return "";
         var first=input[0];
         string text=first.Str("text",24001),image="";
         if(first.Str("type")!="text"||text.Length is 0 or >24000||first.Values("text_elements").Any())return "";
-        if(input.GetArrayLength()==2){
+        int start=1;
+        if(input.GetArrayLength()>1&&input[1].Str("type")=="image"){
             var second=input[1];
             image=second.Str("url",1_000_024);
             if(second.Str("type")!="image"||!image.StartsWith("data:image/jpeg;base64,",StringComparison.Ordinal)||
                 image.Length>1_000_023||second.Str("fileId")!=""||second.Str("detail")!="")return "";
+            start++;
         }
-        var bytes=Json.Bytes(new[]{text,image});
+        if(input.GetArrayLength()-start>8)return "";
+        var parts=new List<string>{text,image};
+        for(int i=start;i<input.GetArrayLength();i++){
+            var entry=input[i];
+            string kind=entry.Str("type"),name=entry.Str("name",121),path=entry.Str("path",4097);
+            if(kind is not ("skill" or "mention")||name.Length is 0 or >120||path.Length is 0 or >4096||
+                (kind=="mention"?!(path.StartsWith("app://",StringComparison.Ordinal)||path.StartsWith("plugin://",StringComparison.Ordinal))
+                    :!path.EndsWith("SKILL.md",StringComparison.OrdinalIgnoreCase)))return "";
+            parts.Add(kind);parts.Add(name);parts.Add(path);
+        }
+        var bytes=Json.Bytes(parts);
         try{return Convert.ToHexString(SHA256.HashData(bytes));}
         finally{Array.Clear(bytes);}
     }

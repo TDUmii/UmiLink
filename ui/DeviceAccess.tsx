@@ -19,7 +19,7 @@ export function DevicePanel({phone:p,info,alerts,close}:{phone:Phone;info?:Devic
  return <Sheet title="Quyền và kết nối nền" close={close} icon={<ShieldCheck/>}>
   <div className="access-panel">
    <div className="access-summary"><span><Smartphone/>{info?.android?'Android '+info.android:'Android'}</span>{label('Chat cơ bản',true)}</div>
-   <p>Để nhận câu hỏi Codex khi chuyển ứng dụng, hãy bật kết nối nền và cho phép thông báo.</p>
+   <p>Để nhận câu hỏi và kết quả khi dùng ứng dụng khác, hãy bật kết nối nền và cho phép thông báo.</p>
    <GroupTitle extra={<button className="text-link" onClick={()=>action('status')}><RefreshCw/>Kiểm tra</button>}>Chạy nền</GroupTitle>
    <Row icon={<Radio/>} title="Giữ kết nối nền" color="green" sub={alerts.running?'Đang hoạt động':alerts.background&&!allowed?'Cần cấp quyền thông báo':alerts.background&&!linked?'Chờ kết nối PC':undefined}
     end={<Switch label="Giữ kết nối nền" value={!!alerts.background} set={value=>send('background',{value})}/>}/>

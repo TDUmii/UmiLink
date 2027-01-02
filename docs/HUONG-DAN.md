@@ -49,7 +49,7 @@ Mở **Cài đặt → Quyền và kết nối nền**. Các tính năng bổ su
 
 | Tùy chọn | Khi nào cần |
 | --- | --- |
-| Giữ kết nối nền | Muốn chờ câu hỏi khi chuyển sang ứng dụng khác. Cần quyền thông báo để hiện trạng thái kết nối im lặng. Hệ thống vẫn có thể thu hồi tiến trình. |
+| Giữ kết nối nền | Muốn chờ câu hỏi hoặc kết quả khi chuyển sang ứng dụng khác. Cần quyền thông báo để hiện trạng thái kết nối im lặng. Hệ thống vẫn có thể thu hồi tiến trình. |
 | Pin, Tự khởi chạy Xiaomi | Dùng khi thiết bị thường xuyên ngắt kết nối nền. Ứng dụng chỉ mở trang cài đặt. Vị trí có thể khác giữa các phiên bản Android. |
 | Khóa Umi Link | Mở lại bằng xác thực hệ thống khi rời ứng dụng. Chặn ảnh chụp và nội dung đa nhiệm của Umi Link. Cần thiết lập khóa màn hình trước. |
 
@@ -67,9 +67,18 @@ Khi đã kết nối, vào **Cài đặt → Quyền trên PC** trên Android ho
 
 Điện thoại có thể bật lại quyền đã được PC cấp và đang tạm tắt. Với quyền mới hoặc đã bị thu hồi, chạm **Yêu cầu** rồi mở Umi Link từ khay hệ thống Windows để kiểm tra và duyệt trong 90 giây. Không có phản hồi thì yêu cầu hết hạn. Muốn thu hồi hẳn, mở **Thiết bị** trên Windows.
 
+### Chọn lệnh và nhắc đến tệp, kỹ năng hoặc ứng dụng
+
+1. Mở dự án và đặt con trỏ ở vị trí cần chèn. Gõ `/` hoặc `@` sau khoảng trắng. Trên điện thoại, nút **+** cũng có **Lệnh nhanh** và **Nhắc đến bằng @**.
+2. Gõ vài chữ để lọc rồi chạm một dòng. Nếu dùng bàn phím, di chuyển bằng ↑ hoặc ↓, chọn bằng Enter hoặc Tab và đóng bằng Escape. Lệnh như `/model` mở bảng điều khiển. Các mục **Mẫu** như `/plan`, `/review`, `/test` và `/explain` chèn yêu cầu để bạn chỉnh sửa trước khi gửi.
+3. Với `@`, chọn **Tất cả**, **Tệp**, **Kỹ năng** hoặc **Ứng dụng**. Dùng `/files`, `/skills` hoặc `/apps` để mở ngay một nhóm. Gõ tên tệp hoặc một phần đường dẫn để phân biệt các tệp cùng tên. Ví dụ, chọn `@"docs/Ghi chú.md"` rồi viết tiếp nội dung cần xử lý.
+4. Khi gửi tin, PC kiểm tra lại các kỹ năng, ứng dụng và tiện ích Codex đã chọn. Mỗi tin có thể chọn tối đa 8 mục loại này. Xóa tên đã chèn nếu muốn bỏ lựa chọn. Khi danh sách thay đổi, dùng nút **Tải lại gợi ý**.
+
+Gợi ý từ PC yêu cầu cả hai máy dùng bản 1.17.0 trở lên và điện thoại có **Toàn quyền Codex**. Chỉ cấp quyền này cho thiết bị tin cậy. Danh sách tệp giới hạn trong dự án và bỏ qua một số thư mục ẩn, thư mục dựng ứng dụng, tệp khóa và liên kết. Mỗi nhóm hiện tối đa 40 kết quả cho một lần tìm. Tệp và thư mục được chèn dưới dạng đường dẫn tương đối. Danh sách ứng dụng phụ thuộc tài khoản và cấu hình Codex trên PC.
+
 ### Cập nhật phiên bản
 
-Trong **Tổng quan** trên Windows chọn **Cập nhật**, hoặc vào **Cài đặt → Cập nhật ứng dụng** trên Android. Chọn **Kiểm tra bản mới**. Trên Windows, tùy chọn **Tự kiểm tra bản mới** bật sẵn cho lần cài đầu, giữ nguyên lựa chọn cũ khi nâng cấp. Ứng dụng đang mở cũng kiểm tra theo chu kỳ 12 giờ. Nếu có bản mới, Windows hiện một thanh thông báo hoặc thông báo khay hệ thống khi cửa sổ không hoạt động. Android chỉ gửi thông báo khi cần bạn phản hồi.
+Trong **Tổng quan** trên Windows chọn **Cập nhật**, hoặc vào **Cài đặt → Cập nhật ứng dụng** trên Android. Chọn **Kiểm tra bản mới** để kiểm tra ngay. **Tự kiểm tra bản mới** bật sẵn khi cài mới và giữ lựa chọn cũ khi nâng cấp. Mỗi lần khởi động lại ứng dụng sẽ kiểm tra một lần, sau đó kiểm tra theo chu kỳ 2 giờ trong lúc ứng dụng chạy. Đưa ứng dụng từ nền ra trước không làm kiểm tra lặp lại. Khi có bản mới, Windows hiện một thanh thông báo hoặc thông báo khay hệ thống. Android có thể báo bên ngoài ứng dụng khi được cấp quyền. Nếu bạn thoát hẳn, lần kiểm tra tiếp theo diễn ra khi mở lại.
 
 - **Windows** — Nhấn **Tải bản cập nhật**, đợi kiểm tra tệp và bấm **Cài và mở lại**. Đợi tác vụ và thao tác nguồn kết thúc trước khi cài. Nếu nút cài được thay bằng **Xem yêu cầu**, chạm để mở đúng câu hỏi cần trả lời. Khi đang chạy tác vụ hoặc chờ lệnh nguồn, bảng cập nhật cũng có nút đưa đến mục tương ứng. Umi Link không tự trả lời hay dừng thay bạn. Nếu thư mục không cho phép ghi, thoát Umi Link rồi dùng bộ cài tại thư mục bạn có quyền ghi.
 - **Để sau** đóng lời nhắc lần này. **Bỏ qua bản này** tắt thông báo riêng cho phiên bản đó. Khi có bản tiếp theo, ứng dụng vẫn báo nếu bật tự kiểm tra. Muốn tải lại bản đã bỏ qua, mở **Cập nhật**, chọn **Kiểm tra bản mới** nếu cần, rồi chọn **Tải bản cập nhật** hoặc **Nhận lại thông báo**.
@@ -362,7 +371,10 @@ Nếu PC thu hồi quyền chia sẻ, Umi Link không đặt bản nháp của d
 
 ### Chỉ báo khi cần phản hồi
 
-Trong thanh bên Android, chọn **Cài đặt → Báo khi cần phản hồi** và cấp quyền thông báo. Khi đã kết nối, có thể chuyển sang ứng dụng khác. Một thông báo câu hỏi mở đúng biểu mẫu trên đúng máy đã ghép. Nội dung câu hỏi, đáp án, lệnh và đường dẫn không xuất hiện trong thông báo. Khi xử lý xong hoặc mất kết nối, thông báo yêu cầu được gỡ. Không có chuông báo cho tiến độ hay lúc tác vụ xong.
+Trong thanh bên Android, mở **Cài đặt**. Hai công tắc hoạt động độc lập.
+
+- **Báo khi Codex làm xong** hiện nút **Xem** khi đang trong ứng dụng. Khi dùng ứng dụng khác, cho phép thông báo và bật **Quyền và kết nối nền → Giữ kết nối nền**. Chạm **Codex đã làm xong** để mở đúng chat trên PC đang kết nối. Lượt lỗi hoặc bị dừng không được báo thành công. Lần kết nối đầu tiên không báo lại các lượt cũ.
+- **Báo khi cần phản hồi** mở đúng biểu mẫu trên máy đã ghép. Khi xử lý xong hoặc mất kết nối, thông báo yêu cầu được gỡ. Thông báo không ghi nội dung câu hỏi, đáp án, lệnh hoặc đường dẫn.
 
 Khi bật **Giữ kết nối nền**, Android có một dòng trạng thái im lặng. Bấm **Ngắt kết nối** ở dòng này để ngừng nhận. Tắt **Báo khi cần phản hồi** nếu chỉ muốn xem thẻ trong ứng dụng. Muốn ngừng cả dịch vụ nền, tắt thêm **Giữ kết nối nền**. Khi đã đóng hẳn Umi Link, tắt quyền thông báo hoặc hệ thống dừng ứng dụng nền, điện thoại không thể đảm bảo nhận câu hỏi. Trên Xiaomi, hãy kiểm tra quyền thông báo và giới hạn pin nếu thường xuyên mất kết nối khi tắt màn hình.
 

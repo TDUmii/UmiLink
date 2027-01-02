@@ -12,20 +12,24 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
     private int occupied,watching;
     private bool notice;
     private long lastAttempt;
-    private const long Interval=12*60*60*1000L;
+    internal const long Interval=2*60*60*1000L;
     internal event Action<string>? Available;
+    // lastAttempt belongs to this process. A cold start must check even when
+    // the previous process successfully checked only a few minutes ago.
     internal static bool Due(Prefs prefs,long now,long attempt) =>
-        prefs.CheckUpdates && (prefs.LastUpdateCheck>now || now-prefs.LastUpdateCheck>=Interval) &&
-        (attempt>now || now-attempt>=30*60*1000L);
+        prefs.CheckUpdates && (attempt<=0 || attempt>now || now-attempt>=Interval);
     internal static bool Announce(Prefs prefs,int code) =>
         prefs.CheckUpdates && code>ReleaseManifest.CurrentCode && code!=prefs.SkippedVersion;
     private async Task Monitor()
     {
-        using var timer=new PeriodicTimer(TimeSpan.FromMinutes(5));
         try{
             do{
-                if(Due(store.Current,Json.Now,lastAttempt))await Request("background",false);
-            }while(await timer.WaitForNextTickAsync(stop.Token));
+                if(Due(store.Current,Json.Now,Interlocked.Read(ref lastAttempt)))await Request("background",false);
+                // Re-evaluate on wake and after a manual check. Never run a
+                // backlog of missed checks, or interrupt a staged update.
+                long remaining=Interval-(Json.Now-Interlocked.Read(ref lastAttempt));
+                await Task.Delay(remaining is >0 and <60000?(int)remaining:60000,stop.Token);
+            }while(!stop.IsCancellationRequested);
         }catch(OperationCanceledException)when(stop.IsCancellationRequested){}
     }
     private byte[]? signed;
@@ -49,7 +53,7 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
         if(action=="auto"){
             store.Change(s=>s with{CheckUpdates=auto});
             lock(gate){if(!auto)notice=false;Publish();}
-            if(auto&&Due(store.Current,Json.Now,lastAttempt))await Request("background",false);
+            if(auto&&Due(store.Current,Json.Now,Interlocked.Read(ref lastAttempt)))await Request("background",false);
             return;
         }
         if(action=="watch"){
@@ -74,7 +78,7 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
             await Task.Run(async()=>{
                 if(action=="background"){
                     lock(gate)if(phase is "checking" or "downloading" or "verifying" or "ready" or "installing"||
-                        !Due(store.Current,Json.Now,lastAttempt))return;
+                        !Due(store.Current,Json.Now,Interlocked.Read(ref lastAttempt)))return;
                     await Check(true);
                 }
                 else if(action=="check"&&phase!="ready")await Check(false);
@@ -100,7 +104,7 @@ internal sealed class AppUpdates(Storage store,Action<object> post,Func<bool> bu
     }
     private async Task Check(bool automatic)
     {
-        lastAttempt=Json.Now;
+        Interlocked.Exchange(ref lastAttempt,Json.Now);
         lock(gate){release=null;signed=null;}
         State("checking");
         using var output=new MemoryStream();

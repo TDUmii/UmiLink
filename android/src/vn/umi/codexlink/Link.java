@@ -373,7 +373,7 @@ final class Link {
                 if(uiVisible&&same(live)&&!intended.isEmpty()&&intended.equals(live.id))transmit(msg);
                 else emit.accept(obj("kind","error","rid",msg.optString("rid"),"message","Hãy mở lại quyền của PC đang kết nối.").toString());
                 return;
-            case "deliveryStatus":if(uiVisible&&same(live)&&live.id.equals(intended))transmit(msg);return;
+            case "composerHints":case "deliveryStatus":if(uiVisible&&same(live)&&live.id.equals(intended))transmit(msg);return;
             case "steerQueued":case "turnMode":case "desktopMode":case "manageThreads":if(uiVisible&&same(live))transmit(msg);return;
             case "threadJobs":
                 if(same(live)&&(uiVisible||"list".equals(msg.optString("action"))))transmit(msg);
@@ -803,7 +803,8 @@ final class Link {
                         if(kind.startsWith("media"))continue;
                         // Only native Android code may produce local device, navigation or release state.
                         if("phoneBattery".equals(kind)||"monitorVisibility".equals(kind)||"storage".equals(kind)||"appUpdate".equals(kind)||"deviceStatus".equals(kind)||"mobile".equals(kind)||"back".equals(kind)||
-                            "dataUsage".equals(kind)||"alertSettings".equals(kind)||"focusReply".equals(kind)||"focusJobs".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
+                            "dataUsage".equals(kind)||"alertSettings".equals(kind)||"focusReply".equals(kind)||"focusJobs".equals(kind)||"focusFinished".equals(kind)||
+                            "turnAlert".equals(kind)||"showUpdates".equals(kind)||"dictated".equals(kind)||"photo".equals(kind))continue;
                         if("routeConfig".equals(kind)){
                             if(!remote){
                                 try{
@@ -835,7 +836,7 @@ final class Link {
                         }
                         if("stats".equals(kind)){stats=msg.optJSONObject("link");}
                         boolean jobEvent="threadJob".equals(kind)||"threadJobs".equals(kind)||"controls".equals(kind);
-                        if(jobEvent||"accessResult".equals(kind))msg.put("host",s.id);
+                        if(jobEvent||"state".equals(kind)||"accessResult".equals(kind))msg.put("host",s.id);
                         emit.accept(msg.toString());
                         if("state".equals(kind)||jobEvent)events.accept(msg);
                     }

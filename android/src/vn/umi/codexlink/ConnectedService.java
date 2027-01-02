@@ -18,7 +18,7 @@ public final class ConnectedService extends Service {
     private static void channel(Context c){
         NotificationChannel info=new NotificationChannel(CHANNEL,"Kết nối đang hoạt động",NotificationManager.IMPORTANCE_LOW);
         info.setShowBadge(false);info.setSound(null,null);info.enableVibration(false);
-        info.setDescription("Dòng trạng thái im lặng khi chờ câu hỏi từ PC.");
+        info.setDescription("Dòng trạng thái im lặng khi chờ câu hỏi và kết quả từ PC.");
         c.getSystemService(NotificationManager.class).createNotificationChannel(info);
     }
     @Override public void onCreate(){super.onCreate();channel(this);}

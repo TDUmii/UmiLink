@@ -153,6 +153,47 @@ try{
   if(faults.length)throw Error(faults.join('\n'))
   await p.close()
  }
+ // Mention and command examples use a synthetic project and no local files.
+ {
+  const {page:p,faults}=await fixture(browser,393,813)
+  const click=name=>p.getByRole('button',{name,exact:true}).click()
+  const snap=async name=>{await p.waitForTimeout(350);await p.screenshot({path:out+'/'+name+'.png',animations:'disabled'})}
+  await p.evaluate(()=>{
+   const q=window.qa,send=window.UmiAndroid.send
+   q.message({...q.state,composerHints:true,desktopModes:true})
+   q.message({kind:'controls',host:q.phone.selected,desktopChat:true})
+   q.message({kind:'quota',quota:{source:'personal',available:true,five:82,week:67,accounts:[],updated:Date.now()}})
+   q.message({kind:'alertSettings',granted:true,running:true,enabled:true,finished:true,finishGranted:true,background:true})
+   const groups={
+    files:[['folder','Bài viết','Bài viết/'],['file','Lịch đăng.md','Bài viết/Lịch đăng.md']],
+    skills:[['skill','Soát lỗi chính tả','kiem-tra-chinh-ta'],['skill','Đọc tài liệu','doc-tai-lieu']],
+    apps:[['app','Lịch','Ứng dụng Codex'],['plugin','Ghi chú','Tiện ích Codex']]
+   }
+   window.UmiAndroid.send=value=>{
+    send(value)
+    const {op,rid,project,source}=JSON.parse(value)
+    if(op==='composerHints')queueMicrotask(()=>q.message({kind:'composerHints',rid,source,project,
+     items:groups[source].map(([kind,label,detail],i)=>({kind,label,detail,key:kind+i,token:'@'+label}))}))
+   }
+  })
+  await click('Mở thanh bên')
+  await p.getByText('Tổng hợp ý tưởng cho tuần mới',{exact:true}).first().click()
+  await p.getByText(/Mình đã rà soát/).first().waitFor()
+  const field=p.getByRole('textbox',{name:'Tin nhắn cho Codex'})
+  await field.fill('/')
+  await p.getByRole('option',{name:/\/plan/}).waitFor()
+  await snap('android-slash')
+  await field.fill('Kiểm tra giúp mình @')
+  await p.getByRole('option',{name:/Soát lỗi chính tả/}).waitFor()
+  await p.mouse.move(2,2)
+  await snap('android-mentions')
+  await field.fill('')
+  await p.evaluate(()=>window.qa.message({kind:'turnAlert',host:'fixture',project:'paper',thread:'thread-1'}))
+  await p.getByRole('button',{name:'Xem kết quả Codex'}).waitFor()
+  await snap('android-finished')
+  if(faults.length)throw Error(faults.join('\n'))
+  await p.close()
+ }
  // Only deterministic fixtures are used for published onboarding images.
  for(const [w,h,mobile] of [[393,867,true],[1216,810,false]]){
   const {page:p,faults}=await fixture(browser,w,h,mobile)
@@ -201,10 +242,10 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(isMobile=>window.qa.message({kind:'appUpdate',phase:'current',auto:!isMobile,current:'1.16.1',latest:'1.16.1'}),mobile)
+  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:true,canNotify:true,current:'1.17.0',latest:'1.17.0'}))
   await snap(mobile?'android-updates':'windows-updates')
   if(!mobile){
-    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.9.0',latest:'1.16.1',size:83000000}))
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.9.0',latest:'1.17.0',size:83000000}))
     await snap('windows-available')
   }
   if(faults.length)throw Error(faults.join('\n'))

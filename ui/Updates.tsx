@@ -5,11 +5,11 @@ import {mobile,send,usePackets} from './link'
 
 interface Update {
  phase:'idle'|'checking'|'available'|'current'|'downloading'|'verifying'|'ready'|'installing'|'saved'|'saving'|'error'
- auto:boolean;message:string;latest:string;current:string;size:number;progress:number;file?:string;checkedAt?:number;notice?:boolean;skipped?:boolean
+ auto:boolean;message:string;latest:string;current:string;size:number;progress:number;file?:string;checkedAt?:number;notice?:boolean;skipped?:boolean;open?:boolean;canNotify?:boolean
 }
 const act=(action:string,value?:boolean)=>send('update',{action,value})
 export function useUpdates(){
- const [state,set]=useState<Update>({current:'1.16.1',phase:'idle',auto:false,message:'',latest:'',size:0,progress:0})
+ const [state,set]=useState<Update>({current:'1.17.0',phase:'idle',auto:false,message:'',latest:'',size:0,progress:0})
  usePackets(m=>{if(m.kind==='appUpdate')set(m as unknown as Update)})
  useEffect(()=>{act('watch')},[])
  return state
@@ -24,7 +24,11 @@ export function UpdateButton({update,open}:{update:Update;open:()=>void}){
 }
 const choice=(action:'later'|'skip'|'unskip',version:string)=>send('update',{action,version})
 export function UpdateNotice({update:u,open}:{update:Update;open:()=>void}){
- if(mobile||u.phase!=='available'||!u.auto||u.skipped||!u.notice)return null
+ if(u.phase!=='available'||!u.auto||u.skipped||!u.notice)return null
+ if(mobile)return <div className="phone-update" role="status">
+   <button onClick={open} aria-label={'Xem cập nhật Umi Link '+u.latest}><ArrowUpCircle/><span>Đã có Umi Link {u.latest}</span><ChevronRight/></button>
+   <button onClick={()=>choice('later',u.latest)}>Để sau</button>
+ </div>
  return <div className="update-notice" role="status">
   <ArrowUpCircle/><strong>Đã có Umi Link {u.latest}</strong>
   <button onClick={()=>choice('skip',u.latest)}>Bỏ qua bản này</button>
@@ -61,13 +65,14 @@ export function UpdateSheet({update:u,close,waitingFor}:{update:Update;close:()=
      phase==='available'?<Button className="primary full" onClick={()=>act('download')}><Download/>{mobile?'Tải APK đã ký':'Tải bản cập nhật'}</Button>:
      <Button className={phase==='current'?'full':'primary full'} onClick={()=>act('check')}><RefreshCw/>{phase==='current'||phase==='error'?'Kiểm tra lại':'Kiểm tra bản mới'}</Button>}
    </div>
-   {!mobile&&phase==='available'&&<div className="update-choice">
+   {phase==='available'&&<div className="update-choice">
     <button onClick={()=>choice(u.skipped?'unskip':'skip',latest)}>{u.skipped?'Nhận lại thông báo':'Bỏ qua bản '+latest}</button>
     {!u.skipped&&<button onClick={()=>{choice('later',latest);close()}}>Để sau</button>}
     <button onClick={()=>act('check')}>Kiểm tra lại</button>
    </div>}
    <div className="update-verification"><ShieldCheck/><span>{done?'Đã kiểm tra chữ ký bản phát hành':'Xác minh chữ ký trước khi cài'}</span></div>
-   <Row icon={<RefreshCw/>} title="Tự kiểm tra bản mới" sub={mobile?undefined:'Mỗi 12 giờ. Chỉ tải khi bạn chọn.'} end={<Switch label="Tự kiểm tra bản mới" value={u.auto} set={v=>act('auto',v)}/>}/>
+   <Row icon={<RefreshCw/>} title="Tự kiểm tra bản mới" sub="Khi mở lại ứng dụng và mỗi 2 giờ. Chỉ tải khi bạn chọn." end={<Switch label="Tự kiểm tra bản mới" value={u.auto} set={v=>act('auto',v)}/>}/>
+   {mobile&&u.auto&&u.canNotify===false&&<Row icon={<ArrowUpCircle/>} title="Cho phép thông báo bản mới" sub="Hiện thông báo khi đang dùng ứng dụng khác" action={()=>send('alertPermission')}/>}
    <Row icon={<ExternalLink/>} title="Xem trên GitHub" action={()=>act('open')}/>
    {saved&&<Button className="ghost full" onClick={()=>act('check')}>Kiểm tra lại</Button>}
   </div>

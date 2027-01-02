@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.17.0 · 02/01/2027
+
+- Android báo **Codex đã làm xong** khi có kết quả mới. Chạm để tới đúng hội thoại. Có thể tắt riêng thông báo hoàn tất và thông báo cần phản hồi.
+- Gõ `/` để chọn lệnh nhanh hoặc mẫu yêu cầu. Gõ `@` để tìm tệp, thư mục của dự án, kỹ năng và ứng dụng hoặc tiện ích Codex đang bật trên PC. Có thể mở hai danh sách bằng nút **+**.
+- Windows và Android kiểm tra phiên bản khi mở lại ứng dụng và sau mỗi 2 giờ trong khi chạy. Có thể xem, để sau hoặc bỏ qua một phiên bản. Ứng dụng chỉ tải và cài khi bạn chọn.
+
 ## 1.16.1 · 01/01/2027
 
 - Viết lại hướng dẫn cài từ đầu bằng tài khoản riêng. Có hình trước và sau khi cấp Internet, cách thử bằng 4G/5G và cách thu hồi quyền khi đổi điện thoại.

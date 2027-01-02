@@ -331,12 +331,23 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
         Assert.Equal(new[]{ids[1],ids[2]}.Order(),localStarts.Keys.Order());
         Assert.Equal(0,engine.ActiveCount);
         Assert.False(engine.Delivering);
+        var expected=new List<(string Thread,string Turn)>();
         foreach(var (id,client) in submitted){
             Assert.Equal(id==ids[0]?2:1,opens.Count(x=>x==id));
             var history=await reader.Request("thread/turns/list",new{threadId=id,limit=10,itemsView="full"});
             Assert.Single(history.Values("data").SelectMany(x=>x.Values("items")),i=>i.Str("clientId")==client);
+            var turn=CodexEngine.ReceiptTurn(history,client);
+            Assert.NotEmpty(turn);
+            expected.Add((id,turn));
             Assert.Empty((await reader.Request("thread/queue/list",new{threadId=id})).Values("data"));
         }
+        (string Thread,string Turn)[] Reported()=>El(engine.State()).Get("completions").Values("items")
+            .Select(i=>(i.Str("thread"),i.Str("turn"))).ToArray();
+        for(int i=0;i<120&&Reported().Length<expected.Count;i++)await Task.Delay(100);
+        var alerts=Reported();
+        log.WriteLine("Confirmed completions for {0} of 4 Desktop and {1} of 2 fallback submissions.",
+            alerts.Count(x=>desktopStarts.Contains(x.Thread)),alerts.Count(x=>localStarts.ContainsKey(x.Thread)));
+        Assert.Equal(expected.Order(),alerts.Order());
         log.WriteLine("Desktop owned original, warm, new and parallel chats. Two background fallbacks. Six unique messages, no resubmission.");
     }
 
@@ -410,6 +421,49 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
         log.WriteLine("Reproduced active writer, then resumed the same IDs after completion and confirmed interruption. Cancel left the window untouched.");
     }
 
+    private async Task Composer(Storage storage,Folder f,string phone,string thread)
+    {
+        File.WriteAllText(Path.Combine(f.Path,"notes.txt"),"fixture-notes-private-body");
+        using var engine=new CodexEngine(storage){DesktopMonitoring=()=>false,SteerOnDesktop=(_,_,_,_,_)=>false};
+        await engine.Start();
+        async Task<JsonElement> Request(object packet,string? device=null){
+            JsonElement reply=default;
+            await engine.Handle(El(packet),r=>reply=El(r),()=>true,device??phone);
+            Assert.NotEqual(JsonValueKind.Undefined,reply.ValueKind);
+            return reply;
+        }
+        object Query(string source,string query)=>new{op="composerHints",rid=Id(),source,project=f.Id,query};
+        Assert.Equal("error",(await Request(Query("files","notes"),Id())).Str("kind"));
+        var files=await Request(Query("files","notes"));
+        Assert.Equal("@notes.txt",Assert.Single(files.Values("items")).Str("token"));
+        Assert.DoesNotContain("fixture-notes-private-body",files.GetRawText());
+        var skills=await Request(Query("skills","umi-demo"));
+        Assert.Equal("composerHints",skills.Str("kind"));
+        var skill=Assert.Single(skills.Values("items"));
+        Assert.Equal("$umi-demo",skill.Str("token"));Assert.Equal("skill",skill.Str("kind"));
+        Assert.DoesNotContain("SKILL.md",skills.GetRawText());
+        Assert.DoesNotContain("fixture-skill-private-body",skills.GetRawText());
+        Assert.Equal("composerHints",(await Request(Query("apps",""))).Str("kind"));
+        var before=El(engine.State()).Get("completions");
+        Assert.Empty(before.Values("items"));
+        var references=new[]{new{key=skill.Str("key"),kind="skill"}};
+        object Send(string text)=>new{op="send",rid=Id(),project=f.Id,thread,desktop=true,background=true,text,references};
+        Assert.Equal("error",(await Request(Send("removed mention"))).Str("kind"));
+        var submission=Send("Read @notes.txt using $umi-demo");
+        Assert.Equal("error",(await Request(submission,Id())).Str("kind"));
+        var reply=await Request(Send("Read @notes.txt using $umi-demo"));
+        Assert.Equal("accepted",reply.Str("kind"));
+        for(int i=0;i<300&&!El(engine.State()).Get("completions").Values("items").Any();i++)await Task.Delay(100);
+        var snapshot=El(engine.State()).Get("completions");
+        Assert.Equal(before.Str("epoch"),snapshot.Str("epoch"));
+        var item=Assert.Single(snapshot.Values("items"));
+        Assert.Equal(thread,item.Str("thread"));Assert.Equal(f.Id,item.Str("project"));Assert.NotEmpty(item.Str("turn"));
+        Assert.DoesNotContain("notes.txt",snapshot.GetRawText());
+        Assert.DoesNotContain("umi-demo",snapshot.GetRawText());
+        Assert.Single(El(engine.State()).Get("completions").Values("items"));
+        log.WriteLine("Selected project file and native skill, rejected missing access and stale text, observed one private completion.");
+    }
+
     [FixtureFact]
     public async Task TimersRunInOriginalChatsWithoutOpeningThem()
     {
@@ -447,6 +501,9 @@ public sealed class ScheduleIntegration(ITestOutputHelper log)
             }
             for(int i=0;i<300&&Volatile.Read(ref done)<count;i++)await Task.Delay(100);
             Assert.Equal(count,done);
+        }
+        if(scenario=="composer"){
+            await Composer(storage,folder,phone,ids[0]);return;
         }
         if(scenario=="handoff"){
             await ReturnToDesktop(storage,folder,phone,ids,dir);return;

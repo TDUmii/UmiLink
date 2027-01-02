@@ -2,6 +2,10 @@ package vn.umi.codexlink;
 
 import android.app.DownloadManager;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.*;
 import android.content.pm.*;
 import android.net.Uri;
@@ -23,7 +27,13 @@ final class AppUpdates {
     private final MainActivity owner;
     private final SharedPreferences prefs;
     private final DataBudget budget;
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
+    private final UpdateClock clock=new UpdateClock();
+    private ScheduledFuture<?> alarm;
+    private final NotificationManager notifications;
+    private static final String CHANNEL="umi.link.updates.v1",OPEN="vn.umi.codexlink.UPDATES";
+    private static final int UPDATE_ID=7174;
+    private volatile boolean notice,requested;
     private final AtomicBoolean busy=new AtomicBoolean();
     private final PackageInfo installed;
     private volatile File cache;
@@ -37,6 +47,10 @@ final class AppUpdates {
     AppUpdates(MainActivity activity,DataBudget data){
         budget=data;
         owner=activity;prefs=owner.getSharedPreferences("link-v1",Context.MODE_PRIVATE);
+        notifications=owner.getSystemService(NotificationManager.class);
+        NotificationChannel updates=new NotificationChannel(CHANNEL,"Bản cập nhật Umi Link",NotificationManager.IMPORTANCE_DEFAULT);
+        updates.setDescription("Khi có phiên bản mới đã xác minh trên GitHub.");
+        notifications.createNotificationChannel(updates);
         try{installed=owner.getPackageManager().getPackageInfo(owner.getPackageName(),flags());}
         catch(PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
         if(Build.VERSION.SDK_INT>=29&&prefs.getLong("download-cleanup",0)<versionCode(installed)){
@@ -46,13 +60,38 @@ final class AppUpdates {
             });
         }
     }
-    private boolean automatic(){return prefs.getBoolean("auto-update-check",false);}
+    private boolean automatic(){return prefs.getBoolean("auto-update-check",true);}
+    private boolean skipped(ReleaseManifest data){return data!=null&&data.code==prefs.getLong("skip-update-code",0);}
+    void tap(Intent intent){
+        if(intent==null||!OPEN.equals(intent.getAction()))return;
+        requested=true;
+        if(owner.bridgeReady()&&owner.isInteractive())publish();
+    }
+    private boolean canNotify(){
+        NotificationChannel channel=notifications.getNotificationChannel(CHANNEL);
+        return notifications.areNotificationsEnabled()&&channel!=null&&channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
+    private void announce(ReleaseManifest version){
+        owner.runOnUiThread(()->{
+            if(stopped||!notice||available!=version||!automatic()||skipped(version)||!canNotify()||owner.isInteractive())return;
+            Intent show=new Intent(owner,MainActivity.class).setAction(OPEN)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent tap=PendingIntent.getActivity(owner,UPDATE_ID,show,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            int icon=owner.getResources().getIdentifier("ic_reply_notice","drawable",owner.getPackageName());
+            try{
+                notifications.notify(UPDATE_ID,new Notification.Builder(owner,CHANNEL).setSmallIcon(icon)
+                    .setContentTitle("Đã có Umi Link "+version.version).setContentText("Chạm để xem bản cập nhật cho Android.")
+                    .setContentIntent(tap).setCategory(Notification.CATEGORY_STATUS).setOnlyAlertOnce(true).setAutoCancel(true).build());
+            }catch(RuntimeException ignored){}
+        });
+    }
     private void publish(){
         if(stopped)return;
         ReleaseManifest data=available;
         owner.emit(Link.obj("kind","appUpdate","current",installed.versionName,"auto",automatic(),"phase",phase,
             "message",error,"progress",progress,"latest",data==null?"":data.version,"size",data==null?0:data.size,
-            "checkedAt",checked,"file",filename).toString());
+            "checkedAt",checked,"file",filename,"notice",notice,"skipped",skipped(data),"open",requested,
+            "canNotify",canNotify()).toString());
     }
     private void state(String name,String text,int step){phase=name;error=text;progress=step;publish();}
     private void discard(){
@@ -64,21 +103,43 @@ final class AppUpdates {
         try{owner.startActivity(intent);}
         catch(RuntimeException e){owner.emit(Link.obj("kind","toast","message","Hãy mở thư mục Tải xuống bằng ứng dụng Tệp.").toString());}
     }
-    void request(String action,boolean value){
+    // A single timer survives WebView reloads, repeated onResume and USB handoffs.
+    // Close stops it. No service is started just to poll GitHub.
+    private synchronized void watch(){
+        if(alarm!=null)alarm.cancel(false);
+        alarm=null;
+        if(stopped||!automatic())return;
+        long remaining=clock.remaining(SystemClock.elapsedRealtime());
+        if(remaining==0&&!busy.get()&&!budget.paused()&&!budget.offline()){
+            request("background",false);
+            remaining=clock.remaining(SystemClock.elapsedRealtime());
+        }
+        if(!stopped)alarm=worker.schedule(this::watch,remaining>0?remaining:60000,TimeUnit.MILLISECONDS);
+    }
+    void request(String action,boolean value){request(action,value,"");}
+    void request(String action,boolean value,String version){
         if(stopped)return;
-        if("auto".equals(action)){prefs.edit().putBoolean("auto-update-check",value).apply();publish();return;}
-        if("watch".equals(action)){
-            publish();
-            if(!automatic()||budget.paused()||!"idle".equals(phase)||System.currentTimeMillis()-prefs.getLong("last-update-check",0)<43200000L)return;
-            action="check";
+        if("auto".equals(action)){
+            prefs.edit().putBoolean("auto-update-check",value).apply();
+            if(!value){notice=false;notifications.cancel(UPDATE_ID);}
+            publish();watch();return;
+        }
+        if("watch".equals(action)){publish();watch();return;}
+        if("opened".equals(action)){requested=false;notifications.cancel(UPDATE_ID);publish();return;}
+        if("skip".equals(action)||"unskip".equals(action)||"later".equals(action)){
+            ReleaseManifest data=available;
+            if(data==null||!"available".equals(phase)||!data.version.equals(version))return;
+            if(!"later".equals(action))prefs.edit().putLong("skip-update-code","skip".equals(action)?data.code:0L).apply();
+            notice=false;notifications.cancel(UPDATE_ID);publish();return;
         }
         if("open".equals(action)){open(new Intent(Intent.ACTION_VIEW,Uri.parse(ReleaseManifest.RELEASES+"/latest")));return;}
         if("downloads".equals(action)){open(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));return;}
-        if((!"check".equals(action)&&!"download".equals(action))||!busy.compareAndSet(false,true))return;
-        boolean check="check".equals(action);
+        boolean background="background".equals(action),check=background||"check".equals(action);
+        if((!check&&!"download".equals(action))||!busy.compareAndSet(false,true))return;
+        if(check&&!clock.begin(SystemClock.elapsedRealtime(),background)){busy.set(false);return;}
         worker.execute(()->{
             try{
-                if(check)check();
+                if(check)check(background);
                 else if(available!=null&&available.code>versionCode(installed))download(available);
             }catch(GeneralSecurityException|JSONException|IllegalArgumentException e){fail("Không xác minh được bản phát hành. Đã chặn cập nhật.");}
             catch(DataBudget.Limit e){fail("Đã dừng cập nhật. Kiểm tra ngân sách dữ liệu di động hoặc dùng Wi-Fi không tính phí.");}
@@ -93,16 +154,23 @@ final class AppUpdates {
         }
     }
     private static long versionCode(PackageInfo pkg){return Build.VERSION.SDK_INT>=28?pkg.getLongVersionCode():pkg.versionCode;}
-    private void check()throws Exception{
-        discard();available=null;filename="";state("checking","",0);
+    private void check(boolean background)throws Exception{
+        boolean saved="saved".equals(phase);
+        ReleaseManifest previous=available;
+        discard();notice=false;state("checking","",0);
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         fetch(ReleaseManifest.LATEST,data,ReleaseManifest.LIMIT,false);
         ReleaseManifest update=ReleaseManifest.verify(data.toByteArray(),publicKey());
         if(update.code<versionCode(installed))throw new GeneralSecurityException();
         boolean newer=update.code>versionCode(installed);
+        if(stopped)return;
         available=update;checked=System.currentTimeMillis();
-        if(automatic()&&!newer)prefs.edit().putLong("last-update-check",checked).apply();
+        if(background&&saved&&previous!=null&&previous.code==update.code){state("saved","",100);return;}
+        filename="";
+        notice=background&&automatic()&&newer&&!skipped(update);
+        if(!notice)notifications.cancel(UPDATE_ID);
         state(newer?"available":"current","",0);
+        if(notice)announce(update);
     }
     private static android.content.pm.Signature[] signatures(PackageInfo pkg){
         if(Build.VERSION.SDK_INT>=28)return pkg.signingInfo==null?null:pkg.signingInfo.getApkContentsSigners();
@@ -124,6 +192,7 @@ final class AppUpdates {
             current==null||current.length==0||!Arrays.equals(current,signatures(apk)))throw new GeneralSecurityException();
     }
     private void download(ReleaseManifest update)throws Exception{
+        notice=false;notifications.cancel(UPDATE_ID);
         cache=StorageMaintenance.reserve(owner.getCacheDir());
         state("downloading","",0);
         try(FileOutputStream output=new FileOutputStream(cache)){fetch(update.download(),output,update.size,true);output.getFD().sync();}
@@ -249,7 +318,7 @@ final class AppUpdates {
         }
         throw new GeneralSecurityException();
     }
-    void close(){
+    synchronized void close(){
         stopped=true;worker.shutdownNow();
         if("saving".equals(phase))discard();
         HttpsURLConnection conn=connection;

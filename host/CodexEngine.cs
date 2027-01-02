@@ -136,8 +136,9 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     public string[] Recent => recent;
     public bool Busy(string project) => active.Values.Any(r=>r.Project==project);
     public bool BusyPath(string path)=>Projects().Any(f=>SameFolder(path,f)&&Busy(f.Id));
-    public object State() => new {kind="state", status, error, models,deliveryReceipts=true,parallelChats=true,threadJobs=threadJobs!=null,turnModes=true,desktopModes=rpc.Desktop,desktopRuntime=rpc.Desktop, desktopFirst=DesktopFirst, library=storage.Current.Library, libraryReady, revision,desktopActive,active=active.Values.ToArray(),
+    public object State() => new {kind="state", status, error, models,composerHints=true,deliveryReceipts=true,parallelChats=true,threadJobs=threadJobs!=null,turnModes=true,desktopModes=rpc.Desktop,desktopRuntime=rpc.Desktop, desktopFirst=DesktopFirst, library=storage.Current.Library, libraryReady, revision,desktopActive,active=active.Values.ToArray(),
         desktopHandoff=true,openingAfter=localWriters.Where(k=>k.Value.OpenAfterTurn!="").Select(k=>k.Key).ToArray(),
+        completions=completions.View(Json.Now,row=>scopes.GetValueOrDefault(row.Thread)==row.Project),
         pending=Cards(), projects=Projects().Select(p=>new {p.Id,p.Name,p.Write}).ToArray()};
     public void Refresh() => Broadcast?.Invoke(State());
     public async Task Start()
@@ -147,8 +148,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
         try
         {
             if (ActiveCount != 0||Delivering) return;
-            historyFeed.Reset();mediaDeltas.Reset();rpc.Dispose(); pending.Clear(); scopes.Clear(); sessionFiles.Clear();activity.Clear();desktopActive=[]; choices.Clear();trackedInputs.Clear();
-            status="starting"; error=""; Refresh();
+            historyFeed.Reset();mediaDeltas.Reset();rpc.Dispose(); pending.Clear(); scopes.Clear(); sessionFiles.Clear();activity.Clear();completions.Clear();desktopActive=[]; choices.Clear();trackedInputs.Clear();
+            composer.Clear();status="starting"; error=""; Refresh();
             var r = rpc = new CodexRpc();
             r.Event += (method,data,request)=>OnEvent(r,method,data,request);
             r.Disconnected += () =>
@@ -191,7 +192,8 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     {
         using(await mutations.Enter())
         {
-            update(); RestrictSchedules(); sessionFiles.Clear();activity.Clear();desktopActive=[]; Interlocked.Increment(ref revision);trackedInputs.Clear();choiceConfirmation.Clear();historyFeed.Reset();
+            update(); RestrictSchedules(); sessionFiles.Clear();activity.Clear();completions.Clear();desktopActive=[]; Interlocked.Increment(ref revision);trackedInputs.Clear();choiceConfirmation.Clear();historyFeed.Reset();
+            composer.Clear();
             if(!storage.Current.Library){listed=[];libraryReady=false;desktopCard=null;threadTitles.Clear();}
             else listed=listed.Where(f=>f.Id.StartsWith("pc-",StringComparison.Ordinal)).ToArray();
             Refresh();
@@ -300,6 +302,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
             if(op=="manageThreads"){await Manage(p,actor,remote,allowed,send);return;}
             if(op=="library"){await Library(p,rid,send,allowed);return;}
             var f=Project(project);
+            if(op=="composerHints"){await ComposerHints(p,f,rid,actor,remote,allowed,send);return;}
             if(op=="turnMode"){await ChangeBasicMode(p,f,()=>allowed()&&(!ScheduledWriter(id)||Authorized(actor,remote)),send);return;}
             if(op=="desktopMode"){await DesktopModeCommand(p,f,actor,remote,allowed,send);return;}
             var cursor=p.Str("cursor",3000);
@@ -428,6 +431,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 var input=Attachment.Input(p,text);
                 if(p.Is("fork"))throw new InvalidOperationException("Đã bỏ chế độ tạo nhánh. Hãy cập nhật Umi Link trên điện thoại.");
                 bool permit()=>allowed()&&Authorized(actor,remote)&&Projects().Contains(f);
+                input=await AddMentions(p,text,input,f,permit);
                 bool independent=op=="send"&&id!=""&&p.Is("desktop")&&(p.Is("parallel")||p.Is("parallelIfBusy"));
                 if(p.Is("parallel")&&!independent)throw new InvalidOperationException("Chọn một hội thoại để gửi song song.");
                 if(independent){
@@ -601,6 +605,7 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
     }
     private void OnEvent(CodexRpc source,string method,JsonElement p,JsonElement request)
     {
+        if(source==rpc&&method is "account/updated" or "skills/changed" or "app/list/updated")composer.Clear();
         if(source==rpc&&method is "account/updated" or "account/rateLimits/updated"){
             if(method=="account/updated"||Json.Now-Interlocked.Read(ref lastLimitEvent)>30000){
                 Interlocked.Exchange(ref lastLimitEvent,Json.Now);
@@ -644,9 +649,10 @@ internal sealed partial class CodexEngine(Storage storage) : IDisposable
                 if (!active.TryGetValue(id,out var run) || run.Turn==t.Str("id")) active.TryRemove(id,out _);
                 foreach(var pair in pending.Where(k=>k.Value.Thread==id&&(k.Value.Turn==""||k.Value.Turn==t.Str("id"))))
                     pending.TryRemove(pair.Key,out _);
-                Refresh();
                 var msg=t.Get("error").Str("message",350);
-                Broadcast?.Invoke(new {kind="done",thread=id,project,status=t.Str("status"),error=msg==""?"":Json.ShortError(new Exception(msg))});
+                if(t.Str("status")=="completed"&&msg=="")completions.Finish(project,id,t.Str("id"),Json.Now);
+                Refresh();
+                Broadcast?.Invoke(new {kind="done",thread=id,project,turn=t.Str("id"),status=t.Str("status"),error=msg==""?"":Json.ShortError(new Exception(msg))});
                 break;
             case "item/agentMessage/delta":
                 string itemId=p.Str("itemId",180);

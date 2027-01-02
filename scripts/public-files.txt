@@ -14,6 +14,8 @@ android/res/values/icon.xml
 android/res/values/styles.xml
 android/src/vn/umi/codexlink/AppStorage.java
 android/src/vn/umi/codexlink/AppUpdates.java
+android/src/vn/umi/codexlink/CompletionAlerts.java
+android/src/vn/umi/codexlink/CompletionCursor.java
 android/src/vn/umi/codexlink/ConnectedService.java
 android/src/vn/umi/codexlink/DataBudget.java
 android/src/vn/umi/codexlink/DeviceTools.java
@@ -33,6 +35,7 @@ android/src/vn/umi/codexlink/Reconnect.java
 android/src/vn/umi/codexlink/RemoteRoutes.java
 android/src/vn/umi/codexlink/RemoteSocket.java
 android/src/vn/umi/codexlink/ReplyAlerts.java
+android/src/vn/umi/codexlink/UpdateClock.java
 android/src/vn/umi/codexlink/StorageMaintenance.java
 art/mark.svg
 art/qr-license.txt
@@ -44,6 +47,9 @@ docs/KIEM-THU.md
 docs/preview/android-activity.png
 docs/preview/android-budget.png
 docs/preview/android-command.png
+docs/preview/android-finished.png
+docs/preview/android-mentions.png
+docs/preview/android-slash.png
 docs/preview/android-computers.png
 docs/preview/android-connect.png
 docs/preview/android-connection.png
@@ -97,6 +103,7 @@ host/CodexEngine.cs
 host/CodexInstall.cs
 host/CodexRpc.cs
 host/CodexWindow.cs
+host/ComposerCatalog.cs
 host/DeliveryReceipts.cs
 host/DesktopActivity.cs
 host/DesktopDelivery.cs
@@ -138,6 +145,7 @@ host/ThreadActions.cs
 host/ThreadJobBook.cs
 host/ThreadJobs.cs
 host/ThreadVerification.cs
+host/TurnCompletions.cs
 host/TunnelProcess.cs
 host/UmiLink.csproj
 host/UpdateInstaller.cs
@@ -171,6 +179,8 @@ tests/connection.test.mjs
 tests/BackgroundControls.cs
 tests/ConnectionTests.cs
 tests/CleanInstallTests.cs
+tests/ComposerTests.cs
+tests/composer.test.mjs
 tests/CoreTests.cs
 tests/DeliveryTests.cs
 tests/desktop-route.test.mjs
@@ -200,6 +210,7 @@ tests/replies.test.mjs
 tests/RetiredControlsTests.cs
 tests/schedule-codex.mjs
 tests/schedule.test.mjs
+tests/SignalsTest.java
 tests/storage.test.mjs
 tests/StorageMaintenanceTest.java
 tests/surfaces.mjs
@@ -220,6 +231,8 @@ ui/activity.css
 ui/Activity.tsx
 ui/Artwork.tsx
 ui/Chat.tsx
+ui/ComposerMenu.tsx
+ui/composer-menu.css
 ui/computer.css
 ui/Computer.tsx
 ui/conversation.css

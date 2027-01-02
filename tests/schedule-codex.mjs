@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 const count=Number(process.argv[2]||3)
 assert.ok(Number.isInteger(count)&&count>=3&&count<=24)
 const scenario=process.argv[3]||'idle'
-assert.ok(['idle','mixed','same','barrier','burst','manual','question','owned','parallel','parallel-first','desktop','handoff'].includes(scenario))
+assert.ok(['idle','mixed','same','barrier','burst','manual','question','owned','parallel','parallel-first','desktop','handoff','composer'].includes(scenario))
 if(scenario==='desktop'||scenario==='handoff')assert.equal(count,3)
 const parallel=scenario==='parallel'||scenario==='parallel-first'
 const scratch=resolve('.local')
@@ -20,6 +20,7 @@ const root=mkdtempSync(join(scratch,'umi-timer-test-'))
 const home=join(root,'codex')
 mkdirSync(home)
 let responses=0
+let skillInvoked=false
 let answered=false,steered=false,independent=0
 const batch=Promise.withResolvers()
 let firstPost=0
@@ -28,8 +29,9 @@ const server=createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':'application/json'});res.end('{"data":[]}');return
   }
   let body=''
-  for await(const chunk of req)if(scenario==='question'||scenario==='owned'||parallel)body+=chunk
+  for await(const chunk of req)if(scenario==='question'||scenario==='owned'||parallel||scenario==='composer')body+=chunk
   const n=++responses
+  if(scenario==='composer'&&n>count)skillInvoked=body.includes('fixture-skill-private-body')&&body.includes('Read @notes.txt using $umi-demo')
   const emit=(type,body)=>res.write('event: '+type+'\ndata: '+JSON.stringify({type,...body})+'\n\n')
   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'})
   emit('response.created',{response:{id:'resp_'+n,status:'in_progress'}})
@@ -73,6 +75,11 @@ const server=createServer(async(req,res)=>{
 })
 try{
   await new Promise((ok,fail)=>server.once('error',fail).listen(0,'127.0.0.1',ok))
+  if(scenario==='composer'){
+    const skill=join(home,'skills','umi-demo')
+    mkdirSync(skill,{recursive:true})
+    writeFileSync(join(skill,'SKILL.md'),'---\nname: umi-demo\ndescription: Umi Link test skill for synthetic notes.\n---\n\nfixture-skill-private-body\n')
+  }
   writeFileSync(join(home,'config.toml'),[
     'model = "gpt-5.4"','model_provider = "timer_fixture"','check_for_update_on_startup = false',
     '[model_providers.timer_fixture]','name = "Umi timer fixture"','base_url = "http://127.0.0.1:'+server.address().port+'/v1"',
@@ -90,8 +97,9 @@ try{
   if(scenario==='owned'||scenario==='question'||parallel)assert.ok(answered,'expected the precise user-selected answer')
   if(parallel)assert.equal(independent,2)
   if(scenario==='owned')assert.ok(steered,'expected the extra instruction on the same turn')
-  assert.equal(responses,parallel?count+4:scenario==='owned'?count+2:scenario==='desktop'?count+6:count*2+(scenario==='mixed'?1:scenario==='question'?3:0))
-  console.log('Verified '+(parallel?3:scenario==='owned'?1:scenario==='desktop'?6:count+(scenario==='question'?1:0))+' submissions ('+scenario+') with no extra requests.')
+  if(scenario==='composer')assert.ok(skillInvoked,'Codex must load the selected local skill for the submitted prompt')
+  assert.equal(responses,parallel?count+4:scenario==='owned'?count+2:scenario==='desktop'?count+6:scenario==='composer'?count+1:count*2+(scenario==='mixed'?1:scenario==='question'?3:0))
+  console.log('Verified '+(parallel?3:scenario==='owned'||scenario==='composer'?1:scenario==='desktop'?6:count+(scenario==='question'?1:0))+' submissions ('+scenario+') with no extra requests.')
 }finally{
   batch.resolve();server.closeAllConnections();server.close()
   assert.equal(dirname(realpathSync(root)),scratch)

@@ -20,6 +20,7 @@ final class ReplyAlerts {
     private final MainActivity activity;
     private final NotificationManager manager;
     private final SharedPreferences prefs;
+    private final CompletionAlerts finished;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Set<String> posted=new HashSet<>();
     private final Set<String> seen=new LinkedHashSet<>();
@@ -32,6 +33,7 @@ final class ReplyAlerts {
         this.activity=activity;
         manager=activity.getSystemService(NotificationManager.class);
         prefs=activity.getSharedPreferences("link-v1",Context.MODE_PRIVATE);
+        finished=new CompletionAlerts(activity,prefs,manager);
         NotificationChannel replies=new NotificationChannel(CHANNEL,"Codex cần phản hồi",NotificationManager.IMPORTANCE_HIGH);
         replies.setDescription("Chỉ khi có câu hỏi hoặc yêu cầu xác nhận chưa xử lý.");
         replies.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
@@ -45,21 +47,26 @@ final class ReplyAlerts {
             if(n.getId()==ID&&n.getTag()!=null&&n.getTag().startsWith("reply:"))manager.cancel(n.getTag(),ID);
         }catch(Exception ignored){}
     }
-    private boolean enabled(){return prefs.getBoolean("reply-alerts",granted());}
-    private boolean backgroundEnabled(){return prefs.getBoolean("keep-connection",enabled());}
+    private boolean enabled(){return prefs.getBoolean("reply-alerts",repliesGranted());}
+    private boolean backgroundEnabled(){return prefs.getBoolean("keep-connection",enabled()||finished.enabled()&&granted());}
     void background(boolean value){
         prefs.edit().putBoolean("keep-connection",value).apply();
         if(value&&!granted()){state();openPermission();return;}
         manage();
     }
-    private boolean granted(){
+    private boolean repliesGranted(){
         NotificationChannel ch=manager.getNotificationChannel(CHANNEL);
-        return manager.areNotificationsEnabled()&&(ch==null||ch.getImportance()!=NotificationManager.IMPORTANCE_NONE)&&
+        return granted()&&(ch==null||ch.getImportance()!=NotificationManager.IMPORTANCE_NONE);
+    }
+    private boolean granted(){
+        return manager.areNotificationsEnabled()&&
             (Build.VERSION.SDK_INT<33||activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED);
     }
     boolean holding(){return running;}
     private void state(){
-        if(!destroyed)activity.emit(Link.obj("kind","alertSettings","enabled",enabled(),"granted",granted(),"running",running,"jobs",jobsGranted(),"background",backgroundEnabled()).toString());
+        if(!destroyed)activity.emit(Link.obj("kind","alertSettings","enabled",enabled(),"granted",granted(),"running",running,
+            "repliesGranted",repliesGranted(),"finished",finished.enabled(),"finishGranted",finished.allowed(),
+            "jobs",jobsGranted(),"background",backgroundEnabled()).toString());
     }
     void visible(boolean on){
         visible=on;
@@ -68,7 +75,15 @@ final class ReplyAlerts {
     void ready(){state();deliverTap();}
     void settings(boolean value){
         prefs.edit().putBoolean("reply-alerts",value).putBoolean("keep-connection",value||backgroundEnabled()).apply();
-        if(value&&!granted()){openPermission();return;}
+        if(value&&!repliesGranted()){state();openPermission();return;}
+        manage();
+    }
+    void finishSettings(boolean value){
+        SharedPreferences.Editor edit=prefs.edit().putBoolean("finish-alerts",value);
+        if(value)edit.putBoolean("keep-connection",true);
+        edit.apply();
+        if(!value)finished.cancel("");
+        if(value&&!finished.allowed()){state();openPermission();return;}
         manage();
     }
     void openPermission(){
@@ -97,7 +112,7 @@ final class ReplyAlerts {
                 String next=p.optString("selected");
                 boolean online="online".equals(p.optString("status"));
                 boolean change=!next.equals(host);
-                if(change){clearJobs(host);clear();seen.clear();host=next;}
+                if(change){finished.leave(host);clearJobs(host);clear();seen.clear();host=next;}
                 if(change||!online){pending=new JSONArray();hydrated=false;canManage=false;jobListReady=false;}
                 if(online!=connected||change){
                     connected=online;
@@ -121,6 +136,8 @@ final class ReplyAlerts {
                     jobListReady=true;deliverJob();
                 }
             }else if(connected&&"state".equals(kind)){
+                if(!host.equals(p.optString("host")))return;
+                finished.packet(host,p,visible,running);
                 pending=p.optJSONArray("pending");if(pending==null)pending=new JSONArray();
                 hydrated=true;
                 sync();deliverTap();
@@ -131,7 +148,7 @@ final class ReplyAlerts {
         if(destroyed)return;
         // Basic chat never triggers a permission dialog. Only an explicit tap
         // on a notification or background control requests Android permission.
-        if(!enabled()||!granted())clear();
+        if(!enabled()||!repliesGranted())clear();
         if(!backgroundEnabled()||!granted())stop();
         if(connected){
             if(visible&&!running&&backgroundEnabled()&&granted()){
@@ -144,7 +161,7 @@ final class ReplyAlerts {
         state();
     }
     private void sync(){
-        if(!connected||!enabled()||!granted()||!hydrated)return;
+        if(!connected||!enabled()||!repliesGranted()||!hydrated)return;
         Set<String> next=new HashSet<>();
         for(int i=0;i<pending.length();i++){
             JSONObject card=pending.optJSONObject(i);if(card==null)continue;
@@ -229,6 +246,7 @@ final class ReplyAlerts {
         requestedJob="";requestedJobHost="";
     }
     void tap(Intent intent){
+        if(finished.tap(intent)){deliverTap();return;}
         if(intent!=null&&OPEN_JOB.equals(intent.getAction())){
             Uri target=intent.getData();
             if(target==null||!"umilink".equals(target.getScheme())||!"jobs".equals(target.getAuthority()))return;
@@ -245,6 +263,7 @@ final class ReplyAlerts {
     }
     private void deliverTap(){
         deliverJob();
+        if(visible&&!destroyed&&connected&&hydrated)finished.deliver(host);
         if(!visible||destroyed||requested.isEmpty()||!connected||!hydrated||!activity.bridgeReady())return;
         boolean found=false;
         if(requestedHost.equals(host))for(int i=0;i<pending.length();i++){

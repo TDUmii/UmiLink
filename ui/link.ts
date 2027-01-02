@@ -5,7 +5,7 @@ export interface Project {id:string;name:string;write:boolean;path?:string}
 export interface Model {id:string;name:string;efforts:string[];effort:string;default:boolean;tiers?:string[];tier?:string}
 export interface Question {id:string;text:string;secret:boolean;options:string[];descriptions?:string[];header?:string}
 export interface Approval {thread:string;project:string;ticket:string;type:string;reason:string;detail:string;canAccept:boolean;questions:Question[];title?:string;source?:"desktop"|"link";created?:number;next?:boolean}
-export interface State {desktopFirst?:boolean;desktopHandoff?:boolean;openingAfter?:string[];deliveryReceipts?:boolean;parallelChats?:boolean;turnModes?:boolean;desktopModes?:boolean;threadJobs?:boolean;desktopRuntime?:boolean;desktopActive?:string[];library?:boolean;libraryReady?:boolean;revision?:number;status:string;error:string;models:Model[];active:{thread:string;turn:string;project:string;started:number}[];projects:Project[];pending:Approval[]}
+export interface State {composerHints?:boolean;desktopFirst?:boolean;desktopHandoff?:boolean;openingAfter?:string[];deliveryReceipts?:boolean;parallelChats?:boolean;turnModes?:boolean;desktopModes?:boolean;threadJobs?:boolean;desktopRuntime?:boolean;desktopActive?:string[];library?:boolean;libraryReady?:boolean;revision?:number;status:string;error:string;models:Model[];active:{thread:string;turn:string;project:string;started:number}[];projects:Project[];pending:Approval[]}
 export interface Sample {n:number;avg:number;min:number;max:number;p50:number;p95:number;at:number;via:string}
 export interface Peer {boundInternet?:boolean;name:string;kid:string;ip:string;via:string;rtt:number|null;series:number[];testing:boolean;count:number;measured:Sample|null}
 export type PowerAction='lock'|'sleep'|'restart'|'shutdown'
@@ -114,5 +114,6 @@ export const empty:State={status:'starting',error:'',models:[],active:[],project
 export const modelName=(name:string)=>name.replace(/^gpt-/i,'GPT-').replace(/-(\D\w*)$/,(_m,s)=>' '+s[0].toUpperCase()+s.slice(1))
 export const efforts:Record<string,string>={low:'Thấp',medium:'Vừa',high:'Cao',xhigh:'Rất cao',max:'Tối đa',ultra:'Ultra',persistent:'Liên tục'}
 export type Page='home'|'chats'|'projects'|'devices'|'settings'|'monitor'
-export interface Alerts {jobs?:boolean;enabled:boolean;granted:boolean;running:boolean;background?:boolean}
+export interface Alerts {jobs?:boolean;enabled:boolean;granted:boolean;running:boolean;background?:boolean;repliesGranted?:boolean;finished?:boolean;finishGranted?:boolean}
+export interface FinishedChat {host:string;project:string;thread:string}
 export interface Quota {available:boolean;fiveReset?:number;weekReset?:number;source:string;members:number;loaded:number;five:number|null;week:number|null;speed:number|null;speedAt:number;updated:number;message:string;accounts:{position:number;five:number|null;week:number|null;at:number;fiveReset?:number;weekReset?:number}[]}

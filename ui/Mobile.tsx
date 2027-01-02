@@ -21,7 +21,7 @@ import {PowerMenu,PowerPanel,PowerBanner} from './Computer'
 import {useYogaBook} from './YogaBook'
 import type {Controls,Quota} from './link'
 import {Landscape} from './Artwork'
-import {UpdateRow,UpdateSheet,useUpdates} from './Updates'
+import {UpdateNotice,UpdateRow,UpdateSheet,useUpdates} from './Updates'
 import {Brand,Button,Code,CopyLine,Dot,ErrorBox,GroupTitle,IconButton,Latency,PageHeader,Row,Sheet,Switch} from './Shared'
 import {send,transport,type Phone,type State,type Found,type Page,type Alerts,usePackets} from './link'
 
@@ -43,6 +43,10 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
  useEffect(()=>send("dataUsage"),[])
  const device=useDeviceStatus()
  const update=useUpdates()
+ useEffect(()=>{
+   if(!update.open||sheet||p.status==='pairing'||p.invite||controls?.pending)return
+   show('updates');send('update',{action:'opened'})
+ },[update.open,sheet,p.status,p.invite,controls?.pending])
  const [address,setAddress]=useState('')
  const [forget,setForget]=useState('')
  const [refreshing,setRefreshing]=useState(false)
@@ -148,11 +152,14 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
   <div className="phone-seal"><ShieldCheck/>Đã mã hóa đầu cuối</div>
   <Button className="ghost full red" onClick={()=>show('disconnect')}><Unlink/>Ngắt kết nối</Button>
  </>
+ const replyBlocked=alerts.enabled&&!(alerts.repliesGranted??alerts.granted)
+ const finishBlocked=alerts.finished&&!(alerts.finishGranted??alerts.granted)
  const settings=<><PageHeader title="Cài đặt"/>
   <div className="panel"><Row title={p.name} sub={p.ip||'Chưa kết nối Wi-Fi'} icon={<Smartphone/>} color="violet"/>
     <Row title="Ưu tiên độ trễ thấp" icon={<Radio/>} color="green" end={<Switch label="Ưu tiên độ trễ thấp" value={p.fast} set={value=>send('fast',{value})}/>}/>
-    <Row title="Báo khi cần phản hồi" icon={<BellRing/>} color="violet" sub={alerts.enabled&&!alerts.granted?'Android đang chặn thông báo':undefined} end={<Switch label="Báo khi cần phản hồi" value={alerts.enabled} set={value=>send('replyAlerts',{value})}/>}/>
-    {alerts.enabled&&!alerts.granted&&<Row title="Cấp quyền thông báo" sub="Cho phép hiện câu hỏi khi dùng ứng dụng khác" icon={<BellRing/>} action={()=>send('alertPermission')}/>}
+    <Row title="Báo khi Codex làm xong" icon={<BellRing/>} color="green" sub={finishBlocked?'Chỉ hiện trong Umi Link':alerts.finished&&alerts.background===false?'Bật kết nối nền để nhận khi rời ứng dụng':'Chạm thông báo để mở đúng hội thoại'} end={<Switch label="Báo khi Codex làm xong" value={!!alerts.finished} set={value=>send('finishAlerts',{value})}/>}/>
+    <Row title="Báo khi cần phản hồi" icon={<BellRing/>} color="violet" sub={replyBlocked?'Android đang chặn thông báo':undefined} end={<Switch label="Báo khi cần phản hồi" value={alerts.enabled} set={value=>send('replyAlerts',{value})}/>}/>
+    {(replyBlocked||finishBlocked)&&<Row title="Cấp quyền thông báo" sub="Nhận câu hỏi và kết quả khi dùng ứng dụng khác" icon={<BellRing/>} action={()=>send('alertPermission')}/>}
     {alerts.background&&alerts.granted&&active&&!alerts.running&&<Row title="Kết nối nền chưa sẵn sàng" sub="Chạm để thử lại khi ứng dụng đang mở" icon={<RefreshCw/>} action={()=>send('background',{value:true})}/>}
     <Row title="Quyền và kết nối nền" icon={<ShieldCheck/>} color="green" action={()=>show('device')}/>
     {active&&<Row title="Quyền trên PC" icon={<ShieldCheck/>} color="violet" action={()=>show('access')}/>}
@@ -170,6 +177,7 @@ export function Mobile({phone:p,quota,shareQuota,controls,state,page,go,light,th
  </>
  const view=active||page==='settings'?page:'home'
  return <DataAllowance.Provider value={usage}><div className="phone-shell">
+  {!sheet&&!immersive&&!verify&&!p.invite&&!controls?.pending&&<UpdateNotice update={update} open={()=>show('updates')}/>}
   {usage&&<UsageBanner u={usage} usb={active&&p.via==='usb'} open={()=>show('usage')}/>}
   {active&&controls?.pending&&<PowerBanner pending={controls.pending}/>}
   {view==='monitor'&&<MonitorPage key={p.selected+':'+(controls?.monitor?.scope||'')} phone={p} options={controls?.monitor} quota={quota} shareQuota={shareQuota} full={immersive} expand={expand} access={()=>show('access')} pending={state.pending.length} chats={()=>go('chats')}

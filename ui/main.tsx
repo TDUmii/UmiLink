@@ -7,7 +7,7 @@ import {Chat} from './Chat'
 import {ReplySheet} from './Replies'
 import './replies.css'
 import {QuotaBar} from './Quota'
-import type {Alerts,Quota} from './link'
+import type {Alerts,Quota,FinishedChat} from './link'
 import {Brand,IconButton} from './Shared'
 import {empty,mobile,send,usePackets,type State,type PC,type Phone,type Page} from './link'
 import './style.css'
@@ -33,6 +33,20 @@ function App(){
  const [page,go]=useState<Page>('home'),[active,select]=useState(''),[detail,setDetail]=useState(mobile)
  const [usbBusy,usbWait]=useState(false),[light,theme]=useState(localStorage.getItem('theme')==='light')
  const [notification,toast]=useState<{text:string;error:boolean}|null>(null)
+ const [results,completed]=useState<FinishedChat[]>([])
+ const [target,visit]=useState<FinishedChat>()
+ const latest=results[0]
+ function dismiss(){completed(old=>old.slice(1))}
+ useEffect(()=>{
+   if(!latest)return
+   const hide=window.setTimeout(dismiss,8500)
+   return()=>window.clearTimeout(hide)
+ },[latest])
+ function openResult(row:FinishedChat){
+   if(!mobile||row.host!==known.current)return
+   go('chats');setDetail(true);visit(row)
+   completed(old=>old.filter(x=>x.host!==row.host||x.thread!==row.thread))
+ }
  const timer=useRef(0),last=useRef(''),known=useRef('')
  function notify(text:string,error=false){
   toast({text,error});clearTimeout(timer.current);timer.current=window.setTimeout(()=>toast(null),error?6200:2700)
@@ -58,7 +72,12 @@ function App(){
   else if(p.kind==='powerError'&&p.rid!=='enroll'&&!document.querySelector('.power-target')&&
     document.querySelector<HTMLElement>('.yoga-card')?.dataset.rid!==p.rid)notify(p.message,true)
   else if(p.kind==='powerAck'&&p.cancelled)notify('Đã hủy thao tác nguồn.')
-  else if(p.kind==='alertSettings')setAlerts(p as unknown as Alerts)
+  else if(p.kind==='alertSettings'){setAlerts(p as unknown as Alerts);if(p.finished===false)completed([])}
+  else if(mobile&&(p.kind==='turnAlert'||p.kind==='focusFinished')&&p.host===known.current&&p.thread&&p.project){
+   const row={host:p.host,project:p.project,thread:p.thread}
+   if(p.kind==='focusFinished')openResult(row)
+   else completed(old=>[...old.filter(x=>x.thread!==row.thread),row].slice(-8))
+  }
   else if(p.kind==='focusJobs'&&p.host===known.current){go('chats');setDetail(true)}
   else if(p.kind==='focusReply'&&p.host===known.current&&p.ticket){go('chats');setDetail(true);selectReply(p.ticket)}
   else if(p.kind==='desktopActivity')sync(prev=>({...prev,desktopActive:p.threads}))
@@ -68,7 +87,7 @@ function App(){
     const next=p as unknown as Phone
     if(next.status!=='online'){setControls(undefined);allowQuota(false);setQuota(undefined)}
     if(known.current&&next.selected!==known.current){
-      selectReply('');sync(empty);select('');allowQuota(false);setQuota(undefined);setControls(undefined);toast(null)
+      selectReply('');sync(empty);select('');allowQuota(false);setQuota(undefined);setControls(undefined);toast(null);completed([]);visit(undefined)
       known.current='';setDetail(true);go('home')
     }
     if(next.status==='online'&&(last.current!=='online'||known.current!==next.selected)){
@@ -92,7 +111,8 @@ function App(){
  },[])
  const mode=()=>{theme(!light);localStorage.setItem('theme',light?'dark':'light')}
  const chat=<ThreadJobCenter key={mobile?known.current||'phone':'desktop'} host={mobile?phone?.selected||'':'windows'} online={online} enabled={!!state.threadJobs&&(!mobile||!!controls?.desktopChat)} canNotify={!!alerts.jobs&&!!alerts.granted&&!!alerts.running}>
-  <Chat state={state} desktopChat={!mobile||!!controls?.desktopChat} visible={page==='chats'&&online} project={project} choose={choose} phone={phone} detail={detail} setDetail={setDetail} online={online} manage={()=>go('projects')} connection={()=>{setDetail(true);go('home')}} settings={()=>{setDetail(true);go('settings')}} quota={mobile?<QuotaBar q={quota} enabled={shareQuota}/>:undefined} openReply={openReply}/>
+  <Chat state={state} desktopChat={!mobile||!!controls?.desktopChat} visible={page==='chats'&&online} project={project} choose={choose} phone={phone} detail={detail} setDetail={setDetail} online={online} manage={()=>go('projects')} connection={()=>{setDetail(true);go('home')}} settings={()=>{setDetail(true);go('settings')}} quota={mobile?<QuotaBar q={quota} enabled={shareQuota}/>:undefined} openReply={openReply}
+   result={target} consumeResult={()=>visit(undefined)}/>
  </ThreadJobCenter>
  return <div className={'app '+(mobile?'mobile':'desktop')+(light?' light':'')}>
   {mobile&&phone?<Mobile quota={quota} shareQuota={shareQuota} controls={controls} phone={phone} state={state} page={page} go={go} light={light} theme={mode} inChat={detail} back={()=>setDetail(true)} alerts={alerts}>
@@ -101,6 +121,11 @@ function App(){
     <div className="boot"><Brand/><LoaderCircle className="spin"/></div>}
   <ReplySheet key={host} host={host} connection={phone?.connection||phone?.via} state={state} online={online} ticket={reply} select={selectReply} close={()=>selectReply('')} notify={notify}/>
   {!mobile&&pc?.accessRequest&&<AccessConsent key={pc.accessRequest.ticket} request={pc.accessRequest}/>}
+  {mobile&&latest&&online&&latest.host===host&&!reply&&!controls?.pending&&<div className="finish-notice" role="status">
+   <CircleCheck/><span>Codex đã làm xong{results.length>1?' · '+results.length:''}</span>
+   <button onClick={()=>openResult(latest)} aria-label="Xem kết quả Codex">Xem</button>
+   <IconButton label="Đóng thông báo hoàn tất" onClick={dismiss}><X/></IconButton>
+  </div>}
   {notification&&<div role="status" className={'toast '+(notification.error?'error':'')}>{notification.error?<CircleAlert/>:<CircleCheck/>}<span>{notification.text}</span><IconButton label="Đóng thông báo" onClick={()=>toast(null)}><X/></IconButton></div>}
  </div>
 }

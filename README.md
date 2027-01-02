@@ -95,7 +95,7 @@ Chọn bước 1 hoặc 2, sau đó làm tiếp bước 3 và 4. Dùng Wi-Fi n�
 
 ![Tổng quan Umi Link trên Windows](docs/preview/windows.png)
 
-Ảnh minh họa dùng dữ liệu mẫu. Xem [cách kiểm thử](docs/KIEM-THU.md). Trên Android, cho phép thông báo nếu bạn muốn nhận câu hỏi khi đang dùng ứng dụng khác. Trong **Tổng quan** trên PC, bật **Câu hỏi từ Codex Desktop** để nhận thêm biểu mẫu đang mở trên Desktop.
+Ảnh minh họa dùng dữ liệu mẫu. Xem [cách kiểm thử](docs/KIEM-THU.md). Trên Android, cho phép thông báo nếu bạn muốn nhận câu hỏi hoặc biết khi Codex làm xong trong lúc dùng ứng dụng khác. Trong **Tổng quan** trên PC, bật **Câu hỏi từ Codex Desktop** để nhận thêm biểu mẫu đang mở trên Desktop.
 
 ## Từ điện thoại đến đúng PC
 
@@ -152,9 +152,27 @@ Sau khi kết nối, vuốt mở thanh bên Codex rồi chạm **Theo dõi PC**,
 
 [Xem đủ năm kiểu và cách sử dụng](docs/HUONG-DAN.md#theo-dõi-pc) · [Bộ chỉnh màu trên Windows](docs/preview/windows-monitor.png)
 
+## Soạn tin và nhận kết quả trên điện thoại
+
+Trong ô chat, gõ `/` hoặc `@`, hoặc chạm **+** để chọn bằng tay.
+
+| Lệnh nhanh | Gợi ý từ PC | Mở kết quả |
+| --- | --- | --- |
+| ![Chọn lệnh sau khi gõ dấu gạch chéo](docs/preview/android-slash.png) | ![Chọn tệp, kỹ năng và ứng dụng từ PC](docs/preview/android-mentions.png) | ![Thông báo Codex đã làm xong với nút Xem](docs/preview/android-finished.png) |
+
+| Bạn muốn | Cách làm |
+| --- | --- |
+| Đổi mô hình, hẹn gửi hoặc tìm trong chat | Gõ `/model`, `/schedule` hoặc `/find`, rồi chạm lệnh. Danh sách thay đổi theo quyền của bạn. |
+| Lập kế hoạch hoặc rà soát thay đổi | Chọn `/plan` hoặc `/review`. Mục có nhãn **Mẫu** điền nội dung để bạn sửa trước khi nhấn gửi. |
+| Chọn tệp, thư mục, kỹ năng hoặc ứng dụng | Gõ `@` rồi nhập một phần tên. Có thể mở thẳng từng nhóm bằng `/files`, `/skills` và `/apps`. |
+
+Để dùng gợi ý từ PC, hãy cập nhật cả hai máy, chọn một dự án và chỉ cấp **Toàn quyền Codex** trong **Thiết bị** cho điện thoại bạn tin cậy. Tệp và thư mục được chèn bằng đường dẫn tương đối. Khi gửi, PC kiểm tra lại kỹ năng, ứng dụng và tiện ích bạn chọn theo cấu hình Codex hiện tại.
+
+**Để nhận báo khi xong**, vào **Cài đặt → Báo khi Codex làm xong** trên Android. Chọn **Cấp quyền thông báo** nếu Android đang chặn. Bật **Giữ kết nối nền** trong **Quyền và kết nối nền** để nhận khi chuyển ứng dụng. Chạm thông báo hoặc chọn **Xem** trong Umi Link để mở đúng chat. Khi đóng hẳn ứng dụng hoặc ngắt kết nối với PC, điện thoại có thể bỏ lỡ kết quả.
+
 ## Cập nhật
 
-Trên Windows, vào **Tổng quan → Cập nhật** để kiểm tra và tải. Bản cài mới tự kiểm tra mỗi 12 giờ. Ứng dụng giữ lựa chọn cũ khi nâng cấp. Nếu có bản mới, bạn có thể xem, để sau hoặc **Bỏ qua bản này**. Lần kiểm tra thủ công vẫn cho tải bản đã bỏ qua. Trên Android, chọn **Cài đặt → Cập nhật ứng dụng**. Bạn quyết định khi nào tải và cài.
+Windows và Android tự kiểm tra khi khởi động ứng dụng rồi kiểm tra lại **mỗi 2 giờ** khi ứng dụng đang chạy. Lựa chọn tắt tự kiểm tra trước đây được giữ nguyên. Mở **Tổng quan → Cập nhật** trên PC hoặc **Cài đặt → Cập nhật ứng dụng** trên Android để đổi tùy chọn, kiểm tra ngay hoặc tải bản mới. Bạn có thể chọn **Để sau** hoặc **Bỏ qua bản này**. Lần kiểm tra thủ công vẫn cho tải bản đã bỏ qua.
 
 Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm tra ZIP trước khi cho phép mở lại. Android xác minh APK, lưu vào **Tải xuống** rồi để bạn mở tệp và xác nhận cập nhật bằng trình cài đặt của hệ thống. [Xem cách xác minh](SECURITY.md#cập-nhật).
 
@@ -194,7 +212,7 @@ Hai bản dùng cùng một danh mục phát hành có chữ ký. Windows kiểm
 - Để dùng đồng bộ nhanh, cập nhật cả hai máy lên 1.6.0 hoặc mới hơn. Ứng dụng theo dõi thay đổi nội dung của chat đang mở và dấu hiệu lượt chạy trong danh sách. Khi đổi mạng hoặc thiếu dữ liệu, ứng dụng kiểm tra lại lịch sử trên PC.
 - [Dùng chung chat](docs/HUONG-DAN.md#tiếp-tục-chat-đang-có-trên-pc) cần Codex Desktop hỗ trợ hàng đợi. Để tự chuyển hướng vào lượt Desktop, PC cần hiện đúng chat ở trước cùng. Bạn có thể xác nhận riêng trên điện thoại khi cửa sổ Codex đang ở phía sau nhưng vẫn hiện đúng nút. Tin nhắn thường không trả lời hay bỏ qua biểu mẫu. [Xem cách trả lời câu hỏi](docs/HUONG-DAN.md#nguồn-câu-hỏi). Quyền chạy lệnh do phiên Desktop quyết định.
 - [Hẹn gửi](docs/HUONG-DAN.md#hẹn-gửi) cần PC thức và Umi Link đang chạy. Từ bản Windows 1.10.1, bạn không cần mở từng chat rảnh khi đến giờ. Nếu Desktop đang bận và không thể chuyển hướng, tin vẫn chờ đến lượt. Khi mở lại Umi Link sau giờ hẹn, tin chưa chuyển được đánh dấu **Lỡ hẹn**. Khi Codex xác nhận đã nhận tin, lịch tự biến mất trên cả PC và điện thoại.
-- Android báo câu hỏi và yêu cầu xác nhận khi được bật. Không báo mỗi khi Codex trả lời xong. Với thao tác xóa có thể chọn riêng **Báo khi xong**. Dòng trạng thái kết nối nền có nút **Ngắt kết nối**.
+- Android có công tắc riêng cho câu hỏi và lượt Codex hoàn tất. Thông báo hoàn tất không chứa nội dung chat, tên dự án hay đường dẫn. Với thao tác xóa có thể chọn riêng **Báo khi xong**. Dòng trạng thái kết nối nền có nút **Ngắt kết nối**.
 - Điện thoại và PC xác thực chứng chỉ của nhau qua TLS. Khi bật Internet, lớp TLS bên trong đi qua kết nối WebSocket bảo mật và Cloudflare Tunnel. Nếu bật tự tìm, ntfy.sh nhận một bản tin mã hóa chứa địa chỉ cùng mốc thời gian. Các dịch vụ trung gian vẫn có thể thấy thông tin kết nối như địa chỉ IP và thời điểm kết nối. Việc gửi yêu cầu, ảnh và sử dụng công cụ của Codex vẫn theo tài khoản, nhà cung cấp và thiết lập trên PC. Trình nhận giọng nói do Android cung cấp có thể dùng mạng.
 - Chỉ ghép máy mình tin cậy. Ở chế độ cơ bản, lượt do Umi Link xử lý tuân theo quyền thư mục. Khi cấp Toàn quyền Codex, hãy kiểm tra riêng quyền của phiên Desktop.
 - Umi Link là ứng dụng độc lập. Không sửa bộ cài Codex, tài khoản Cockpit, thiết lập tự khởi động Windows hay quy tắc tường lửa.

@@ -18,4 +18,8 @@ test('Android metered permissions, strict limits, bounded pulls, cancellation an
  const monthly=run('java',['-cp',temp,'vn.umi.codexlink.MonthlyUsageTest'])
  assert.match(monthly,/Monthly usage checks passed/)
  t.diagnostic(monthly.trim())
+ run('javac',['--release','8','-encoding','UTF-8','-d',temp,'android/src/vn/umi/codexlink/UpdateClock.java','android/src/vn/umi/codexlink/CompletionCursor.java','tests/SignalsTest.java'])
+ const signals=run('java',['-cp',temp,'vn.umi.codexlink.SignalsTest'])
+ assert.match(signals,/Update timer and completion cursor checks passed/)
+ t.diagnostic(signals.trim())
 })
