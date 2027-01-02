@@ -79,14 +79,12 @@ test('A mention inserts only at the caret and carries only the chosen native ref
  await button(p,'Gửi tin nhắn').click()
  assert.deepEqual((await sent(p))[1].references.map(x=>x.kind),['skill','plugin'])
 })
-test('Suggestions ignore email, URLs, IME input, expired requests and unrelated projects',async t=>{
+test('Suggestions ignore email, URLs, expired requests and unrelated projects',async t=>{
  const p=await phone(t,375,730,false),box=field(p)
  for(const v of ['x@example.org','https://example.org/review','a/b','C:/work/','abc@']){
   await box.fill(v);assert.equal(await p.locator('.composer-menu').count(),0)
  }
- await box.dispatchEvent('compositionstart');await box.fill('@nhap')
- assert.equal(await p.locator('.composer-menu').count(),0)
- await box.dispatchEvent('compositionend');await box.fill('@old')
+ await box.fill('@old')
  const requests=q=>p.evaluate(q=>window.qa.tasks.filter(x=>x.op==='composerHints'&&x.source==='files'&&x.query===q),q)
  const wait=q=>p.waitForFunction(q=>window.qa.tasks.some(x=>x.op==='composerHints'&&x.source==='files'&&x.query===q),q)
  await wait('old');const old=(await requests('old')).at(-1)
@@ -99,6 +97,32 @@ test('Suggestions ignore email, URLs, IME input, expired requests and unrelated 
  await p.getByText(/Cần bật Toàn quyền Codex/).waitFor()
  assert.equal(await p.getByRole('option').count(),0)
  assert.deepEqual(await sent(p),[])
+})
+test('Android suggestions stay open during word prediction and Enter only confirms composition',async t=>{
+ const p=await phone(t),box=field(p)
+ const composing=async text=>{
+  await box.focus()
+  await box.evaluate((el,text)=>{
+   el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}))
+   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,text)
+   el.setSelectionRange(text.length,text.length)
+   el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:text,isComposing:true}))
+  },text)
+ }
+ await composing('/skills')
+ const skill=p.getByRole('option',{name:/Chọn kỹ năng Codex/})
+ await skill.waitFor()
+ await box.dispatchEvent('keydown',{key:'Enter',code:'Enter',isComposing:true,keyCode:229})
+ assert.equal(await box.inputValue(),'/skills')
+ await skill.tap()
+ await p.getByRole('option',{name:/Soạn tài liệu/}).tap()
+ assert.equal(await box.inputValue(),'$doc-helper ')
+ await composing('$doc-helper @ghi')
+ await p.getByRole('option',{name:/Ghi chú/}).tap()
+ assert.equal(await box.inputValue(),'$doc-helper @"docs/Ghi chú.md" ')
+ assert.deepEqual(await sent(p),[])
+ await button(p,'Gửi tin nhắn').tap()
+ assert.equal((await sent(p))[0].references[0].kind,'skill')
 })
 test('Small Android viewports keep both menus scrollable and the input visible',async t=>{
  const p=await phone(t,320,520)

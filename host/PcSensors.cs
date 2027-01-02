@@ -66,7 +66,9 @@ internal sealed class PcSensors
             }
             if(!useNative)next=Managed();
             sample=PcVitals.Between(previous,next);
-            last=now;previous=next;
+            // An initial system or network query can itself take longer than
+            // the cache window. Give the finished sample its full lifetime.
+            last=Environment.TickCount64;previous=next;
             return sample;
         }
     }

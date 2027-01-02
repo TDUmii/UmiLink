@@ -791,10 +791,12 @@ export function Chat({state,desktopChat,visible,project,choose,phone,detail,setD
     <textarea ref={box} onPaste={e=>{const file=e.clipboardData.files[0];if(file?.type.startsWith('image/')){e.preventDefault();chooseImage(file)}}} rows={1} maxLength={24000} value={text} disabled={!can||waiting}
       placeholder={split?'Gửi vào chat mới, giữ chat gốc chạy…':liveTurn?'Bổ sung yêu cầu cho Codex…':'Nhắn cho Codex, gõ / hoặc @'} aria-label="Tin nhắn cho Codex"
       aria-autocomplete="list" aria-controls={menu.active?'composer-hints':undefined} aria-activedescendant={menu.option}
-      onCompositionStart={()=>{typing.current=true;menu.close()}} onCompositionEnd={e=>{typing.current=false;menu.locate(e.currentTarget)}}
+      onCompositionStart={()=>{typing.current=true;if(!mobile)menu.close()}} onCompositionEnd={e=>{typing.current=false;menu.locate(e.currentTarget)}}
+      onBlur={()=>{typing.current=false}}
       onSelect={e=>{if(!typing.current)menu.locate(e.currentTarget)}} onClick={e=>{if(!typing.current)menu.locate(e.currentTarget,true)}}
       onKeyUp={e=>{if(!typing.current&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key))menu.locate(e.currentTarget)}}
-      onChange={e=>menu.update(e.target,typing.current)} onKeyDown={e=>{
+      onChange={e=>menu.update(e.target,typing.current&&!mobile)} onKeyDown={e=>{
+       if(typing.current||e.nativeEvent.isComposing||e.keyCode===229)return
        if(menu.keyDown(e))return
        if(e.key==='Enter'&&!e.shiftKey&&(!mobile||e.ctrlKey)&&!e.nativeEvent.isComposing){e.preventDefault();sendText()}
       }}/>

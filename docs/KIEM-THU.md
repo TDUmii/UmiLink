@@ -1,4 +1,9 @@
-# Kiểm thử Umi Link 1.17.0
+# Kiểm thử Umi Link 1.17.1
+
+## Phiên bản 1.17.1
+
+- Trong `tests/composer.test.mjs`, giữ trạng thái soạn chữ của bàn phím khi nhập `/skills` và `@ghi`. Kiểm tra danh sách hiện ngay, Enter trong lúc soạn chữ không chọn hay gửi, chạm chọn kết thúc từ đang soạn và giữ đúng phần còn lại của bản nháp.
+- Trên Android có bật dự đoán từ, mở thông báo hoàn tất và gõ `/skills` vào chat vừa mở. Khi bàn phím vẫn gạch chân chữ, chạm **Chọn kỹ năng Codex**, chọn một mục, rồi gõ tiếp. Danh sách phải lọc đúng nhóm, không khôi phục bộ lọc cũ và không tự gửi.
 
 ## Phiên bản 1.17.0
 

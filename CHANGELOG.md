@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.17.1 · 02/01/2027
+
+- Sửa lỗi bàn phím Android đang dự đoán chữ làm biến mất gợi ý `/` và `@`. Bạn có thể chọn ngay khi chữ còn được gạch chân. Phím Enter trong lúc soạn chữ vẫn dành cho bàn phím.
+- Khi chọn một gợi ý, Umi Link kết thúc từ đang soạn trước khi chèn mục mới để tránh bàn phím khôi phục bộ lọc cũ.
+- Trên Windows, giữ kết quả đọc thông số PC trong 800 mili giây kể từ lúc lấy xong để tránh đọc liên tiếp khi máy đang bận.
+
 ## 1.17.0 · 02/01/2027
 
 - Android báo **Codex đã làm xong** khi có kết quả mới. Chạm để tới đúng hội thoại. Có thể tắt riêng thông báo hoàn tất và thông báo cần phản hồi.

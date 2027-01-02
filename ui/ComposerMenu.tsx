@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type KeyboardEvent,type RefObject} from 'react'
 import {AlarmClock,ArrowUpRight,AtSign,Blocks,BookOpen,Brain,CalendarClock,CheckCheck,File,FileSearch,Folder,FolderOpen,
  ImagePlus,ListChecks,LoaderCircle,Plug,RefreshCw,Search,SlidersHorizontal,SquarePen,WandSparkles,X,Zap,type LucideIcon} from 'lucide-react'
-import {senderForPc,uid,usePackets} from './link'
+import {mobile,senderForPc,uid,usePackets} from './link'
 import './composer-menu.css'
 
 type Group='files'|'skills'|'apps'
@@ -96,10 +96,12 @@ export function useComposerMenu({box,text,edit,scope,project,pc,enabled,allowed,
    if(next.prefix!==previous?.prefix||next.from!==previous.from||next.scope!==previous.scope)filter('all')
    currentTrigger.current=next;point(next)
  }
- function update(node:HTMLTextAreaElement,composing:boolean){
+ function update(node:HTMLTextAreaElement,deferSuggestions:boolean){
   replacing.current=undefined
   keep(scope,current(node.value));edit(node.value)
-  if(composing){lastCaret.current=undefined;close()}else locate(node,true)
+  // Android keyboards can keep the entire last word under composition,
+  // including after the user pauses. Keep accepting input without choosing it.
+  if(deferSuggestions){lastCaret.current=undefined;close()}else locate(node,true)
  }
  function replace(from:number,to:number,word:string,focus=true,group?:Tab){
    const after=text.slice(to)
@@ -107,6 +109,9 @@ export function useComposerMenu({box,text,edit,scope,project,pc,enabled,allowed,
    const before=text.slice(0,from)+word+gap
    const next=before+after
    if(next.length>24000){warn('Tin nhắn sẽ vượt quá 24.000 ký tự. Hãy rút gọn rồi chọn lại.');return false}
+   // Finalize any composing span before replacing the selected text. Otherwise
+   // the next Android keystroke can bring the old filter back into the draft.
+   if(mobile&&box.current===document.activeElement)box.current?.blur()
    close();edit(next);keep(scope,current(next))
    lastCaret.current={scope,value:next,at:before.length}
    if(group){filter(group);currentTrigger.current=match(next,before.length,scope);point(currentTrigger.current)}

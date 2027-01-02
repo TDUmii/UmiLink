@@ -242,10 +242,10 @@ try{
    await click('Đóng')
    await click('Cập nhật')
   }
-  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:true,canNotify:true,current:'1.17.0',latest:'1.17.0'}))
+  await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'current',auto:true,canNotify:true,current:'1.17.1',latest:'1.17.1'}))
   await snap(mobile?'android-updates':'windows-updates')
   if(!mobile){
-    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.9.0',latest:'1.17.0',size:83000000}))
+    await p.evaluate(()=>window.qa.message({kind:'appUpdate',phase:'available',auto:true,notice:true,current:'1.9.0',latest:'1.17.1',size:83000000}))
     await snap('windows-available')
   }
   if(faults.length)throw Error(faults.join('\n'))
